@@ -1,5 +1,6 @@
 (()=>{'use strict';
 const SETTINGS='rtyg.rewards.settings.v1';
+const rtygMenuStyle=document.createElement('style');rtygMenuStyle.textContent='\nmain.app>header{display:flex!important;flex-direction:column!important;align-items:stretch!important;padding-right:0!important;gap:4px!important}\n#rtyg-user-menu{position:static!important;inset:auto!important;align-self:flex-end!important;order:-1!important;z-index:70!important;width:175px!important;max-width:100%!important}\n#rtyg-user-menu>button{width:100%!important}\n#rtyg-user-menu .rtyg-menu-list{position:static!important;inset:auto!important;min-width:0!important;width:100%!important;margin-top:6px!important;box-sizing:border-box!important;box-shadow:none!important}\n#rtyg-user-menu .rtyg-menu-list[hidden]{display:none!important}\n#rtyg-user-menu #adminBtn[hidden]{display:none!important}\n#rtyg-user-menu .rtyg-menu-list button:not([hidden]){position:static!important;display:block!important;width:100%!important;pointer-events:auto!important;cursor:pointer!important;margin:5px 0!important}\n';document.head.append(rtygMenuStyle);
 const adminStyle=document.createElement('style');adminStyle.textContent='\n/* RoadToYourGoal 3.4 Admin navigation and rewards */\n#rtyg-admin-home{padding:22px 4px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}\n#rtyg-admin-home[hidden]{display:none}\n.rtyg-admin-nav[hidden]{display:none!important}\n#rtyg-admin-home h3,#rtyg-admin-home p{grid-column:1/-1;margin:0 0 6px}\n.rtyg-admin-home-card{min-height:85px;border:1px solid #39516b;border-radius:14px;background:#203956;color:#fff;font-weight:750;cursor:pointer;padding:15px}\n.rtyg-admin-home-card:hover{background:#146b61}\n.rtyg-admin-back{background:#243d5a;color:white;border:0;border-radius:10px;padding:10px 15px;margin:10px 0;cursor:pointer}\n.rtyg-admin-back[hidden]{display:none}\n.rtyg-reward-nav{background:#243d5a;color:#fff;border:0;border-radius:10px;padding:10px 12px;font-weight:750;cursor:pointer}\n#rtyg-reward-admin{color:#f4f7fc;padding:8px 0 20px}\n#rtyg-reward-admin[hidden]{display:none!important}\n.rtyg-reward-card{border:1px solid #41536b;border-radius:16px;padding:20px;margin:18px 0;background:#142035;display:block}\n.rtyg-reward-card h4{font-size:1.15rem;margin:0 0 8px}.rtyg-reward-card p{color:#cbd5e1;margin:0 0 18px}\n.rtyg-reward-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}\n.rtyg-reward-grid label{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}\n.rtyg-reward-grid input{width:90px;max-width:45%;padding:10px;border-radius:10px}\n.rtyg-level-headings,.rtyg-level-row{display:grid;grid-template-columns:70px minmax(0,1fr) 125px;gap:12px;align-items:center;margin:9px 0}\n.rtyg-level-row input{width:100%;min-width:0;box-sizing:border-box;padding:10px;border-radius:9px}\n.rtyg-reward-card button[type=submit]{background:#13b981;color:#062c28;border:0;border-radius:10px;padding:12px 16px;font-weight:800;margin-top:18px;cursor:pointer}\n@media(max-width:600px){#rtyg-admin-home,.rtyg-reward-grid{grid-template-columns:1fr}.rtyg-level-headings,.rtyg-level-row{grid-template-columns:45px minmax(0,1fr) 90px;gap:6px}}\n';document.head.append(adminStyle);
 
 const defaults={points:{wandelen:20,fietsen:25,kracht:30,plyometrisch:30,duurloop:30,interval:35,tempoloop:35,extra:15},weekBonus:50,levels:[{name:'Beginner',xp:0,icon:'🌱'},{name:'Starter',xp:100,icon:'👟'},{name:'Doorzetter',xp:250,icon:'🔥'},{name:'Volhouder',xp:500,icon:'💪'},{name:'Energiebundel',xp:850,icon:'⚡'},{name:'Uitblinker',xp:1300,icon:'🏅'},{name:'Grenzenverlegger',xp:1900,icon:'🚀'},{name:'Elite',xp:2700,icon:'💎'},{name:'Kampioen',xp:3700,icon:'🦁'},{name:'Goal Master',xp:5000,icon:'👑'}]};
@@ -109,21 +110,16 @@ function addAdmin(){
 function menu(){
  const admin=document.getElementById('adminBtn'),profile=document.getElementById('profileBtn'),logout=document.getElementById('sbLogout');
  const header=document.querySelector('main.app header');
- if(!profile||!header||document.getElementById('rtyg-user-menu'))return;
+ if(!header||!profile||document.getElementById('rtyg-user-menu'))return;
  const wrapper=document.createElement('div');wrapper.id='rtyg-user-menu';
  const toggle=document.createElement('button');toggle.type='button';toggle.textContent='👤 Menu ▾';toggle.setAttribute('aria-expanded','false');
- const dropdown=document.createElement('div');dropdown.hidden=true;dropdown.className='rtyg-menu-list';
- [profile,admin,logout].forEach(button=>{
-  if(!button)return;
-  button.style.position='static';button.style.inset='auto';button.style.top='auto';button.style.right='auto';button.style.zIndex='auto';
-  if(button.id!=='sbLogout')button.style.removeProperty('display');
-  dropdown.append(button);
- });
- function closeMenu(){dropdown.hidden=true;header.classList.remove('rtyg-account-open');toggle.setAttribute('aria-expanded','false')}
- toggle.addEventListener('click',()=>{if(dropdown.hidden){dropdown.hidden=false;header.classList.add('rtyg-account-open');toggle.setAttribute('aria-expanded','true')}else closeMenu()});
- dropdown.addEventListener('click',e=>{if(e.target.closest('button'))closeMenu()});
+ const dropdown=document.createElement('div');dropdown.className='rtyg-menu-list';dropdown.hidden=true;
+ [profile,admin,logout].forEach(b=>{if(!b)return;b.style.setProperty('position','static','important');b.style.setProperty('inset','auto','important');b.style.setProperty('z-index','auto','important');dropdown.append(b)});
+ const close=()=>{dropdown.hidden=true;toggle.setAttribute('aria-expanded','false')};
+ toggle.addEventListener('click',()=>{dropdown.hidden=!dropdown.hidden;toggle.setAttribute('aria-expanded',String(!dropdown.hidden))});
+ dropdown.addEventListener('click',e=>{if(e.target.closest('button'))close()});
  wrapper.append(toggle,dropdown);header.append(wrapper);
- document.addEventListener('click',e=>{if(!wrapper.contains(e.target))closeMenu()});
+ document.addEventListener('click',e=>{if(!wrapper.contains(e.target))close()});
 }
 function init(){const header=document.querySelector('#goalStats');if(header&&!document.getElementById('rtyg-rewards')){const div=document.createElement('section');div.id='rtyg-rewards';header.insertAdjacentElement('afterend',div)}menu();draw();const training=document.getElementById('trainingDays');if(training){new MutationObserver(()=>{const now=tally();if(previous&&now.done!==previous.done)draw()}).observe(training,{childList:true})}const admin=document.getElementById('adminBtn');admin?.addEventListener('click',()=>setTimeout(addAdmin,100));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
