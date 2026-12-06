@@ -1,0 +1,10 @@
+/* RoadToYourGoal 3.5: focus, food suggestions, nutrition */
+.motivation{display:none!important}
+#food>.bar{display:none!important}
+#rtyg-nutrition{margin:16px 0}
+.rtyg-nutrition-card{background:#fff;border:1px solid #dbe8ed;border-radius:18px;padding:20px;color:#18344b}
+.rtyg-nutrition-card h3{margin:0 0 8px}.rtyg-nutrition-card p{color:#567}
+.rtyg-nutrition-row{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:10px 0}
+.rtyg-nutrition-row select,.rtyg-nutrition-row input{width:145px;max-width:48%;padding:9px;border:1px solid #ccdce4;border-radius:10px}
+.rtyg-nutrition-card button{background:#0fa87b;color:white;border:0;border-radius:11px;padding:12px 16px;font-weight:750;cursor:pointer}
+#rtyg-nutrition-admin{margin-top:24px}
