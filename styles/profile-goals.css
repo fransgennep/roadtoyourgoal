@@ -105,3 +105,19 @@
 }
 
 .pg-day{grid-template-columns:120px minmax(0,1fr)!important}.rtyg-generating{position:fixed;inset:0;z-index:30000;background:#07111ed9;display:grid;place-items:center;padding:20px}.rtyg-generating-card{width:min(420px,100%);background:#fff;color:#17324a;border-radius:18px;padding:22px;box-shadow:0 20px 60px #0007}.rtyg-progress{height:12px;background:#dbe7ef;border-radius:999px;overflow:hidden}.rtyg-progress span{display:block;width:5%;height:100%;background:#15b879;transition:width .18s}.rtyg-generating-card p{margin-bottom:0;color:#667d90}
+
+/* Compact desktop profile: retain conditional fields and full labels. */
+@media(min-width:850px) and (min-height:720px){
+ .pg-modal{padding:10px!important}
+ .pg-card{max-width:1120px!important;margin:0 auto!important;padding:16px 20px!important}
+ .pg-card>h2{font-size:23px!important;margin:0 40px 9px 0!important}
+ .pg-section-card{padding:11px 14px!important;margin:8px 0!important}
+ .pg-section-card h3{margin:0 0 5px!important;font-size:16px!important}
+ .pg-basics .pg-grid,.pg-running-grid{gap:6px 12px!important}
+ .pg-card label{font-size:12px!important}
+ .pg-card input,.pg-card select{min-height:35px!important;padding:6px 9px!important}
+ .pg-weekplanning .pg-day{display:grid!important;grid-template-columns:95px minmax(0,1fr) minmax(0,1fr)!important;gap:8px!important;padding:3px 8px!important;margin:3px 0!important;min-height:39px!important}
+ .pg-weekplanning .pg-day select{min-height:32px!important}
+ .pg-weekplanning p,.pg-running p{margin:3px 0 7px!important;font-size:11px!important;line-height:1.35!important}
+ .pg-actions{margin-top:7px!important}
+}
