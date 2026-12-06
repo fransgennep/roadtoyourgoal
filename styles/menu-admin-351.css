@@ -1,0 +1,14 @@
+
+/* 3.5.1: account menu in normal flow, never overlapping the main navigation */
+main.app>header{position:relative!important;min-height:65px}
+main.app>header.rtyg-account-open{padding-bottom:175px!important}
+#rtyg-user-menu{position:absolute!important;top:4px!important;right:0!important;z-index:70!important}
+#rtyg-user-menu .rtyg-menu-list{position:absolute!important;top:calc(100% + 6px)!important;right:0!important;left:auto!important;min-width:165px!important;box-sizing:border-box!important}
+#rtyg-user-menu .rtyg-menu-list[hidden],#rtyg-user-menu #adminBtn[hidden]{display:none!important}
+#rtyg-user-menu .rtyg-menu-list button:not([hidden]){display:block!important;position:static!important;width:100%!important}
+@media(max-width:600px){main.app>header.rtyg-account-open{padding-bottom:185px!important}}
+
+main.app>header #raceTitleDisplay{font-size:0!important}
+main.app>header #raceTitleDisplay::after{content:'MIJN DOEL';font-size:clamp(1.5rem,3vw,2rem)!important}
+
+#rtyg-today .rtyg-welcome{display:none!important}
