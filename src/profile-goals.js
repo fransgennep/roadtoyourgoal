@@ -48,7 +48,7 @@
         </section>
 
         <section class="pg-section-card pg-weekplanning">
-          <div class="pg-section-heading"><div><h3>Weekplanning</h3><p>Kies per dag maximaal één activiteit.</p></div></div>
+          <div class="pg-section-heading"><div><h3>Weekplanning</h3><p>Geef aan op welke dagen je beschikbaar bent en welke trainingen je wilt doen. RoadToYourGoal gebruikt deze voorkeuren om jouw persoonlijke trainingsschema samen te stellen. Komt een training later niet goed uit? Je kunt deze achteraf naar een andere beschikbare dag verplaatsen.</p></div></div>
           ${rows}
         </section>
 
