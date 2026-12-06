@@ -120,7 +120,10 @@ function addAdmin(){
    try{const saved=await window.RTS40Sync?.uploadNow?.();status.textContent=saved?'Opgeslagen en gesynchroniseerd.':'Lokaal opgeslagen; cloudopslag nog niet bevestigd.';}
    catch(e){status.textContent='Lokaal opgeslagen. Cloudopslag mislukt.';console.error(e)}
  });
- landing.append(settings);body.prepend(landing);
+ const adventure=document.createElement('section');adventure.id='rtyg-adventure-config';adventure.innerHTML='<h3>🗺️ RoadToYourGoal Adventures</h3><p>Deelname aan virtuele routes. Standaard ingeschakeld.</p><label><input type="checkbox" id="rtyg-adventure-setting"> Ik wil deelnemen aan virtuele routes</label>';
+ const adventureCheck=adventure.querySelector('input');adventureCheck.checked=window.RTYGAdventures?.state()?.enabled!==false;
+ adventureCheck.onchange=()=>window.RTYGAdventures?.setEnabled(adventureCheck.checked);
+ landing.append(settings,adventure);body.prepend(landing);
  show(null);
  // Keep the back button visible only inside a module.
  const originalShow=show;show=id=>{originalShow(id);back.hidden=!id};show(null);
@@ -141,7 +144,8 @@ function menu(){
 }
 function init(){const header=document.querySelector('#goalStats');if(header&&!document.getElementById('rtyg-rewards')){const div=document.createElement('section');div.id='rtyg-rewards';header.insertAdjacentElement('afterend',div)}menu();draw();const training=document.getElementById('trainingDays');if(training){new MutationObserver(()=>{const now=tally();if(previous&&now.done!==previous.done)draw()}).observe(training,{childList:true})}const admin=document.getElementById('adminBtn');admin?.addEventListener('click',()=>setTimeout(addAdmin,100));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-window.RTYGRewards={tally,config,saveConfig,draw};
+function celebrateNutrition(delta,total){const el=document.createElement('div');el.className='rtyg-nutrition-xp-toast';el.setAttribute('role','status');el.textContent=`${delta>0?'⭐ +':''}${delta} XP · Je hebt nu ${total} XP`;document.body.append(el);setTimeout(()=>el.remove(),3800)}
+window.RTYGRewards={tally,config,saveConfig,draw,celebrateNutrition};
 
 // 3.5.3: Return to the day overview after a newly generated plan.
 // Does not touch the plan engine or stored workout data.

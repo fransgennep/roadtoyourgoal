@@ -68,7 +68,6 @@
       </form>
     </div>`;
     document.body.appendChild(m); var f=document.getElementById('pgForm');
-    if(window.RTYGAdventures){var adventure=document.createElement('section');adventure.className='pg-section-card rtyg-adventure-profile';adventure.innerHTML='<h3>🗺️ RoadToYourGoal Adventures</h3><label><input type="checkbox" id="rtyg-adventure-profile-enabled"> Ik wil deelnemen aan virtuele routes</label><p>Standaard aan. Je begint vanaf 0 km. Bij afgeronde wandel-, fiets- en loopactiviteiten vul je de afstand in.</p>';f.appendChild(adventure);var check=adventure.querySelector('input');check.checked=window.RTYGAdventures.state().enabled;check.addEventListener('change',function(){window.RTYGAdventures.setEnabled(check.checked)});}
 
     ['raceTitle','pr10k','startDate','goalType','distanceKm','targetTime','terrain','weeks','currentKm','longestKm'].forEach(function(k){f.elements[k].value=p[k]??''});
     p.schedule.forEach(function(a,i){f.elements['a'+i].value=a[0]||'rust';});

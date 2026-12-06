@@ -14,7 +14,7 @@ function remove(id){const s=state();if(s.entries[id]){delete s.entries[id];save(
 function complete(input,w,d,i,category){const id=`planned-${w}-${d}-${i}`,key=`act-${w}-${d}-${i}`;const field=document.getElementById(`rtyg-km-${w}-${d}-${i}`);
  if(!input.checked){remove(id);window.set(key,false);window.renderTraining();return}
  if(state().enabled&&accepts(category)){
-  if(field){field.disabled=false;field.required=true;field.focus();field.closest('.rtyg-distance-field')?.classList.add('rtyg-needs-distance')}
+  if(field){field.disabled=false;field.required=true;field.focus();const row=field.closest('.rtyg-distance-field');row?.classList.add('rtyg-needs-distance');const btn=row?.querySelector('button');if(btn)btn.disabled=false;}
   // Do not mark complete until the required distance has been entered.
   input.checked=false;return;
  }
