@@ -12,3 +12,22 @@ main.app>header #raceTitleDisplay{font-size:0!important}
 main.app>header #raceTitleDisplay::after{content:'MIJN DOEL';font-size:clamp(1.5rem,3vw,2rem)!important}
 
 #rtyg-today .rtyg-welcome{display:none!important}
+
+/* Configuratie v6: landing cards, compact and consistent with dashboard */
+.rtyg-admin-overlay{background:rgba(9,25,42,.56)!important;backdrop-filter:blur(2px)}
+.rtyg-admin-overlay .rtyg-admin-panel{background:#f5f9fc!important;color:#12314c!important;border:1px solid #d2e2ea!important;border-radius:20px!important;width:min(700px,calc(100vw - 28px))!important;box-shadow:0 20px 60px #071e3440!important;padding:20px!important}
+.rtyg-admin-panel header{border-bottom:1px solid #d7e5ec!important;padding-bottom:10px!important;margin-bottom:12px!important}
+.rtyg-admin-panel header h2{color:#12314c!important;font-size:23px!important;margin:0!important}
+.rtyg-admin-panel header button{background:#e6f3ee!important;color:#006b50!important;border:0!important;font-size:13px!important;font-weight:700!important;padding:8px 12px!important}
+#rtyg-admin-home>p{color:#526c7f!important;margin:0 0 12px!important;font-size:14px!important}
+#rtyg-admin-home{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+#rtyg-admin-home>p,#rtyg-tests-config{grid-column:1/-1!important}
+#rtyg-admin-home .rtyg-admin-home-card{height:auto!important;min-height:43px!important;max-height:52px!important;width:100%!important;padding:10px 12px!important;margin:0!important;background:#fff!important;color:#12314c!important;border:1px solid #d6e4ec!important;border-radius:11px!important;font-size:14px!important;font-weight:700!important;text-align:left!important;box-shadow:none!important}
+#rtyg-admin-home .rtyg-admin-home-card:hover{border-color:#0aaa80!important;background:#f0fbf7!important}
+#rtyg-tests-config{padding:14px!important;margin-top:8px!important;border:1px solid #cfe3df!important;border-radius:13px!important;background:#eaf7f2!important;color:#12314c!important}
+#rtyg-tests-config h3{font-size:16px!important;margin:0 0 5px!important}
+#rtyg-tests-config p{font-size:13px!important;line-height:1.45!important;margin:0 0 10px!important;color:#4c697a!important}
+#rtyg-tests-config label{display:flex!important;align-items:center!important;gap:10px!important;font-weight:600!important;font-size:14px!important;cursor:pointer!important}
+#rtyg-tests-config input{width:19px!important;height:19px!important;flex:none!important;accent-color:#0aaa80!important}
+#rtyg-tests-status{display:block;font-size:12px;margin-top:8px;color:#527181}
+@media(max-width:520px){#rtyg-admin-home{grid-template-columns:1fr!important}.rtyg-admin-overlay .rtyg-admin-panel{padding:14px!important}}
