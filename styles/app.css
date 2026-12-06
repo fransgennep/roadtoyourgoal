@@ -103,3 +103,8 @@ body:before{content:"";position:fixed;inset:0 0 auto;height:290px;background:lin
 /* Daily nutrition choices */
 .nutrition-choice{border:1px solid #d7e5ec;border-radius:12px;padding:12px;margin:12px 0;display:flex;flex-wrap:wrap;gap:10px 18px;background:#f7fafc;color:#17334d}
 .nutrition-choice legend{font-weight:700;padding:0 5px}.nutrition-choice label{display:flex;align-items:center;gap:6px;cursor:pointer}.nutrition-choice input{accent-color:#0ca87c}
+
+/* Nutrition: today-only view */
+body[data-rtyg-page="food"] #food>.bar{display:none!important}
+#rtyg-food-back{display:block;background:#e4f5ed;color:#006b4e;border:0;border-radius:10px;padding:10px 14px;font-weight:700;margin:10px 0 15px;cursor:pointer}
+.rtyg-nutrition-xp-toast{position:fixed;z-index:20000;top:20px;left:50%;transform:translateX(-50%);background:#087e60;color:#fff;padding:15px 24px;border-radius:16px;font-weight:800;box-shadow:0 12px 35px #0004}

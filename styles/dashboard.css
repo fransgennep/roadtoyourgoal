@@ -44,3 +44,6 @@ body[data-rtyg-page='detail'] .rtyg-detail-back{display:block}
 
 /* Nutrition below weekly activities */
 .rtyg-nutrition{margin-top:16px!important}
+
+/* The main navigation is the only visible Menu control. */
+#rtyg-user-menu{display:none!important}
