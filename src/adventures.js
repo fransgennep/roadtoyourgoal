@@ -45,44 +45,13 @@ function totals(){const s=state();return Object.values(s.entries).reduce((a,x)=>
 function lengthKm(){const pts=route.points;let n=0;for(let i=1;i<pts.length;i++){const [a,b]=pts[i-1],[c,d]=pts[i],r=Math.PI/180,dl=(d-b)*r,dp=(c-a)*r,h=Math.sin(dp/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dl/2)**2;n+=6371*2*Math.asin(Math.min(1,Math.sqrt(h)))}return n}
 // Approximate polyline until a road route is obtained. Never call this a verified road distance.
 let activeMap=null;let mapGeneration=0;
-function render(){if(activeMap){activeMap.remove();activeMap=null;}const generation=++mapGeneration;const parent=document.querySelector('#progress .card')||document.getElementById('progress');if(!parent)return;let box=document.getElementById('rtyg-adventure');if(!box){box=document.createElement('section');box.id='rtyg-adventure';parent.prepend(box)}const s=state(),km=totals(),target=lengthKm(),fraction=Math.min(1,km/target);
+function render(){if(activeMap){activeMap.remove();activeMap=null;}const generation=++mapGeneration;const parent=document.getElementById('progress');if(!parent)return;let box=document.getElementById('rtyg-adventure');if(!box){box=document.createElement('section');box.id='rtyg-adventure';parent.prepend(box)}const s=state(),km=totals(),target=lengthKm(),fraction=Math.min(1,km/target);
  box.innerHTML=`<div class="rtyg-adventure-head"><div><span class="rtyg-eyebrow">ROADTOYOURGOAL ADVENTURES</span><h2>🗺️ Nijmegen → Parijs</h2><p>Elke afgeronde wandeling, fietstocht of looptraining brengt je verder.</p></div><label class="rtyg-adventure-toggle"><input type="checkbox" id="rtyg-adventure-enable" ${s.enabled?'checked':''}> Ik doe mee</label></div><div class="rtyg-adventure-content" ${s.enabled?'':'hidden'}><div id="rtyg-adventure-map" role="img" aria-label="Kaart van de route Nijmegen naar Parijs"></div><div class="rtyg-adventure-stats"><strong>${km.toFixed(1)} km afgelegd</strong><span>${Math.round(fraction*100)}% van de weergegeven route</span></div><div class="rtyg-adventure-bar"><span style="width:${fraction*100}%"></span></div><p class="rtyg-adventure-note">De kaart gebruikt voorlopig een route via tussenpunten. De afstand is een benadering, geen geverifieerde wegroute.</p>${fraction===1?'<strong>🏁 Parijs bereikt! Gefeliciteerd!</strong>':''}</div>`;
  box.querySelector('#rtyg-adventure-enable').onchange=e=>{setEnabled(e.target.checked);render()};
  if(!s.enabled)return;
  const mapNode=box.querySelector('#rtyg-adventure-map');
- const fallback=document.createElement('div');fallback.className='rtyg-route-fallback';fallback.innerHTML=`<div class="rtyg-route-cities"><strong>📍 Nijmegen</strong><strong>🏁 Parijs</strong></div><div class="rtyg-route-track"><div class="rtyg-route-completed" style="width:${fraction*100}%"></div><span class="rtyg-route-position" style="left:${fraction*100}%">🚶</span></div><p>${km.toFixed(1)} km afgelegd · ${Math.round(fraction*100)}% van de route</p>`;mapNode.append(fallback);
- 
- if(!window.L||typeof window.L.map!=='function'){fallback.insertAdjacentHTML('beforeend','<p>Geografische kaart niet beschikbaar. De routevoortgang blijft zichtbaar.</p>');return;}
- let map;try{map=window.L.map(mapNode,{scrollWheelZoom:false,zoomControl:true,preferCanvas:true});activeMap=map}catch(e){console.error('Kaartinitialisatie mislukt',e);return;}
- const points=route.points;
- const bounds=window.L.latLngBounds(points);
- map.fitBounds(bounds,{padding:[32,32],maxZoom:8});
- // Carto basemap with OpenStreetMap attribution; retry via OSM if tile loading fails.
- let tileCount=0,failCount=0,fallbackUsed=false;
- const message=document.createElement('div');message.className='rtyg-map-message';message.hidden=true;mapNode.append(message);
- function addTiles(url,attribution){const layer=window.L.tileLayer(url,{maxZoom:19,attribution,crossOrigin:true});
-  layer.on('tileload',()=>{tileCount++;message.hidden=true;fallback.hidden=true});
-  layer.on('tileerror',()=>{failCount++;if(failCount>=3&&!fallbackUsed){fallbackUsed=true;map.removeLayer(layer);failCount=0;addTiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap-bijdragers');}else if(failCount>=3&&fallbackUsed&&tileCount===0){message.hidden=false;message.textContent='Kaarttegels konden niet worden geladen. De route blijft zichtbaar; controleer je verbinding.';}});
-  layer.addTo(map);
- }
- addTiles('https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png','© OpenStreetMap-bijdragers © CARTO');
- window.L.polyline(points,{color:'#fff',weight:11,opacity:.9}).addTo(map);
- window.L.polyline(points,{color:'#8598aa',weight:6,opacity:.95,dashArray:'9 8'}).addTo(map);
- let remain=fraction*target,covered=[points[0]],position=points[0];
- for(let i=1;i<points.length;i++){
-  const [a,b]=points[i-1],[c,d]=points[i],r=Math.PI/180,dp=(c-a)*r,dl=(d-b)*r;
-  const h=Math.sin(dp/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dl/2)**2;
-  const segment=6371*2*Math.asin(Math.min(1,Math.sqrt(h)));
-  if(remain>=segment){covered.push(points[i]);position=points[i];remain-=segment}
-  else{const t=Math.max(0,remain/segment);position=[a+(c-a)*t,b+(d-b)*t];covered.push(position);break}
- }
- window.L.polyline(covered,{color:'#00a978',weight:8,lineCap:'round'}).addTo(map);
- window.L.circleMarker(position,{radius:9,color:'#fff',weight:3,fillColor:'#00a978',fillOpacity:1}).bindPopup(`${km.toFixed(1)} km afgelegd`).addTo(map);
- window.L.circleMarker(points[0],{radius:7,color:'#fff',weight:2,fillColor:'#156cba',fillOpacity:1}).bindTooltip('Start: Nijmegen').addTo(map);
- window.L.circleMarker(points.at(-1),{radius:9,color:'#fff',weight:2,fillColor:'#e35d55',fillOpacity:1}).bindTooltip('Finish: Parijs').addTo(map);
- const refresh=()=>{if(generation===mapGeneration&&activeMap===map){map.invalidateSize({pan:false});map.fitBounds(bounds,{padding:[32,32],maxZoom:8})}};
- requestAnimationFrame(()=>setTimeout(refresh,120));
- setTimeout(refresh,650);
+ mapNode.classList.add('rtyg-illustrated-map');
+ mapNode.innerHTML=`<div class="rtyg-illustrated-shade"></div><div class="rtyg-demo-route" aria-label="Geanimeerde routevoortgang van Nijmegen naar Parijs"><div class="rtyg-demo-endpoint rtyg-demo-start"><span>📍</span><b>Nijmegen</b></div><div class="rtyg-demo-track"><span class="rtyg-demo-covered" style="--route-progress:${fraction*100}%"></span><span class="rtyg-demo-traveler" style="--route-progress:${fraction*100}%">🚴</span></div><div class="rtyg-demo-endpoint rtyg-demo-finish"><span>🏁</span><b>Parijs</b></div></div><div class="rtyg-demo-caption">${km.toFixed(1)} km onderweg · ${Math.round(fraction*100)}% voltooid</div>`;
 
 }
 function init(){const btn=document.querySelector('[data-tab="progress"]');btn?.addEventListener('click',()=>setTimeout(render,80));window.addEventListener('rtyg:progress-opened',()=>setTimeout(render,60));window.addEventListener('rtyg:adventures-changed',()=>{if(document.body.dataset.rtygPage==='progress')render()});}
