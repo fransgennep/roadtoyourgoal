@@ -36,3 +36,7 @@ body[data-rtyg-page='detail'] .rtyg-detail-back{display:block}
 .rtyg-add-activity{margin-top:14px}
 .rtyg-week-grid .rtyg-day-date{font-size:.7rem;color:#345c6d;white-space:nowrap}
 @media(max-width:560px){.rtyg-week-grid .rtyg-day-date{font-size:.6rem}.rtyg-week-controls{width:100%}}
+
+/* Single MENU; legacy account-menu UI stays available to action handlers. */
+#rtyg-user-menu{display:none!important}
+.rtyg-more [hidden]{display:none!important}
