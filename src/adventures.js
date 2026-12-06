@@ -11,17 +11,24 @@ function distanceValue(value){const n=Number(String(value).replace(',','.'));ret
 function record(id,km,category){const s=state();if(!s.enabled||!accepts(category))return true;const n=distanceValue(km);if(!n)return false;s.entries[id]={km:n,category,recordedAt:new Date().toISOString()};save(s);return true}
 function setEnabled(enabled){const s=state();s.enabled=!!enabled;save(s)}
 function remove(id){const s=state();if(s.entries[id]){delete s.entries[id];save(s)}}
-function complete(input,w,d,i,category){const id=`planned-${w}-${d}-${i}`,key=`act-${w}-${d}-${i}`;const field=document.getElementById(`rtyg-km-${w}-${d}-${i}`);
+function complete(input,w,d,i,category){const id=`planned-${w}-${d}-${i}`,key=`act-${w}-${d}-${i}`;
  if(!input.checked){remove(id);window.set(key,false);window.renderTraining();return}
  if(state().enabled&&accepts(category)){
-  if(field){field.disabled=false;field.required=true;field.focus();const row=field.closest('.rtyg-distance-field');row?.classList.add('rtyg-needs-distance');const btn=row?.querySelector('button');if(btn)btn.disabled=false;}
-  // Do not mark complete until the required distance has been entered.
-  input.checked=false;return;
+   const field=document.getElementById(`rtyg-km-${w}-${d}-${i}`);
+   if(!field){input.checked=false;return}
+   field.disabled=false;field.required=true;
+   const row=field.closest('.rtyg-distance-field');row?.classList.add('rtyg-needs-distance');
+   const btn=row?.querySelector('button');if(btn)btn.disabled=false;
+   // Keep the completion checkbox available; completion only commits with a valid distance.
+   input.checked=true;field.focus();return;
  }
- window.set(key,true);window.renderTraining();
+ window.set(key,true);window.renderTraining();window.RTYGRewards?.draw?.();
 }
-function savePlanned(w,d,i,category){const id=`planned-${w}-${d}-${i}`,field=document.getElementById(`rtyg-km-${w}-${d}-${i}`);if(!field||!record(id,field.value,category)){field?.setCustomValidity('Vul een afstand groter dan 0 km in.');field?.reportValidity();return}
- field.setCustomValidity('');window.set(`act-${w}-${d}-${i}`,true);window.renderTraining();}
+function savePlanned(w,d,i,category){const id=`planned-${w}-${d}-${i}`,field=document.getElementById(`rtyg-km-${w}-${d}-${i}`),check=document.querySelector(`#trainingDays input[data-adventure-key="${id}"]`);
+ if(!check?.checked){field?.setCustomValidity('Vink eerst Activiteit afgerond aan.');field?.reportValidity();return}
+ if(!field||!record(id,field.value,category)){field?.setCustomValidity('Vul een afstand groter dan 0 km in.');field?.reportValidity();return}
+ field.setCustomValidity('');window.set(`act-${w}-${d}-${i}`,true);window.renderTraining();window.RTYGRewards?.draw?.();
+}
 function plannedField(w,d,i,category,done){if(!accepts(category)||!state().enabled)return '';
  const km=state().entries[`planned-${w}-${d}-${i}`]?.km||'';
  return `<div class="rtyg-distance-field"><label for="rtyg-km-${w}-${d}-${i}">Afgelegde afstand (km)</label><input id="rtyg-km-${w}-${d}-${i}" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" value="${km}" ${done?'':'disabled'} placeholder="Bijv. 8,5"><button type="button" onclick="RTYGAdventures.savePlanned(${w},${d},${i},'${category}')" ${done?'':'disabled'}>Afstand opslaan</button></div>`;
