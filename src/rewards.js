@@ -1,5 +1,7 @@
 (()=>{'use strict';
 const SETTINGS='rtyg.rewards.settings.v1';
+const adminStyle=document.createElement('style');adminStyle.textContent='\n/* RoadToYourGoal 3.4 Admin navigation and rewards */\n#rtyg-admin-home{padding:22px 4px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}\n#rtyg-admin-home[hidden]{display:none}\n#rtyg-admin-home h3,#rtyg-admin-home p{grid-column:1/-1;margin:0 0 6px}\n.rtyg-admin-home-card{min-height:85px;border:1px solid #39516b;border-radius:14px;background:#203956;color:#fff;font-weight:750;cursor:pointer;padding:15px}\n.rtyg-admin-home-card:hover{background:#146b61}\n.rtyg-admin-back{background:#243d5a;color:white;border:0;border-radius:10px;padding:10px 15px;margin:10px 0;cursor:pointer}\n.rtyg-admin-back[hidden]{display:none}\n.rtyg-reward-nav{background:#243d5a;color:#fff;border:0;border-radius:10px;padding:10px 12px;font-weight:750;cursor:pointer}\n#rtyg-reward-admin{color:#f4f7fc;padding:8px 0 20px}\n#rtyg-reward-admin[hidden]{display:none!important}\n.rtyg-reward-card{border:1px solid #41536b;border-radius:16px;padding:20px;margin:18px 0;background:#142035;display:block}\n.rtyg-reward-card h4{font-size:1.15rem;margin:0 0 8px}.rtyg-reward-card p{color:#cbd5e1;margin:0 0 18px}\n.rtyg-reward-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}\n.rtyg-reward-grid label{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}\n.rtyg-reward-grid input{width:90px;max-width:45%;padding:10px;border-radius:10px}\n.rtyg-level-headings,.rtyg-level-row{display:grid;grid-template-columns:70px minmax(0,1fr) 125px;gap:12px;align-items:center;margin:9px 0}\n.rtyg-level-row input{width:100%;min-width:0;box-sizing:border-box;padding:10px;border-radius:9px}\n.rtyg-reward-card button[type=submit]{background:#13b981;color:#062c28;border:0;border-radius:10px;padding:12px 16px;font-weight:800;margin-top:18px;cursor:pointer}\n@media(max-width:600px){#rtyg-admin-home,.rtyg-reward-grid{grid-template-columns:1fr}.rtyg-level-headings,.rtyg-level-row{grid-template-columns:45px minmax(0,1fr) 90px;gap:6px}}\n';document.head.append(adminStyle);
+
 const defaults={points:{wandelen:20,fietsen:25,kracht:30,plyometrisch:30,duurloop:30,interval:35,tempoloop:35,extra:15},weekBonus:50,levels:[{name:'Beginner',xp:0,icon:'🌱'},{name:'Starter',xp:100,icon:'👟'},{name:'Doorzetter',xp:250,icon:'🔥'},{name:'Volhouder',xp:500,icon:'💪'},{name:'Energiebundel',xp:850,icon:'⚡'},{name:'Uitblinker',xp:1300,icon:'🏅'},{name:'Grenzenverlegger',xp:1900,icon:'🚀'},{name:'Elite',xp:2700,icon:'💎'},{name:'Kampioen',xp:3700,icon:'🦁'},{name:'Goal Master',xp:5000,icon:'👑'}]};
 const copy=x=>JSON.parse(JSON.stringify(x));
 function config(){try{const saved=JSON.parse(localStorage.getItem(SETTINGS)||'null');if(saved&&saved.points&&Array.isArray(saved.levels)&&saved.levels.length)return saved}catch{}return copy(defaults)}
@@ -49,12 +51,60 @@ function draw(){const host=document.getElementById('rtyg-rewards');if(!host)retu
  host.querySelector('#rtyg-levels-toggle').onclick=()=>{const el=host.querySelector('#rtyg-level-roadmap');el.hidden=!el.hidden};
  if(previous!==null&&t.done>previous.done){const old=currentLevel(previous.xp);celebration(t.xp-previous.xp,lev.i>old.i?lev.level:null)}previous=t;
 }
-function addAdmin(){const admin=document.getElementById('adminBtn');if(!admin||admin.hidden)return;const body=document.querySelector('.rtyg-admin-body');if(!body||body.querySelector('#rtyg-reward-admin'))return;
- const panel=document.createElement('section');panel.id='rtyg-reward-admin';panel.className='rtyg-reward-admin';panel.innerHTML='<h3>⭐ Beloningen beheren</h3><p>Pas XP per categorie en de levelgrenzen aan. Wijzigingen worden in deze browser bewaard.</p>';
- const cfg=config(),form=document.createElement('form');Object.entries(cfg.points).forEach(([key,val])=>{const label=document.createElement('label');label.textContent=(window.RTYGCategories?.label(key)||key)+' XP';const input=document.createElement('input');input.type='number';input.min='0';input.max='1000';input.value=val;input.dataset.point=key;label.append(input);form.append(label)});
- const bonus=document.createElement('label');bonus.textContent='Bonus volledige week';const bi=document.createElement('input');bi.type='number';bi.min='0';bi.value=cfg.weekBonus;bonus.append(bi);form.append(bonus);
- cfg.levels.forEach((l,i)=>{const row=document.createElement('div');row.className='rtyg-admin-level';row.innerHTML=`<span>Level ${i+1}</span>`;const name=document.createElement('input');name.value=l.name;name.dataset.levelName=i;const xp=document.createElement('input');xp.type='number';xp.min='0';xp.value=l.xp;xp.dataset.levelXp=i;row.append(name,xp);form.append(row)});
- const save=document.createElement('button');save.type='submit';save.textContent='Beloningen opslaan';form.append(save);form.onsubmit=e=>{e.preventDefault();const next=copy(cfg);form.querySelectorAll('[data-point]').forEach(el=>next.points[el.dataset.point]=Math.max(0,Number(el.value)||0));next.weekBonus=Math.max(0,Number(bi.value)||0);form.querySelectorAll('[data-level-name]').forEach(el=>next.levels[+el.dataset.levelName].name=el.value.trim()||'Level');form.querySelectorAll('[data-level-xp]').forEach(el=>next.levels[+el.dataset.levelXp].xp=Math.max(0,Number(el.value)||0));if(next.levels[0].xp!==0||next.levels.some((l,i)=>i>0&&l.xp<=next.levels[i-1].xp)){alert('Levels moeten beginnen bij 0 XP en oplopende XP-grenzen hebben.');return}saveConfig(next);alert('Beloningen lokaal opgeslagen.')};panel.append(form);body.append(panel);
+function addAdmin(){
+ const admin=document.getElementById('adminBtn');
+ if(!admin||admin.hidden)return;
+ const body=document.querySelector('.rtyg-admin-body');
+ const nav=body?.querySelector('.rtyg-admin-nav');
+ if(!body||!nav)return;
+ // Rebuild only the rewards UI. All existing Admin modules and their handlers remain intact.
+ body.querySelector('#rtyg-reward-admin')?.remove();
+ const panel=document.createElement('section');panel.id='rtyg-reward-admin';
+ panel.dataset.adminModule='rewards';panel.hidden=true;
+ panel.innerHTML='<h3>⭐ Beloningen</h3><p>Beheer de XP per activiteit en de levels afzonderlijk.</p>';
+ const cfg=config();
+ const points=document.createElement('form');points.className='rtyg-reward-card';
+ points.innerHTML='<h4>⭐ XP per activiteit</h4><p>Hoeveel punten verdient een gebruiker bij afronden?</p>';
+ const pointGrid=document.createElement('div');pointGrid.className='rtyg-reward-grid';
+ Object.entries(cfg.points).forEach(([key,value])=>{
+   const label=document.createElement('label');label.textContent=window.RTYGCategories?.label(key)||key;
+   const input=document.createElement('input');input.type='number';input.min='0';input.max='1000';input.value=value;input.dataset.point=key;
+   label.append(input);pointGrid.append(label);
+ });
+ const bonus=document.createElement('label');bonus.textContent='Bonus volledige week';
+ const bonusInput=document.createElement('input');bonusInput.type='number';bonusInput.min='0';bonusInput.value=cfg.weekBonus;bonus.append(bonusInput);pointGrid.append(bonus);
+ points.append(pointGrid);
+ const pointsSave=document.createElement('button');pointsSave.type='submit';pointsSave.textContent='XP-instellingen opslaan';points.append(pointsSave);
+ points.onsubmit=e=>{e.preventDefault();const next=config();points.querySelectorAll('[data-point]').forEach(input=>next.points[input.dataset.point]=Math.max(0,Number(input.value)||0));next.weekBonus=Math.max(0,Number(bonusInput.value)||0);saveConfig(next);alert('XP-instellingen opgeslagen in deze browser.')};
+ const levels=document.createElement('form');levels.className='rtyg-reward-card';
+ levels.innerHTML='<h4>🏆 Levels beheren</h4><p>Stel namen en benodigde totale XP in. De grenzen moeten oplopen.</p>';
+ const headings=document.createElement('div');headings.className='rtyg-level-headings';headings.innerHTML='<b>Level</b><b>Naam</b><b>XP vanaf</b>';levels.append(headings);
+ cfg.levels.forEach((level,i)=>{
+   const row=document.createElement('div');row.className='rtyg-level-row';
+   const number=document.createElement('span');number.textContent=String(i+1);
+   const name=document.createElement('input');name.value=level.name;name.maxLength=60;name.dataset.levelName=i;name.setAttribute('aria-label','Naam level '+(i+1));
+   const xp=document.createElement('input');xp.type='number';xp.min='0';xp.value=level.xp;xp.dataset.levelXp=i;xp.setAttribute('aria-label','XP vanaf level '+(i+1));
+   if(i===0){xp.readOnly=true;xp.title='Level 1 begint altijd bij 0 XP'}
+   row.append(number,name,xp);levels.append(row);
+ });
+ const levelsSave=document.createElement('button');levelsSave.type='submit';levelsSave.textContent='Levels opslaan';levels.append(levelsSave);
+ levels.onsubmit=e=>{e.preventDefault();const next=config();levels.querySelectorAll('[data-level-name]').forEach(input=>next.levels[+input.dataset.levelName].name=input.value.trim()||'Level');levels.querySelectorAll('[data-level-xp]').forEach(input=>next.levels[+input.dataset.levelXp].xp=Math.max(0,Number(input.value)||0));if(next.levels[0].xp!==0||next.levels.some((level,i)=>i>0&&level.xp<=next.levels[i-1].xp)){alert('XP-grenzen moeten bij 0 beginnen en strikt oplopen.');return}saveConfig(next);alert('Levels opgeslagen in deze browser.')};
+ panel.append(points,levels);body.append(panel);
+ // One landing page; opening Admin does not select a module.
+ const landing=document.createElement('section');landing.id='rtyg-admin-home';
+ landing.innerHTML='<h3>⚙️ Admin</h3><p>Kies welk onderdeel je wilt beheren.</p>';
+ const rewardButton=document.createElement('button');rewardButton.type='button';rewardButton.textContent='⭐ Beloningen';rewardButton.dataset.module='rewards';rewardButton.className='rtyg-reward-nav';nav.append(rewardButton);
+ const modules=[...body.querySelectorAll('[data-admin-module]')].filter(el=>el!==nav);
+ function show(id){landing.hidden=!!id;nav.hidden=!id;modules.forEach(el=>el.hidden=el.dataset.adminModule!==id);nav.querySelectorAll('button').forEach(btn=>btn.classList.toggle('active',!!id&&btn.dataset.module===id));}
+ // Preserve the original handlers: let the existing buttons render their modules, then update visibility.
+ nav.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>show(button.dataset.module),{capture:false}));
+ const back=document.createElement('button');back.type='button';back.className='rtyg-admin-back';back.textContent='‹ Terug naar Admin';back.onclick=()=>show(null);body.prepend(back);
+ landing.append(...[...nav.querySelectorAll('button')].map(button=>{
+   const card=document.createElement('button');card.type='button';card.className='rtyg-admin-home-card';card.textContent=button.textContent;card.onclick=()=>button.click();return card;
+ }));body.prepend(landing);
+ show(null);
+ // Keep the back button visible only inside a module.
+ const originalShow=show;show=id=>{originalShow(id);back.hidden=!id};show(null);
 }
 function menu(){const admin=document.getElementById('adminBtn'),profile=document.getElementById('profileBtn'),logout=document.getElementById('sbLogout');if(!profile||document.getElementById('rtyg-user-menu'))return;const wrapper=document.createElement('div');wrapper.id='rtyg-user-menu';const toggle=document.createElement('button');toggle.type='button';toggle.textContent='👤 Menu ▾';toggle.setAttribute('aria-expanded','false');const dropdown=document.createElement('div');dropdown.hidden=true;dropdown.className='rtyg-menu-list';[profile,admin,logout].forEach(b=>{if(!b)return;b.style.position='static';b.style.inset='auto';b.style.top='auto';b.style.right='auto';b.style.zIndex='auto';b.style.display=b.id==='sbLogout'?b.style.display:'';dropdown.append(b)});toggle.onclick=()=>{dropdown.hidden=!dropdown.hidden;toggle.setAttribute('aria-expanded',String(!dropdown.hidden))};wrapper.append(toggle,dropdown);document.querySelector('main.app header')?.append(wrapper);document.addEventListener('click',e=>{if(!wrapper.contains(e.target)){dropdown.hidden=true;toggle.setAttribute('aria-expanded','false')}});
 }
