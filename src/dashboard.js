@@ -54,13 +54,26 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
  const achievements=document.createElement('section');achievements.id='rtyg-achievements';achievements.className='rtyg-page';achievements.innerHTML='<div class="rtyg-section-heading"><span class="rtyg-eyebrow">JOUW REIS</span><h2>🏆 Mijn prestaties</h2><p>Elke afgeronde activiteit brengt je dichter bij Goal Master.</p></div>';today.after(achievements);
  const rewards=document.querySelector('#rtyg-rewards');if(rewards){achievements.append(rewards);rewards.querySelector('#rtyg-level-roadmap')?.removeAttribute('hidden')}
  nav.querySelectorAll('button[data-page]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.page==='more'){const menu=nav.querySelector('.rtyg-more');updateTestsMenu();menu.hidden=!menu.hidden;return}nav.querySelector('.rtyg-more').hidden=true;switchPage(b.dataset.page)}));
+ window.RTYGMenuFeedback=function(message){
+  let notice=document.getElementById('rtyg-menu-feedback');
+  if(!notice){notice=document.createElement('div');notice.id='rtyg-menu-feedback';notice.setAttribute('role','status');notice.style.cssText='position:fixed;z-index:20000;bottom:24px;left:50%;transform:translateX(-50%);background:#17334d;color:white;padding:12px 18px;border-radius:12px;box-shadow:0 8px 25px #0004;max-width:90vw';document.body.append(notice)}
+  notice.textContent=message;clearTimeout(notice._timer);notice._timer=setTimeout(()=>notice.remove(),5000);
+ };
  const configKey='rtyg.showTestsForAllGoals.v1';
  const testsAllowed=()=>profile().goalType==='time'||localStorage.getItem(configKey)==='true';
  function updateTestsMenu(){const item=nav.querySelector('[data-go="tests"]');if(item)item.hidden=!testsAllowed();}
  nav.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{nav.querySelector('.rtyg-more').hidden=true;
  if(b.dataset.action==='profile')document.getElementById('profileBtn')?.click();
- if(b.dataset.action==='config'){document.getElementById('adminBtn')?.click()}
- if(b.dataset.action==='logout')document.getElementById('sbLogout')?.click();}));
+ if(b.dataset.action==='config'){
+  const admin=document.getElementById('adminBtn');
+  if(admin&&!admin.hidden){admin.click();}
+  else {window.RTYGMenuFeedback?.('Configuratie is momenteel alleen beschikbaar voor beheerders.');}
+ }
+ if(b.dataset.action==='logout'){
+  const logout=document.getElementById('sbLogout');
+  if(logout&&typeof logout.onclick==='function'&&!logout.disabled)logout.click();
+  else window.RTYGMenuFeedback?.('Uitloggen is nog niet beschikbaar. Probeer de pagina opnieuw te laden.');
+ }}));
  updateTestsMenu();window.addEventListener('storage',updateTestsMenu);window.addEventListener('rtyg:menu-settings-changed',updateTestsMenu);window.addEventListener('rts40:state-changed',updateTestsMenu);
  nav.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{nav.querySelector('.rtyg-more').hidden=true;if(b.dataset.go==='tests'&&!testsAllowed())return;switchPage(b.dataset.go)}));
  // Existing app tab handlers remain intact; external tab switches also update the navigation.
