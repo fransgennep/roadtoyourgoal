@@ -12,7 +12,7 @@
     for(let i=0;i<localStorage.length;i++){
       const k=localStorage.key(i); if(!k)continue;
       if(k.startsWith('result-')||k.startsWith('act-')||k.startsWith('test-')||k.startsWith('tempo-feedback-')) state.results[k]=localStorage.getItem(k);
-      if(k.startsWith('run-alt-')||k.startsWith('replan-')||k.startsWith('progress-weight-')||k.startsWith('rtyg.tempo')||k==='rtyg.frozenPlan.v1'||k==='rtyg.profileConfigured.v1') state.preferences[k]=localStorage.getItem(k);
+      if(k.startsWith('run-alt-')||k.startsWith('replan-')||k.startsWith('progress-weight-')||k.startsWith('rtyg.tempo')||k==='rtyg.frozenPlan.v1'||k==='rtyg.profileConfigured.v1'||k==='rtyg.showTestsForAllGoals.v1') state.preferences[k]=localStorage.getItem(k);
     }
     state.updatedAt=new Date().toISOString(); localStorage.setItem(KEY,JSON.stringify(state)); return state;
   }
