@@ -1,0 +1,24 @@
+/* Dashboard 3.1: a focused home, with the original training UI untouched in Schema. */
+.rtyg-nav{display:flex;gap:8px;flex-wrap:wrap;position:relative;margin:14px 0 20px}
+.rtyg-nav>button{flex:1 1 140px;border:1px solid #d7e5ec;background:#fff;color:#17334d;border-radius:13px;padding:13px 10px;font-size:1rem;font-weight:750;cursor:pointer}
+.rtyg-nav>button.active{background:#0eac79;color:white;border-color:#0eac79}
+.rtyg-more{position:absolute;right:0;top:100%;z-index:100;background:white;border:1px solid #dce7ef;border-radius:14px;box-shadow:0 14px 35px #14334a33;min-width:180px;padding:8px}
+.rtyg-more[hidden]{display:none}.rtyg-more button{display:block;width:100%;border:0;background:white;color:#18344c;text-align:left;padding:11px;border-radius:8px;cursor:pointer}.rtyg-more button:hover{background:#eaf7f0}
+body[data-rtyg-page] .tabs{display:none!important}
+body[data-rtyg-page='today'] #goalStats,body[data-rtyg-page='today'] #training,body[data-rtyg-page='today'] #food,body[data-rtyg-page='today'] #tests,body[data-rtyg-page='today'] #progress{display:none!important}
+body[data-rtyg-page='rewards'] #goalStats,body[data-rtyg-page='rewards'] #training,body[data-rtyg-page='rewards'] #food,body[data-rtyg-page='rewards'] #tests,body[data-rtyg-page='rewards'] #progress{display:none!important}
+body[data-rtyg-page='schema'] #goalStats{display:none!important}
+body[data-rtyg-page] #rtyg-today,body[data-rtyg-page] #rtyg-achievements{display:none}
+body[data-rtyg-page='today'] #rtyg-today,body[data-rtyg-page='rewards'] #rtyg-achievements{display:block}
+.rtyg-eyebrow{color:#19886d;letter-spacing:1.6px;font-size:.72rem;font-weight:850}
+.rtyg-welcome{padding:8px 5px 14px}.rtyg-welcome h2{font-size:clamp(1.5rem,3vw,2rem);color:#10304b;margin:8px 0}.rtyg-welcome p{color:#52687a;margin:0}
+.rtyg-focus{background:linear-gradient(135deg,#103c53,#0b6b5d);color:white;border-radius:22px;padding:26px;margin:10px 0 17px;box-shadow:0 12px 30px #16465922}.rtyg-focus .rtyg-eyebrow{color:#b9f5dc}.rtyg-focus h3{font-size:clamp(1.4rem,3vw,2rem);margin:12px 0}.rtyg-focus p{color:#e0f7ed}.rtyg-primary{background:#fff;color:#08684f;border:0;border-radius:12px;padding:13px 20px;font-weight:850;cursor:pointer}
+.rtyg-compact-rewards,.rtyg-week{background:#fff;border:1px solid #dce9ef;border-radius:19px;padding:20px;margin:14px 0}.rtyg-compact-rewards{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center}.rtyg-compact-rewards h3,.rtyg-week h3{color:#153751;margin:7px 0}.rtyg-compact-rewards p{margin:0;color:#536d7c}.rtyg-compact-rewards button,.rtyg-week-heading button{background:#e8f6ee;color:#075d48;border:0;border-radius:11px;padding:12px;font-weight:750;cursor:pointer}.rtyg-mini-progress{grid-column:1/-1;height:9px;border-radius:12px;background:#e4edf1;overflow:hidden;margin-top:8px}.rtyg-mini-progress span{display:block;height:100%;background:linear-gradient(90deg,#13b981,#f5bf45)}
+.rtyg-week-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.rtyg-week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin-top:17px}.rtyg-week-grid button{border:1px solid #dce8ee;border-radius:12px;background:#f5f9fb;padding:12px 3px;color:#1c3b52;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px}.rtyg-week-grid button.current{border:2px solid #13b981;background:#eaf9f0}.rtyg-week-grid span{font-size:1.35rem}.rtyg-week-grid small{font-size:.65rem;color:#567}
+.rtyg-section-heading{padding:12px 3px}.rtyg-section-heading h2{margin:7px 0;color:#103450}.rtyg-section-heading p{color:#526879}#rtyg-achievements #rtyg-rewards{margin-top:0}#rtyg-achievements #rtyg-level-roadmap[hidden]{display:block!important}
+@media(max-width:560px){.rtyg-nav>button{flex:1 1 calc(50% - 8px)}.rtyg-focus{padding:20px}.rtyg-compact-rewards{grid-template-columns:1fr}.rtyg-week-grid{gap:3px}.rtyg-week-grid button{padding:10px 1px}.rtyg-week-grid small{font-size:.57rem}}
+/* Reduce the old oversized hero and make the new navigation the visual anchor. */
+body[data-rtyg-page] #goalStats{display:none!important}
+body[data-rtyg-page] main.app>header{padding-bottom:10px;margin-bottom:0}
+body[data-rtyg-page] main.app>header h1{font-size:clamp(1.5rem,3vw,2rem);margin:4px 0}
+body[data-rtyg-page] main.app>header .muted{font-size:.85rem}
