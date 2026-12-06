@@ -34,3 +34,5 @@ main.app>header #raceTitleDisplay::after{content:'MIJN DOEL';font-size:clamp(1.5
 
 #rtyg-adventure-config{grid-column:1/-1;padding:14px;margin-top:6px;border:1px solid #cfe3df;border-radius:13px;background:#eaf7f2;color:#12314c}
 #rtyg-adventure-config h3{margin:0 0 6px;font-size:16px}#rtyg-adventure-config p{margin:0 0 10px;color:#4c697a;font-size:13px}#rtyg-adventure-config label{display:flex;gap:10px;align-items:center;font-weight:600}#rtyg-adventure-config input{width:19px;height:19px;accent-color:#0aaa80}
+
+#rtyg-other-settings{padding:14px;color:#14314a}#rtyg-other-settings section{margin:12px 0}#rtyg-nutrition-config{padding:14px;border:1px solid #cfe3df;border-radius:13px;background:#eaf7f2}#rtyg-nutrition-config h3{margin:0 0 8px}#rtyg-nutrition-config p{font-size:13px;color:#4c697a}.rtyg-nutrition-points{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:6px 0;font-weight:600}.rtyg-nutrition-points input{width:90px;border:1px solid #b9d3dd;border-radius:8px;padding:7px}#rtyg-nutrition-config button{background:#0aaa80;color:white;border:0;border-radius:9px;padding:10px 14px;margin-top:10px;font-weight:700}
