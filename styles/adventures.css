@@ -11,3 +11,7 @@
 @media(max-width:600px){#rtyg-adventure{padding:14px}.rtyg-adventure-head,.rtyg-adventure-stats{flex-direction:column;align-items:flex-start}#rtyg-adventure-map{height:270px}}
 
 .rtyg-adventure-profile{margin-top:12px}.rtyg-adventure-profile label{display:flex;gap:9px;align-items:center;font-weight:600}.rtyg-adventure-profile input{width:18px;height:18px;accent-color:#0ca87c}.rtyg-adventure-profile p{font-size:12px;color:#567084}
+
+.rtyg-save-hint{flex-basis:100%;font-size:12px;color:#537286}.rtyg-save-confirmation{flex-basis:100%;color:#087e60;font-weight:700;font-size:13px}
+
+#rtyg-adventure-map{position:relative;isolation:isolate;background:#dbe8ed!important}#rtyg-adventure-map .leaflet-container{background:#dbe8ed}#rtyg-adventure-map .leaflet-control-attribution{font-size:10px}.rtyg-map-message{position:absolute;z-index:900;left:12px;right:12px;bottom:30px;background:#fffef0;color:#17334d;border:1px solid #c9d6df;border-radius:9px;padding:10px;font-size:12px;box-shadow:0 3px 12px #0002}.rtyg-map-message[hidden]{display:none!important}
