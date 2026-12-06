@@ -43,6 +43,23 @@
   setInterval(()=>{const n=snapshot();if(n!==last){clearTimeout(timer);timer=setTimeout(()=>upload().catch(console.error),500)}},1000);
  }
 
- window.RTS40Sync={saveUserBackup,restoreUserBackup,clearLocalAppData:clearLocal,completeOnboarding:async()=>{ready=true;return upload(true)},uploadNow:()=>upload(true),flushBeforeSignOut:async()=>{ready=true;const x=await session();if(x)saveUserBackup(x.user.id);const ok=await upload(true);if(!ok)throw new Error('Profiel en schema konden niet worden opgeslagen. Uitloggen is gestopt om gegevensverlies te voorkomen.');return true}};
+ window.RTS40Sync={saveUserBackup,restoreUserBackup,clearLocalAppData:clearLocal,completeOnboarding:async()=>{ready=true;return upload(true)},uploadNow:()=>upload(true),flushBeforeSignOut:async()=>{
+  ready=true;
+  const x=await session();if(!x)return true;
+  const state=collectState();
+  // A brand-new account with no training profile has nothing to synchronize yet.
+  // Never upload this empty profile over any existing cloud record.
+  if(!state?.profile?.startDate){
+    const results=state?.results||{};
+    const hasActivity=Object.entries(results).some(([key,value])=>/^(act-|result-|test-|tempo-feedback-)/.test(key)&&value!==null&&value!==false&&value!=='false'&&value!=='null'&&value!=='');
+    if(hasActivity)throw new Error('Er zijn lokale activiteiten zonder volledig profiel. Uitloggen is gestopt om gegevensverlies te voorkomen.');
+    saveUserBackup(x.user.id);
+    return true;
+  }
+  saveUserBackup(x.user.id);
+  const ok=await upload(true);
+  if(!ok)throw new Error('Profiel en schema konden niet worden opgeslagen. Uitloggen is gestopt om gegevensverlies te voorkomen.');
+  return true;
+ }};
  window.addEventListener('load',()=>setTimeout(()=>start().catch(console.error),300));
 })();
