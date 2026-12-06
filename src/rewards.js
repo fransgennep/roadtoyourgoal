@@ -124,4 +124,54 @@ function menu(){
 function init(){const header=document.querySelector('#goalStats');if(header&&!document.getElementById('rtyg-rewards')){const div=document.createElement('section');div.id='rtyg-rewards';header.insertAdjacentElement('afterend',div)}menu();draw();const training=document.getElementById('trainingDays');if(training){new MutationObserver(()=>{const now=tally();if(previous&&now.done!==previous.done)draw()}).observe(training,{childList:true})}const admin=document.getElementById('adminBtn');admin?.addEventListener('click',()=>setTimeout(addAdmin,100));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 window.RTYGRewards={tally,config,saveConfig,draw};
+
+// 3.5.3: Return to the day overview after a newly generated plan.
+// Does not touch the plan engine or stored workout data.
+(function installPlanNavigationFix(){
+  let generationRequested=false;
+  let checkTimer=0;
+  function todayButton(){return document.querySelector('.rtyg-nav [data-page="today"]')}
+  function isProfileOpen(){
+    return [...document.querySelectorAll('[role="dialog"],.pg-modal,.pg-overlay')]
+      .some(el=>el.getClientRects().length>0 && !el.hidden);
+  }
+  function restoreDayOverview(){
+    const button=todayButton();
+    if(!button)return false;
+    button.click();
+    document.querySelector('.rtyg-detail-back')?.setAttribute('hidden','');
+    return true;
+  }
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('button,input[type="submit"]');
+    if(!button)return;
+    const label=(button.textContent||button.value||'').trim();
+    if(!/^(maak|genereer|nieuw|opslaan).*(schema|planning)|(schema|planning).*(maken|genereren|opslaan)/i.test(label))return;
+    if(!button.closest('[role="dialog"],.pg-modal,.pg-overlay,#pgForm'))return;
+    generationRequested=true;
+    clearTimeout(checkTimer);
+    let attempts=0;
+    function check(){
+      if(!generationRequested)return;
+      if(!isProfileOpen() && document.querySelector('#trainingDays')?.children.length){
+        generationRequested=false;
+        restoreDayOverview();
+        return;
+      }
+      if(++attempts<35)checkTimer=setTimeout(check,150);
+      else generationRequested=false;
+    }
+    checkTimer=setTimeout(check,150);
+  },true);
+  // Recover from the exact inconsistent state in the screenshots without
+  // forcing a redirect when a user intentionally opens training details.
+  document.addEventListener('DOMContentLoaded',()=>{
+    setTimeout(()=>{
+      const nav=todayButton();
+      const details=document.body.dataset.rtygPage==='detail';
+      if(nav?.classList.contains('active')&&details)restoreDayOverview();
+    },350);
+  });
+})();
+
 })();
