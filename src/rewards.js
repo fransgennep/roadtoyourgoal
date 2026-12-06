@@ -106,7 +106,24 @@ function addAdmin(){
  // Keep the back button visible only inside a module.
  const originalShow=show;show=id=>{originalShow(id);back.hidden=!id};show(null);
 }
-function menu(){const admin=document.getElementById('adminBtn'),profile=document.getElementById('profileBtn'),logout=document.getElementById('sbLogout');if(!profile||document.getElementById('rtyg-user-menu'))return;const wrapper=document.createElement('div');wrapper.id='rtyg-user-menu';const toggle=document.createElement('button');toggle.type='button';toggle.textContent='👤 Menu ▾';toggle.setAttribute('aria-expanded','false');const dropdown=document.createElement('div');dropdown.hidden=true;dropdown.className='rtyg-menu-list';[profile,admin,logout].forEach(b=>{if(!b)return;b.style.position='static';b.style.inset='auto';b.style.top='auto';b.style.right='auto';b.style.zIndex='auto';b.style.display=b.id==='sbLogout'?b.style.display:'';dropdown.append(b)});toggle.onclick=()=>{dropdown.hidden=!dropdown.hidden;toggle.setAttribute('aria-expanded',String(!dropdown.hidden))};wrapper.append(toggle,dropdown);document.querySelector('main.app header')?.append(wrapper);document.addEventListener('click',e=>{if(!wrapper.contains(e.target)){dropdown.hidden=true;toggle.setAttribute('aria-expanded','false')}});
+function menu(){
+ const admin=document.getElementById('adminBtn'),profile=document.getElementById('profileBtn'),logout=document.getElementById('sbLogout');
+ const header=document.querySelector('main.app header');
+ if(!profile||!header||document.getElementById('rtyg-user-menu'))return;
+ const wrapper=document.createElement('div');wrapper.id='rtyg-user-menu';
+ const toggle=document.createElement('button');toggle.type='button';toggle.textContent='👤 Menu ▾';toggle.setAttribute('aria-expanded','false');
+ const dropdown=document.createElement('div');dropdown.hidden=true;dropdown.className='rtyg-menu-list';
+ [profile,admin,logout].forEach(button=>{
+  if(!button)return;
+  button.style.position='static';button.style.inset='auto';button.style.top='auto';button.style.right='auto';button.style.zIndex='auto';
+  if(button.id!=='sbLogout')button.style.removeProperty('display');
+  dropdown.append(button);
+ });
+ function closeMenu(){dropdown.hidden=true;header.classList.remove('rtyg-account-open');toggle.setAttribute('aria-expanded','false')}
+ toggle.addEventListener('click',()=>{if(dropdown.hidden){dropdown.hidden=false;header.classList.add('rtyg-account-open');toggle.setAttribute('aria-expanded','true')}else closeMenu()});
+ dropdown.addEventListener('click',e=>{if(e.target.closest('button'))closeMenu()});
+ wrapper.append(toggle,dropdown);header.append(wrapper);
+ document.addEventListener('click',e=>{if(!wrapper.contains(e.target))closeMenu()});
 }
 function init(){const header=document.querySelector('#goalStats');if(header&&!document.getElementById('rtyg-rewards')){const div=document.createElement('section');div.id='rtyg-rewards';header.insertAdjacentElement('afterend',div)}menu();draw();const training=document.getElementById('trainingDays');if(training){new MutationObserver(()=>{const now=tally();if(previous&&now.done!==previous.done)draw()}).observe(training,{childList:true})}const admin=document.getElementById('adminBtn');admin?.addEventListener('click',()=>setTimeout(addAdmin,100));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
