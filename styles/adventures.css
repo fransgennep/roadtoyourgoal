@@ -1,0 +1,13 @@
+#rtyg-adventure{background:#fff;border:1px solid #d7e5ec;border-radius:18px;padding:22px;margin:0 0 20px;color:#14314a}
+.rtyg-adventure-head{display:flex;justify-content:space-between;gap:18px;align-items:center}.rtyg-adventure-head h2{font-size:24px;margin:5px 0}.rtyg-adventure-head p{font-size:14px;color:#557086;margin:5px 0 16px}
+.rtyg-adventure-toggle{display:flex;align-items:center;gap:9px;font-weight:700;white-space:nowrap}.rtyg-adventure-toggle input{width:19px;height:19px;accent-color:#0ca87c}
+#rtyg-adventure-map{height:340px;border-radius:14px;overflow:hidden;background:#e5edf0;border:1px solid #d6e4ec;z-index:0}
+.rtyg-adventure-stats{display:flex;justify-content:space-between;gap:12px;margin:17px 0 8px;font-size:14px}.rtyg-adventure-stats strong{font-size:18px}
+.rtyg-adventure-bar{height:12px;background:#e3edf0;border-radius:20px;overflow:hidden}.rtyg-adventure-bar span{display:block;height:100%;background:#0ca87c;border-radius:20px;transition:width .3s}
+.rtyg-adventure-note{font-size:12px;color:#648091;margin:12px 0 0}
+.rtyg-distance-field,.rtyg-extra-distance{padding:12px 14px;border:1px solid #cfe1e9;border-radius:12px;background:#f5fafc;margin:10px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rtyg-distance-field label,.rtyg-extra-distance label{font-weight:600;font-size:13px}.rtyg-distance-field input,.rtyg-extra-distance input[type=number]{width:115px;padding:8px;border:1px solid #c5d7e1;border-radius:8px}
+.rtyg-distance-field button,.rtyg-extra-distance button{background:#0ca87c;color:white;border:0;border-radius:8px;padding:9px 12px;font-weight:700}.rtyg-distance-field button:disabled,.rtyg-extra-distance button:disabled{opacity:.45}.rtyg-needs-distance{border-color:#0ca87c}
+@media(max-width:600px){#rtyg-adventure{padding:14px}.rtyg-adventure-head,.rtyg-adventure-stats{flex-direction:column;align-items:flex-start}#rtyg-adventure-map{height:270px}}
+
+.rtyg-adventure-profile{margin-top:12px}.rtyg-adventure-profile label{display:flex;gap:9px;align-items:center;font-weight:600}.rtyg-adventure-profile input{width:18px;height:18px;accent-color:#0ca87c}.rtyg-adventure-profile p{font-size:12px;color:#567084}
