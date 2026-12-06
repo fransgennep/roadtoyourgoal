@@ -7,8 +7,39 @@ function saveConfig(value){localStorage.setItem(SETTINGS,JSON.stringify(value));
 const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function schedule(){return window.RTS40ProfilePlan?.schedule?.()||[]}
-function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},weeks=Math.max(1,Math.min(30,Number(p.weeks)||12)),cats=schedule();let xp=0,done=0,total=0,completedWeeks=0;
- for(let w=1;w<=weeks;w++){let weekTotal=0,weekDone=0;for(let d=0;d<7;d++){const cat=cats[d]?.[0];if(!cat||cat==='rust')continue;weekTotal++;total++;if(get(`act-${w}-${d}-0`)===true){weekDone++;done++;xp+=Math.max(0,Number(cfg.points[cat])||0)}}if(weekTotal&&weekDone===weekTotal){completedWeeks++;xp+=Math.max(0,Number(cfg.weekBonus)||0)}}
+function categoryFor(w,d){
+ const planned=window.RTS40ProfilePlan?.plan?.(w)?.[d]||[];
+ const text=planned.map(String).join(' ').toLowerCase();
+ const scheduled=schedule()[d]?.[0];
+ if(!planned.length||!text.trim()||/^(rust|geen activiteit)/i.test(text))return null;
+ if(scheduled&&scheduled!=='rust'&&scheduled!=='anders')return scheduled;
+ if(/interval|\d+\s*[×x]\s*\d+\s*(m|km|min)/i.test(text))return 'interval';
+ if(/tempo/i.test(text))return 'tempoloop';
+ if(/duurloop|\d+\s*km/i.test(text))return 'duurloop';
+ if(/kracht/i.test(text))return 'kracht';
+ if(/plyometr/i.test(text))return 'plyometrisch';
+ if(/fiets/i.test(text))return 'fietsen';
+ if(/wandel/i.test(text))return 'wandelen';
+ return scheduled||null;
+}
+function isCompleted(w,d){
+ if(get(`act-${w}-${d}-0`)===true)return true;
+ // Interval and tempo may be finalized through the result form rather than a checkbox.
+ const result=get(`tempo-feedback-${w}-${d}`);
+ return result?.saved===true&&!!result.rating;
+}
+function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},weeks=Math.max(1,Math.min(104,Number(p.weeks)||12));let xp=0,done=0,total=0,completedWeeks=0;
+ for(let w=1;w<=weeks;w++){let weekTotal=0,weekDone=0;
+  for(let d=0;d<7;d++){
+   const cat=categoryFor(w,d);if(!cat)continue;
+   weekTotal++;total++;
+   if(isCompleted(w,d)){
+    weekDone++;done++;
+    xp+=Math.max(0,Number(cfg.points[cat])||0);
+   }
+  }
+  if(weekTotal&&weekDone===weekTotal){completedWeeks++;xp+=Math.max(0,Number(cfg.weekBonus)||0)}
+ }
  return {xp,done,total,completedWeeks};}
 function currentLevel(xp){const levels=[...config().levels].sort((a,b)=>a.xp-b.xp);let i=0;levels.forEach((l,j)=>{if(xp>=l.xp)i=j});return {levels,i,level:levels[i],next:levels[i+1]};}
 let previous=null;
