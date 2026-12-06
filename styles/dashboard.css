@@ -41,3 +41,6 @@ body[data-rtyg-page='detail'] .rtyg-detail-back{display:block}
 .rtyg-nutrition h3{margin:5px 0;font-size:20px}.rtyg-nutrition p{margin:4px 0;font-size:14px;color:#557086}
 .rtyg-nutrition button{border:0;border-radius:11px;padding:11px 15px;background:#e4f5ed;color:#006a4e;font-weight:700;cursor:pointer;white-space:nowrap}
 @media(max-width:600px){.rtyg-nutrition{flex-direction:column;align-items:stretch}.rtyg-nutrition button{width:100%}}
+
+/* Nutrition below weekly activities */
+.rtyg-nutrition{margin-top:16px!important}
