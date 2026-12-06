@@ -43,7 +43,12 @@ function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},w
   }
   if(weekTotal&&weekDone===weekTotal){completedWeeks++;xp+=Math.max(0,Number(cfg.weekBonus)||0)}
  }
- return {xp,done,total,completedWeeks};}
+ // Nutrition is optional. Only explicitly answered questions affect XP.
+ for(let w=1;w<=weeks;w++)for(let d=0;d<7;d++){
+  const v=get(`food-${w}-${d}`,null);if(!v)continue;
+  for(const answer of [v.snacks,v.alcoholChoice]){if(answer==='no')xp+=5;else if(answer==='yes')xp-=5;}
+ }
+ return {xp:Math.max(0,xp),done,total,completedWeeks};}
 function currentLevel(xp){const levels=[...config().levels].sort((a,b)=>a.xp-b.xp);let i=0;levels.forEach((l,j)=>{if(xp>=l.xp)i=j});return {levels,i,level:levels[i],next:levels[i+1]};}
 let previous=null;
 function celebration(points,levelUp){if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;const box=document.createElement('div');box.className='rtyg-celebrate';box.setAttribute('role','status');box.innerHTML=`<div class="rtyg-celebrate-card"><div class="rtyg-sparkles">🎉 ✨ 🎊</div><h2>${levelUp?'🏆 LEVEL UP!':'Geweldig gedaan!'}</h2><p>Activiteit afgerond</p><strong>+${points} XP</strong>${levelUp?`<p>Nieuw level: ${safe(levelUp.icon)} ${safe(levelUp.name)}</p>`:''}<button type="button">Verder</button></div>`;box.querySelector('button').onclick=()=>box.remove();document.body.append(box);setTimeout(()=>box.remove(),4300)}
