@@ -57,15 +57,11 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
  const configKey='rtyg.showTestsForAllGoals.v1';
  const testsAllowed=()=>profile().goalType==='time'||localStorage.getItem(configKey)==='true';
  function updateTestsMenu(){const item=nav.querySelector('[data-go="tests"]');if(item)item.hidden=!testsAllowed();}
- function installConfig(){const panel=document.querySelector('.rtyg-admin-panel .rtyg-admin-body');if(!panel||panel.querySelector('#rtyg-tests-config'))return;
- const row=document.createElement('section');row.id='rtyg-tests-config';row.dataset.adminModule='requirements';row.innerHTML='<h3>Meetmomenten in MENU</h3><p>Standaard alleen zichtbaar bij het doel Sneller worden. Zet deze optie aan om Meetmomenten ook bij andere doelen te tonen.</p><label class="rtyg-admin-checkbox"><input type="checkbox" id="rtyg-show-tests"><span>Ook tonen bij andere trainingsdoelen</span></label>';
- panel.append(row);const cb=row.querySelector('input');cb.checked=localStorage.getItem(configKey)==='true';cb.onchange=()=>{localStorage.setItem(configKey,String(cb.checked));window.RTS40Sync?.uploadNow?.().catch(console.error);updateTestsMenu()};}
- new MutationObserver(installConfig).observe(document.body,{childList:true,subtree:true});installConfig();
  nav.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{nav.querySelector('.rtyg-more').hidden=true;
  if(b.dataset.action==='profile')document.getElementById('profileBtn')?.click();
- if(b.dataset.action==='config'){document.getElementById('adminBtn')?.click();setTimeout(installConfig,100)}
+ if(b.dataset.action==='config'){document.getElementById('adminBtn')?.click()}
  if(b.dataset.action==='logout')document.getElementById('sbLogout')?.click();}));
- updateTestsMenu();window.addEventListener('storage',updateTestsMenu);window.addEventListener('rts40:state-changed',updateTestsMenu);
+ updateTestsMenu();window.addEventListener('storage',updateTestsMenu);window.addEventListener('rtyg:menu-settings-changed',updateTestsMenu);window.addEventListener('rts40:state-changed',updateTestsMenu);
  nav.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{nav.querySelector('.rtyg-more').hidden=true;if(b.dataset.go==='tests'&&!testsAllowed())return;switchPage(b.dataset.go)}));
  // Existing app tab handlers remain intact; external tab switches also update the navigation.
  tabs.querySelectorAll('button[data-tab]').forEach(b=>b.addEventListener('click',()=>{const mapped=({training:'detail',food:'food',tests:'tests',progress:'progress'})[b.dataset.tab];if(page!==mapped){page=mapped;document.body.dataset.rtygPage=page}}));

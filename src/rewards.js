@@ -57,7 +57,7 @@ function addAdmin(){
  if(!admin||admin.hidden)return;
  const body=document.querySelector('.rtyg-admin-body');
  const nav=body?.querySelector('.rtyg-admin-nav');
- if(!body||!nav)return;const heading=body.closest('.rtyg-admin-panel')?.querySelector('header h2');if(heading)heading.textContent='⚙️ Admin';
+ if(!body||!nav)return;const heading=body.closest('.rtyg-admin-panel')?.querySelector('header h2');if(heading)heading.textContent='⚙️ Configuratie';
  // Rebuild only the rewards UI. All existing Admin modules and their handlers remain intact.
  body.querySelector('#rtyg-reward-admin')?.remove();
  const panel=document.createElement('section');panel.id='rtyg-reward-admin';
@@ -99,10 +99,23 @@ function addAdmin(){
  function show(id){landing.hidden=!!id;nav.hidden=true;nav.style.display='none';modules.forEach(el=>el.hidden=el.dataset.adminModule!==id);nav.querySelectorAll('button').forEach(btn=>btn.classList.toggle('active',!!id&&btn.dataset.module===id));}
  // Preserve the original handlers: let the existing buttons render their modules, then update visibility.
  nav.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>show(button.dataset.module),{capture:false}));
- const back=document.createElement('button');back.type='button';back.className='rtyg-admin-back';back.textContent='‹ Terug naar Admin';back.onclick=()=>show(null);body.prepend(back);
+ const back=document.createElement('button');back.type='button';back.className='rtyg-admin-back';back.textContent='‹ Terug naar Configuratie';back.onclick=()=>show(null);body.prepend(back);
  landing.append(...[...nav.querySelectorAll('button')].map(button=>{
    const card=document.createElement('button');card.type='button';card.className='rtyg-admin-home-card';card.textContent=button.textContent;card.onclick=()=>button.click();return card;
- }));body.prepend(landing);
+ }));
+ // User-specific menu preference lives on the landing page, not in a hidden admin module.
+ const settings=document.createElement('section');settings.id='rtyg-tests-config';
+ settings.innerHTML='<h3>Menu-instellingen</h3><p>Meetmomenten zijn standaard zichtbaar bij Sneller worden. Voor andere doelen kun je ze hier inschakelen.</p><label><input type="checkbox" id="rtyg-show-tests"><span>Meetmomenten ook tonen bij andere trainingsdoelen</span></label><small id="rtyg-tests-status" role="status"></small>';
+ const check=settings.querySelector('input');const key='rtyg.showTestsForAllGoals.v1';
+ check.checked=localStorage.getItem(key)==='true';
+ check.addEventListener('change',async()=>{
+   localStorage.setItem(key,String(check.checked));
+   window.dispatchEvent(new Event('rtyg:menu-settings-changed'));
+   const status=settings.querySelector('#rtyg-tests-status');status.textContent='Instelling lokaal opgeslagen. Synchroniseren...';
+   try{const saved=await window.RTS40Sync?.uploadNow?.();status.textContent=saved?'Opgeslagen en gesynchroniseerd.':'Lokaal opgeslagen; cloudopslag nog niet bevestigd.';}
+   catch(e){status.textContent='Lokaal opgeslagen. Cloudopslag mislukt.';console.error(e)}
+ });
+ landing.append(settings);body.prepend(landing);
  show(null);
  // Keep the back button visible only inside a module.
  const originalShow=show;show=id=>{originalShow(id);back.hidden=!id};show(null);
