@@ -24,10 +24,10 @@ function complete(input,w,d,i,category){const id=`planned-${w}-${d}-${i}`,key=`a
  }
  window.RTYGActivityStore.set(key,true);window.RTYGActivityStore.render();window.RTYGRewards?.draw?.();
 }
-function savePlanned(w,d,i,category){const id=`planned-${w}-${d}-${i}`,field=document.getElementById(`rtyg-km-${w}-${d}-${i}`),check=document.querySelector(`#trainingDays input[data-adventure-key="${id}"]`);
- if(!check?.checked){field?.setCustomValidity('Vink eerst Activiteit afgerond aan.');field?.reportValidity();return}
- if(!field||!record(id,field.value,category)){field?.setCustomValidity('Vul een afstand groter dan 0 km in.');field?.reportValidity();return}
- field.setCustomValidity('');window.RTYGActivityStore.set(`act-${w}-${d}-${i}`,true);const status=document.createElement('div');status.className='rtyg-save-confirmation';status.setAttribute('role','status');status.textContent=`✓ Activiteit afgerond en ${distanceValue(field.value)} km opgeslagen.`;field.closest('.rtyg-distance-field')?.append(status);window.RTYGRewards?.draw?.();window.RTS40Sync?.uploadNow?.().catch(console.error);setTimeout(()=>window.RTYGActivityStore.render(),1200);
+function savePlanned(w,d,i,category){const id=`planned-${w}-${d}-${i}`,field=document.getElementById(`rtyg-km-${w}-${d}-${i}`),check=document.querySelector(`input[data-adventure-key="${id}"]`);
+ if(!check?.checked){if(field){field.setCustomValidity('Vink eerst Activiteit afgerond aan.');field.reportValidity()}return}
+ if(!field||!distanceValue(field.value)){if(field){field.setCustomValidity('Vul een geldige afstand groter dan 0 km in.');field.reportValidity()}return}
+ field.setCustomValidity('');try{window.RTYGActivityStore.set(`act-${w}-${d}-${i}`,true);if(!record(id,field.value,category))throw Error('Afstand niet opgeslagen')}catch(error){console.error(error);field.setCustomValidity('Opslaan is mislukt. Probeer opnieuw.');field.reportValidity();return}const status=document.createElement('div');status.className='rtyg-save-confirmation';status.setAttribute('role','status');status.textContent=`✓ Activiteit afgerond en ${distanceValue(field.value)} km opgeslagen.`;field.closest('.rtyg-distance-field')?.append(status);window.RTYGRewards?.draw?.();window.RTS40Sync?.uploadNow?.().catch(console.error);setTimeout(()=>window.RTYGActivityStore.render(),1200);
 }
 function plannedField(w,d,i,category,done){if(!accepts(category)||!state().enabled)return '';
  const km=state().entries[`planned-${w}-${d}-${i}`]?.km||'';
@@ -48,8 +48,10 @@ function render(){if(activeMap){activeMap.remove();activeMap=null;}const generat
  box.querySelector('#rtyg-adventure-enable').onchange=e=>{setEnabled(e.target.checked);render()};
  if(!s.enabled)return;
  const mapNode=box.querySelector('#rtyg-adventure-map');
- if(!window.L){mapNode.innerHTML='<div class="rtyg-map-message">De kaartbibliotheek is niet geladen. Controleer de internetverbinding en ververs de pagina.</div>';return;}
- const map=L.map(mapNode,{scrollWheelZoom:false,zoomControl:true,preferCanvas:true});activeMap=map;
+ const fallback=document.createElement('div');fallback.className='rtyg-route-fallback';fallback.innerHTML=`<div class="rtyg-route-cities"><strong>📍 Nijmegen</strong><strong>🏁 Parijs</strong></div><div class="rtyg-route-track"><div class="rtyg-route-completed" style="width:${fraction*100}%"></div><span class="rtyg-route-position" style="left:${fraction*100}%">🚶</span></div><p>${km.toFixed(1)} km afgelegd · ${Math.round(fraction*100)}% van de route</p>`;mapNode.append(fallback);
+ 
+ if(!window.L){fallback.insertAdjacentHTML('beforeend','<p>Geografische kaart niet beschikbaar. De routevoortgang blijft zichtbaar.</p>');return;}
+ let map;try{map=L.map(mapNode,{scrollWheelZoom:false,zoomControl:true,preferCanvas:true});activeMap=map}catch(e){console.error('Kaartinitialisatie mislukt',e);return;}
  const points=route.points;
  const bounds=L.latLngBounds(points);
  map.fitBounds(bounds,{padding:[32,32],maxZoom:8});
@@ -57,7 +59,7 @@ function render(){if(activeMap){activeMap.remove();activeMap=null;}const generat
  let tileCount=0,failCount=0,fallbackUsed=false;
  const message=document.createElement('div');message.className='rtyg-map-message';message.hidden=true;mapNode.append(message);
  function addTiles(url,attribution){const layer=L.tileLayer(url,{maxZoom:19,attribution,crossOrigin:true});
-  layer.on('tileload',()=>{tileCount++;message.hidden=true});
+  layer.on('tileload',()=>{tileCount++;message.hidden=true;fallback.hidden=true});
   layer.on('tileerror',()=>{failCount++;if(failCount>=3&&!fallbackUsed){fallbackUsed=true;map.removeLayer(layer);failCount=0;addTiles('https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap-bijdragers');}else if(failCount>=3&&fallbackUsed&&tileCount===0){message.hidden=false;message.textContent='Kaarttegels konden niet worden geladen. De route blijft zichtbaar; controleer je verbinding.';}});
   layer.addTo(map);
  }
