@@ -1,0 +1,14 @@
+/* One consistent exercise card for running and walking categories. */
+.rtyg-unified-running .rtyg-unified-running-host,
+.rtyg-unified-running .rtyg-running-admin,
+.rtyg-unified-running .rtyg-running-group{display:contents!important}
+.rtyg-unified-running .rtyg-running-group>legend{display:none!important}
+.rtyg-unified-running .rtyg-running-group>button{display:none!important}
+.rtyg-unified-running .rtyg-running-group>p[role="status"]{font-size:12px;color:#19845e;margin:3px 0}
+.rtyg-unified-running .rtyg-running-entry{display:flex!important;align-items:center;gap:9px;min-height:35px;padding:5px 0;margin:0;border:0!important;font-size:13px;line-height:1.4}
+.rtyg-unified-running .rtyg-running-entry input{width:17px;height:17px;flex:0 0 17px;margin:0 7px 0 0}
+.rtyg-unified-running .rtyg-running-entry span{display:block;min-width:0}
+.rtyg-unified-running .rtyg-running-entry strong{display:block;font-size:13px;font-weight:500;color:#163451}
+.rtyg-unified-running .rtyg-running-entry small{display:block;font-size:11px;color:#71859a;margin-top:1px}
+.rtyg-unified-running .rtyg-running-group .rtyg-admin-form{display:block;border-top:1px solid #d6e2e9;margin:10px 0;padding:10px 0}
+.rtyg-unified-running>.rtyg-admin-checkbox,.rtyg-unified-running>.rtyg-exercise-row{min-height:35px;padding:5px 0;margin:0}
