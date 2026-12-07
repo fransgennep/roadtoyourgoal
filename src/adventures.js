@@ -38,9 +38,19 @@ function plannedField(w,d,i,category,done){if(!accepts(category)||!state().enabl
 function extra(w,i,category){const id=`extra-${w}-${i}`,s=state(),entry=s.entries[id];if(!accepts(category)||!s.enabled)return '';
  return `<div class="rtyg-extra-distance"><label><input type="checkbox" ${entry?'checked':''} onchange="RTYGAdventures.toggleExtra(${w},${i},'${category}',this)"> Activiteit afgerond</label><label>Afstand (km) <input type="number" min="0.01" step="0.01" id="rtyg-extra-km-${w}-${i}" value="${entry?.km||''}" ${entry?'':'disabled'}></label><button type="button" onclick="RTYGAdventures.saveExtra(${w},${i},'${category}')" ${entry?'':'disabled'}>Opslaan</button></div>`;
 }
-function removeExtra(w,i){const s=state();for(const k of Object.keys(s.entries)){const m=/^extra-(\d+)-(\d+)$/.exec(k);if(m&&Number(m[1])===w&&Number(m[2])>=i)delete s.entries[k]}save(s)}
-function toggleExtra(w,i,category,box){const field=document.getElementById(`rtyg-extra-km-${w}-${i}`),btn=field?.closest('.rtyg-extra-distance')?.querySelector('button');if(!box.checked){remove(`extra-${w}-${i}`);field.disabled=true;btn.disabled=true;return}field.disabled=false;btn.disabled=false;box.checked=false;field.focus()}
-function saveExtra(w,i,category){const field=document.getElementById(`rtyg-extra-km-${w}-${i}`);if(!record(`extra-${w}-${i}`,field?.value,category)){field?.setCustomValidity('Afstand verplicht.');field?.reportValidity();return}field.setCustomValidity('');refreshTraining()}
+function removeExtra(w,i){
+ const s=state(),next={};
+ for(const [key,value] of Object.entries(s.entries)){
+  const m=/^extra-(\d+)-(\d+)$/.exec(key);
+  if(!m||Number(m[1])!==w){next[key]=value;continue}
+  const index=Number(m[2]);
+  if(index<i)next[key]=value;
+  else if(index>i)next[`extra-${w}-${index-1}`]=value;
+ }
+ s.entries=next;save(s);window.RTYGRewards?.draw?.();
+}
+function toggleExtra(w,i,category,box){const field=document.getElementById(`rtyg-extra-km-${w}-${i}`),btn=field?.closest('.rtyg-extra-distance')?.querySelector('button');if(!box.checked){remove(`extra-${w}-${i}`);field.disabled=true;btn.disabled=true;window.RTYGRewards?.draw?.();return}field.disabled=false;btn.disabled=false;box.checked=false;field.focus()}
+function saveExtra(w,i,category){const field=document.getElementById(`rtyg-extra-km-${w}-${i}`);if(!record(`extra-${w}-${i}`,field?.value,category)){field?.setCustomValidity('Afstand verplicht.');field?.reportValidity();return}field.setCustomValidity('');window.RTYGRewards?.draw?.();refreshTraining()}
 function totals(){const s=state();return Object.values(s.entries).reduce((a,x)=>a+(Number(x.km)||0),0)}
 function lengthKm(){const pts=route.points;let n=0;for(let i=1;i<pts.length;i++){const [a,b]=pts[i-1],[c,d]=pts[i],r=Math.PI/180,dl=(d-b)*r,dp=(c-a)*r,h=Math.sin(dp/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dl/2)**2;n+=6371*2*Math.asin(Math.min(1,Math.sqrt(h)))}return n}
 // Approximate polyline until a road route is obtained. Never call this a verified road distance.

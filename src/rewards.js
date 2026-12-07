@@ -88,6 +88,24 @@ function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},w
   }
   if(weekTotal&&weekDone===weekTotal){completedWeeks++;xp+=Math.max(0,Number(cfg.weekBonus)||0)}
  }
+ // Extra activities are independent of planned-workout completion and week bonuses.
+ // Use the adventure completion record for distance activities, or the explicit
+ // completion flag for activities without a distance field. No cumulative XP writes.
+ const adventureEntries=window.RTYGAdventures?.state?.()?.entries||{};
+ for(let w=1;w<=weeks;w++){
+  const extras=get(`weekly-extra-${w}`);
+  if(!Array.isArray(extras))continue;
+  extras.forEach((item,i)=>{
+   if(!item||typeof item!=='object')return;
+   const category=String(item.libraryType||item.category||item.name||'').trim().toLowerCase();
+   const normalized=category==='intervaltraining'?'interval':category;
+   const isDistance=window.RTYGAdventures?.state?.()?.enabled!==false && window.RTYGAdventures?.accepts?.(normalized)===true;
+   const finished=isDistance?!!adventureEntries[`extra-${w}-${i}`]:item.completed===true;
+   if(!finished)return;
+   const value=Number(cfg.points[normalized]??cfg.points.extra??0);
+   if(Number.isFinite(value))xp+=Math.max(0,value);
+  });
+ }
  // Nutrition is optional. Only explicitly answered questions affect XP.
  for(let w=1;w<=weeks;w++)for(let d=0;d<7;d++){
   const v=nutritionEntry(w,d);if(!v)continue;
