@@ -43,7 +43,32 @@
   setInterval(()=>{const n=snapshot();if(n!==last){clearTimeout(timer);timer=setTimeout(()=>upload().catch(console.error),500)}},1000);
  }
 
- window.RTS40Sync={saveUserBackup,restoreUserBackup,clearLocalAppData:clearLocal,completeOnboarding:async()=>{ready=true;return upload(true)},uploadNow:()=>upload(true),flushBeforeSignOut:async()=>{
+ async function resetPersonalProgress(){
+  if(!confirm('RESET ALLE DATA: XP, activiteiten, kilometers, meetmomenten en voedingsregistraties worden permanent verwijderd. Doorgaan?'))throw Error('Geannuleerd');
+  if(prompt('Typ RESET om definitief te bevestigen:')!=='RESET')throw Error('Niet bevestigd');
+  const x=await session();if(!x?.user?.id)throw Error('Niet ingelogd');
+  const uid=x.user.id,db=roadToSub40Supabase.client;
+  // Stop the background upload before touching persisted records.
+  ready=false;clearTimeout(timer);
+  const old=RTS40State.get();
+  const clean={...old,results:{},preferences:{},trainingPlan:{},updatedAt:new Date().toISOString()};
+  try{
+   // Supabase row must be overwritten before local data are cleared.
+   const {error:stateError}=await db.from('app_state').upsert({user_id:uid,state_key:ROW,state:clean,updated_at:clean.updatedAt},{onConflict:'user_id,state_key'});
+   if(stateError)throw stateError;
+   for(const table of ['nutrition_logs','training_logs','strength_logs','measurements']){
+    const {error}=await db.from(table).delete().eq('user_id',uid);
+    if(error)throw new Error(table+': '+error.message);
+   }
+   // Remove per-user backups and all personal caches, preserving authentication.
+   clearLocal();localStorage.removeItem(BACKUP+uid);
+   for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('rtyg.userState.v32.'))localStorage.removeItem(key)}
+   RTS40State.importState(clean);
+   last=snapshot();ready=true;
+   return true;
+  }catch(e){ready=false;throw new Error('Reset niet volledig afgerond. Stop en controleer de gegevens voordat je verdergaat: '+e.message)}
+ }
+ window.RTS40Sync={resetPersonalProgress,saveUserBackup,restoreUserBackup,clearLocalAppData:clearLocal,completeOnboarding:async()=>{ready=true;return upload(true)},uploadNow:()=>upload(true),flushBeforeSignOut:async()=>{
   ready=true;
   const x=await session();if(!x)return true;
   const state=collectState();
