@@ -8,7 +8,14 @@ function todayIndex(){return (new Date().getDay()+6)%7}
 function weekStart(w){const p=profile();if(!p.startDate)return null;const start=new Date(p.startDate+'T12:00:00');if(Number.isNaN(start.getTime()))return null;start.setDate(start.getDate()-((start.getDay()+6)%7)+7*(w-1));return start}
 function dateFor(w,d){const start=weekStart(w);if(!start)return null;start.setDate(start.getDate()+d);return start}
 function dayLabel(w,d){const date=dateFor(w,d);return date?new Intl.DateTimeFormat('nl-NL',{day:'numeric',month:'short'}).format(date):''}
-function weekForToday(){const p=profile();const start=weekStart(1);if(!start)return week();const now=new Date();now.setHours(12,0,0,0);return Math.max(1,Math.min(Number(p.weeks)||12,Math.floor((now-start)/604800000)+1))}
+function weekForToday(){
+ const p=profile();if(!p.startDate)return week();
+ const start=new Date(p.startDate+'T12:00:00');if(Number.isNaN(start.getTime()))return week();
+ // Match RTS40ProfilePlan.currentWeek: weeks are measured from the actual
+ // profile start date, NOT the Monday preceding that date.
+ const now=new Date();const result=Math.floor((now-start)/(7*86400000))+1;
+ return Math.max(1,Math.min(Number(p.weeks)||12,result));
+}
 function categoryIcon(w,d,acts){if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0]))return '💤';if(dayDone(w,d))return '✅';const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃💨',tempoloop:'🏃⏱️',duurloop:'🏃'})[cat]||'🏃'}
 function changeWeek(delta){const max=Math.max(1,Number(profile().weeks)||12);selectedWeek=Math.min(max,Math.max(1,week()+delta));const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(selectedWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}renderToday()}
 function openDetails(day,targetWeek=week()){const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(targetWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}switchPage('detail');const days=document.querySelectorAll('#trainingDays .weekDay');days[day]?.click();}
@@ -33,7 +40,7 @@ function renderToday(){const host=document.getElementById('rtyg-today');if(!host
    return;
  }
 
- const w=week(),d=todayIndex(),schedule=plan(w),current=(plan(weekForToday())[d]||[]);
+ const w=weekForToday(),d=todayIndex(),schedule=plan(w),current=(schedule[d]||[]);
  const activity=current.find(x=>x&&!/^(rust|geen activiteit)/i.test(x))||'';
  let total=0,done=0;schedule.forEach((a,i)=>{if(!a?.length||/^(rust|geen activiteit)/i.test(a[0]))return;total++;if(dayDone(w,i))done++});
  const rewards=window.RTYGRewards?.tally?.()||{xp:0};const cfg=window.RTYGRewards?.config?.();const levels=[...(cfg?.levels||[])].sort((a,b)=>a.xp-b.xp);let level=levels[0],levelNo=1,next=null;
