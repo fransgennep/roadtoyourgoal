@@ -31,6 +31,51 @@ function isCompleted(w,d){
  const result=get(`tempo-feedback-${w}-${d}`);
  return result?.saved===true&&!!result.rating;
 }
+  // User-scoped cloud nutrition cache. Never use another user's localStorage food-* values.
+  let nutritionUser=null,nutritionRows=new Map(),nutritionLoaded=false,nutritionPromise=null;
+  const dateKey=date=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+  function nutritionDate(w,d){
+   const p=window.RTS40ProfilePlan?.profile?.()||{};
+   const raw=p.startDate||localStorage.getItem('startDate')?.replace(/^"|"$/g,'');
+   if(!raw)throw new Error('Stel eerst een startdatum in je profiel in.');
+   const date=new Date(raw+'T12:00:00');if(Number.isNaN(+date))throw new Error('Ongeldige startdatum.');
+   date.setDate(date.getDate()-((date.getDay()+6)%7)+(w-1)*7+d);return dateKey(date);
+  }
+  async function nutritionSession(){
+   const client=window.roadToSub40Supabase?.client;
+   if(!client)throw new Error('Supabase is niet beschikbaar.');
+   const {data,error}=await client.auth.getUser();
+   if(error||!data?.user)throw new Error('Log in om voedingsregistraties te laden.');
+   if(nutritionUser!==data.user.id){nutritionUser=data.user.id;nutritionRows.clear();nutritionLoaded=false;nutritionPromise=null;}
+   return {client,userId:data.user.id};
+  }
+  async function loadNutrition(){
+   const {client,userId}=await nutritionSession();
+   if(nutritionLoaded)return;
+   if(nutritionPromise)return nutritionPromise;
+   nutritionPromise=(async()=>{
+    const {data,error}=await client.from('nutrition_logs').select('log_date,snacks_choice,alcohol_choice,notes').eq('user_id',userId).order('log_date');
+    if(error)throw error;
+    // A page refresh always reconstructs XP from persisted rows, not prior XP totals.
+    nutritionRows=new Map((data||[]).map(row=>[row.log_date,{snacks:row.snacks_choice,alcoholChoice:row.alcohol_choice,note:row.notes||''}]));
+    nutritionLoaded=true;draw();
+   })().finally(()=>{nutritionPromise=null});
+   return nutritionPromise;
+  }
+  function nutritionEntry(w,d){if(!nutritionLoaded)return null;try{return nutritionRows.get(nutritionDate(w,d))||null}catch{return null}}
+  window.roadToSub40Supabase?.client?.auth?.onAuthStateChange?.((event,session)=>{
+   const uid=session?.user?.id||null;
+   if(uid!==nutritionUser){nutritionUser=uid;nutritionRows.clear();nutritionLoaded=false;nutritionPromise=null;draw();}
+   if(uid&&event==='SIGNED_IN')setTimeout(()=>loadNutrition().catch(console.error),0);
+  });
+  function nutritionReady(){return nutritionLoaded}
+  async function saveNutrition(w,d,entry){
+   await loadNutrition();const {client,userId}=await nutritionSession();
+   const date=nutritionDate(w,d);
+   const {error}=await client.from('nutrition_logs').upsert({user_id:userId,log_date:date,snacks_choice:entry.snacks,alcohol_choice:entry.alcoholChoice,notes:entry.note},{onConflict:'user_id,log_date'});
+   if(error)throw error;
+   nutritionRows.set(date,{...entry});
+  }
 function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},weeks=Math.max(1,Math.min(104,Number(p.weeks)||12));let xp=0,done=0,total=0,completedWeeks=0;
  for(let w=1;w<=weeks;w++){let weekTotal=0,weekDone=0;
   for(let d=0;d<7;d++){
@@ -45,14 +90,14 @@ function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},w
  }
  // Nutrition is optional. Only explicitly answered questions affect XP.
  for(let w=1;w<=weeks;w++)for(let d=0;d<7;d++){
-  const v=get(`food-${w}-${d}`,null);if(!v)continue;
+  const v=nutritionEntry(w,d);if(!v)continue;
   for(const [answer,pos,neg] of [[v.snacks,'snacksNo','snacksYes'],[v.alcoholChoice,'alcoholNo','alcoholYes']]){if(answer==='no')xp+=Number(cfg.nutrition?.[pos]??defaults.nutrition[pos]);else if(answer==='yes')xp+=Number(cfg.nutrition?.[neg]??defaults.nutrition[neg]);}
  }
  return {xp:Math.max(0,xp),done,total,completedWeeks};}
 function currentLevel(xp){const levels=[...config().levels].sort((a,b)=>a.xp-b.xp);let i=0;levels.forEach((l,j)=>{if(xp>=l.xp)i=j});return {levels,i,level:levels[i],next:levels[i+1]};}
 let previous=null;
 function celebration(points,levelUp){if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;const box=document.createElement('div');box.className='rtyg-celebrate';box.setAttribute('role','status');box.innerHTML=`<div class="rtyg-celebrate-card"><div class="rtyg-sparkles">🎉 ✨ 🎊</div><h2>${levelUp?'🏆 LEVEL UP!':'Geweldig gedaan!'}</h2><p>Activiteit afgerond</p><strong>+${points} XP</strong>${levelUp?`<p>Nieuw level: ${safe(levelUp.icon)} ${safe(levelUp.name)}</p>`:''}<button type="button">Verder</button></div>`;box.querySelector('button').onclick=()=>box.remove();document.body.append(box);setTimeout(()=>box.remove(),4300)}
-function draw(){const host=document.getElementById('rtyg-rewards');if(!host)return;const t=tally(),lev=currentLevel(t.xp),max=lev.next?.xp??t.xp,percent=lev.next?Math.max(0,Math.min(100,Math.round((t.xp-lev.level.xp)/(max-lev.level.xp)*100))):100;
+function draw(){const host=document.getElementById('rtyg-rewards');if(!host)return;if(!nutritionLoaded){host.textContent='XP en dagregistraties laden…';return;}const t=tally(),lev=currentLevel(t.xp),max=lev.next?.xp??t.xp,percent=lev.next?Math.max(0,Math.min(100,Math.round((t.xp-lev.level.xp)/(max-lev.level.xp)*100))):100;
  host.innerHTML=`<div class="rtyg-rewards-summary"><div><small>MIJN VOORTGANG</small><h2>${safe(lev.level.icon)} Level ${lev.i+1}: ${safe(lev.level.name)}</h2><p>${t.done} van ${t.total} activiteiten afgerond</p></div><div class="rtyg-xp"><strong>⭐ ${t.xp} XP</strong><small>${lev.next?'Nog '+(lev.next.xp-t.xp)+' XP tot '+safe(lev.next.name):'Hoogste level bereikt!'}</small></div></div><div class="rtyg-xpbar"><span style="width:${percent}%"></span></div><button id="rtyg-levels-toggle" type="button">🏆 Bekijk alle levels</button><div id="rtyg-level-roadmap" hidden>${lev.levels.map((l,i)=>`<div class="rtyg-level ${i===lev.i?'current':''}"><span>${safe(l.icon)} Level ${i+1}: ${safe(l.name)}</span><span>${i<lev.i?'✓ Behaald':i===lev.i?'⭐ Huidig':'🔒 '+l.xp+' XP'}</span></div>`).join('')}</div>`;
  host.querySelector('#rtyg-levels-toggle').onclick=()=>{const el=host.querySelector('#rtyg-level-roadmap');el.hidden=!el.hidden};
  if(previous!==null&&t.done>previous.done){const old=currentLevel(previous.xp);celebration(t.xp-previous.xp,lev.i>old.i?lev.level:null)}previous=t;
@@ -148,10 +193,10 @@ function menu(){
  wrapper.append(toggle,dropdown);header.append(wrapper);
  document.addEventListener('click',e=>{if(!wrapper.contains(e.target))close()});
 }
-function init(){const header=document.querySelector('#goalStats');if(header&&!document.getElementById('rtyg-rewards')){const div=document.createElement('section');div.id='rtyg-rewards';header.insertAdjacentElement('afterend',div)}menu();draw();const training=document.getElementById('trainingDays');if(training){new MutationObserver(()=>{const now=tally();if(previous&&now.done!==previous.done)draw()}).observe(training,{childList:true})}const admin=document.getElementById('adminBtn');admin?.addEventListener('click',()=>setTimeout(addAdmin,100));}
+function init(){const header=document.querySelector('#goalStats');if(header&&!document.getElementById('rtyg-rewards')){const div=document.createElement('section');div.id='rtyg-rewards';header.insertAdjacentElement('afterend',div)}menu();draw();loadNutrition().catch(err=>{console.error('Nutrition laden mislukt',err);const host=document.getElementById('rtyg-rewards');if(host)host.textContent='⚠ XP niet beschikbaar: voedingsregistraties konden niet worden geladen.'});const training=document.getElementById('trainingDays');if(training){new MutationObserver(()=>{const now=tally();if(previous&&now.done!==previous.done)draw()}).observe(training,{childList:true})}const admin=document.getElementById('adminBtn');admin?.addEventListener('click',()=>setTimeout(addAdmin,100));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 function celebrateNutrition(delta,total){const el=document.createElement('div');el.className='rtyg-nutrition-xp-toast';el.setAttribute('role','status');el.textContent=`${delta>0?'⭐ +':''}${delta} XP · Je hebt nu ${total} XP`;document.body.append(el);setTimeout(()=>el.remove(),3800)}
-window.RTYGRewards={tally,config,saveConfig,draw,celebrateNutrition};
+window.RTYGRewards={tally,config,saveConfig,draw,celebrateNutrition,loadNutrition,saveNutrition,nutritionEntry,nutritionReady};
 
 // 3.5.3: Return to the day overview after a newly generated plan.
 // Does not touch the plan engine or stored workout data.
