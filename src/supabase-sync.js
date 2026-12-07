@@ -35,7 +35,7 @@
     RTS40State.importState(cloud);saveUserBackup(uid);imported=true;
    }
   }
-  ready=true;last=snapshot();
+  ready=true;last=snapshot();window.dispatchEvent(new Event('rtyg:sync-ready'));
   if(!data?.state&&local?.profile?.startDate)await upload();
   if(imported&&!sessionStorage.getItem('rtyg.cloudReloaded')){
    sessionStorage.setItem('rtyg.cloudReloaded','true');location.reload();return;

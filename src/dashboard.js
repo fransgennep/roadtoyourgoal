@@ -11,7 +11,7 @@ function dayLabel(w,d){const date=dateFor(w,d);return date?new Intl.DateTimeForm
 function weekForToday(){const p=profile();const start=weekStart(1);if(!start)return week();const now=new Date();now.setHours(12,0,0,0);return Math.max(1,Math.min(Number(p.weeks)||12,Math.floor((now-start)/604800000)+1))}
 function categoryIcon(w,d,acts){if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0]))return '💤';if(dayDone(w,d))return '✅';const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃💨',tempoloop:'🏃⏱️',duurloop:'🏃'})[cat]||'🏃'}
 function changeWeek(delta){const max=Math.max(1,Number(profile().weeks)||12);selectedWeek=Math.min(max,Math.max(1,week()+delta));const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(selectedWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}renderToday()}
-function openDetails(day){const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(week());selector.dispatchEvent(new Event('change',{bubbles:true}))}switchPage('detail');const days=document.querySelectorAll('#trainingDays .weekDay');days[day]?.click();}
+function openDetails(day,targetWeek=week()){const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(targetWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}switchPage('detail');const days=document.querySelectorAll('#trainingDays .weekDay');days[day]?.click();}
 function profile(){return window.RTS40ProfilePlan?.profile?.()||{}}
 function plan(w){return window.RTS40ProfilePlan?.plan?.(w)||[]}
 function dayDone(w,d){try{return JSON.parse(localStorage.getItem(`act-${w}-${d}-0`)||'false')===true}catch{return false}}
@@ -39,7 +39,7 @@ function renderToday(){const host=document.getElementById('rtyg-today');if(!host
  <div class="rtyg-week-grid">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const empty=!acts.length;const rest=!empty&&/^(rust|geen activiteit)/i.test(acts[0]);return `<button class="${i===d&&w===weekForToday()?'current':''}" data-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}, ${empty?'geen activiteit':rest?'rust':safe(acts[0])}"><b>${name}</b><small class="rtyg-day-date">${safe(dayLabel(w,i))}</small><span>${categoryIcon(w,i,acts)}</span><small>${empty?'Geen activiteit':rest?'Rust':dayDone(w,i)?'Klaar':'Gepland'}</small></button>`}).join('')}</div><button id="rtyg-add-activity" class="rtyg-add-activity">＋ Activiteit toevoegen</button></article> <article class="rtyg-nutrition"><div><span class="rtyg-eyebrow">VOEDING</span><h3>🥗 Nutrition</h3><p>Bekijk je maaltijd suggestie en geef je resultaten van vandaag door.</p></div><button type="button" id="rtyg-open-nutrition">Bekijk voeding ›</button></article>
 `;
  host.querySelector('#rtyg-open-nutrition')?.addEventListener('click',()=>{const now=new Date();const day=(now.getDay()+6)%7;const week=weekForToday();foodWeek.value=week;foodDay.value=day;renderFood();switchPage('food');document.getElementById('rtyg-food-back')?.remove();const back=document.createElement('button');back.id='rtyg-food-back';back.type='button';back.textContent='‹ Terug naar Dagoverzicht';back.onclick=()=>switchPage('today');document.getElementById('food')?.prepend(back)});
- host.querySelector('#rtyg-open-training')?.addEventListener('click',()=>{const saved=selectedWeek;selectedWeek=weekForToday();openDetails(d);selectedWeek=saved});
+ host.querySelector('#rtyg-open-training')?.addEventListener('click',()=>{selectedWeek=weekForToday();openDetails(d,selectedWeek)});
  host.querySelector('#rtyg-open-rewards')?.addEventListener('click',()=>switchPage('rewards'));
  host.querySelector('#rtyg-prev-week')?.addEventListener('click',()=>changeWeek(-1));
  host.querySelector('#rtyg-next-week')?.addEventListener('click',()=>changeWeek(1));
@@ -83,6 +83,8 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
  tabs.querySelectorAll('button[data-tab]').forEach(b=>b.addEventListener('click',()=>{const mapped=({training:'detail',food:'food',tests:'tests',progress:'progress'})[b.dataset.tab];if(page!==mapped){page=mapped;document.body.dataset.rtygPage=page}}));
  const observer=new MutationObserver(()=>{if(page==='today'||page==='week')renderToday()});observer.observe(document.querySelector('#trainingDays'),{childList:true});
  selectedWeek=weekForToday();document.body.dataset.rtygPage='today';switchPage('today');
+ window.addEventListener('rts40:state-changed',()=>{if(page==='today'||page==='week')queueMicrotask(renderToday)});
+ window.addEventListener('rtyg:sync-ready',()=>{selectedWeek=weekForToday();if(page==='today'||page==='week')renderToday()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0));else setTimeout(init,0);
 })();
