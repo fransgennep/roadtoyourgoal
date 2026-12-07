@@ -21,3 +21,14 @@ main.app > header .rtyg-account-trigger{min-height:28px;padding:3px 9px}
 main.app > header .rtyg-account{top:5px!important;right:0!important}
 /* Reduce actual page top padding; header margin alone cannot remove parent padding. */
 @media(max-width:600px){main.app{padding-top:calc(env(safe-area-inset-top, 0px) + 12px)!important}main.app > header{margin-top:0!important}}
+
+/* The account button shares the actual eyebrow row: no offset guessing. */
+main.app > header .rtyg-header-eyebrow{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;min-height:30px!important}
+main.app > header .rtyg-header-eyebrow .rtyg-account{position:relative!important;top:auto!important;right:auto!important;left:auto!important;bottom:auto!important;margin:0!important;flex:0 0 auto!important}
+main.app > header .rtyg-header-eyebrow .rtyg-account-trigger{display:inline-flex!important;align-items:center!important;justify-content:center!important;height:28px!important;min-height:28px!important}
+/* Actual mobile page container spacing rather than only header margin. */
+@media(max-width:600px){
+ html body{padding-top:0!important;margin-top:0!important}
+ html body main.app{margin-top:0!important;padding-top:8px!important}
+ html body main.app > header{margin-top:0!important;padding-top:0!important}
+}
