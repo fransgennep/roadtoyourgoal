@@ -67,7 +67,17 @@
         <div id="pgStatus" class="pg-status"></div>
       </form>
     </div>`;
-    document.body.appendChild(m); var f=document.getElementById('pgForm');if(fromSchemaMenu){m.querySelector('h2').textContent='Schema genereren';m.querySelector('.pg-regenerate').style.display='block';m.querySelectorAll('.pg-section-card').forEach(x=>x.style.display='none')}else{m.querySelector('.pg-regenerate').style.display='none'}
+    document.body.appendChild(m); var f=document.getElementById('pgForm');if(fromSchemaMenu){
+      m.querySelector('h2').textContent='Schema genereren';
+      // Keep form controls present so the existing generator can read profile settings.
+      // Only the two regeneration options and actions are visible in this mode.
+      [...f.children].forEach(el=>{if(!el.classList.contains('pg-actions')&&!el.classList.contains('pg-regenerate')&&el.id!=='pgStatus')el.style.display='none'});
+      m.querySelector('.pg-regenerate').style.display='block';
+      const options=m.querySelector('.pg-regenerate');
+      options.querySelector('label:has(input[value="all"])').lastChild.textContent=' Hele schema opnieuw genereren (RESET ALLE DATA)';
+      const desc=options.querySelector('p');
+      if(desc)desc.textContent='Alleen toekomstige weken aanpassen behoudt alle bestaande voortgang. Hele schema opnieuw genereren verwijdert alle persoonlijke voortgang: XP, trainingen, extra activiteiten, kilometers, Adventures, metingen, voedings- en krachtregistraties. Je account en profielinstellingen blijven behouden. Deze actie kan niet ongedaan worden gemaakt.';
+    }else{m.querySelector('.pg-regenerate').style.display='none'}
 
     ['raceTitle','pr10k','startDate','goalType','distanceKm','targetTime','terrain','weeks','currentKm','longestKm'].forEach(function(k){f.elements[k].value=p[k]??''});
     p.schedule.forEach(function(a,i){f.elements['a'+i].value=a[0]||'rust';});

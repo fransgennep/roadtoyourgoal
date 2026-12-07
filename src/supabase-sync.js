@@ -44,29 +44,35 @@
  }
 
  async function resetPersonalProgress(){
-  if(!confirm('RESET ALLE DATA: XP, activiteiten, kilometers, meetmomenten en voedingsregistraties worden permanent verwijderd. Doorgaan?'))throw Error('Geannuleerd');
-  if(prompt('Typ RESET om definitief te bevestigen:')!=='RESET')throw Error('Niet bevestigd');
-  const x=await session();if(!x?.user?.id)throw Error('Niet ingelogd');
+  const x=await session();if(!x?.user?.id)throw Error('Log eerst in.');
+  if(!confirm('RESET ALLE DATA: Alle XP, trainingen, extra activiteiten, kilometers, Adventures, meetmomenten, kracht- en voedingsregistraties worden permanent verwijderd. Je account en profiel blijven behouden. Doorgaan?'))throw Error('Geannuleerd');
+  if(prompt('Typ RESET om alle persoonlijke voortgang definitief te verwijderen:')!=='RESET')throw Error('Bevestiging ontbreekt');
   const uid=x.user.id,db=roadToSub40Supabase.client;
-  // Stop the background upload before touching persisted records.
+  // Stop the periodic uploader while the reset is in progress.
   ready=false;clearTimeout(timer);
-  const old=RTS40State.get();
-  const clean={...old,results:{},preferences:{},trainingPlan:{},updatedAt:new Date().toISOString()};
+  const current=RTS40State.get();
+  if(!current?.profile?.startDate){ready=true;throw Error('Profiel kon niet worden vastgesteld.');}
+  const clean={schemaVersion:current.schemaVersion,profile:current.profile,results:{},preferences:{},trainingPlan:{},updatedAt:new Date().toISOString()};
   try{
-   // Supabase row must be overwritten before local data are cleared.
-   const {error:stateError}=await db.from('app_state').upsert({user_id:uid,state_key:ROW,state:clean,updated_at:clean.updatedAt},{onConflict:'user_id,state_key'});
-   if(stateError)throw stateError;
+   // Explicitly delete each user-scoped log, failing closed on any database error.
    for(const table of ['nutrition_logs','training_logs','strength_logs','measurements']){
     const {error}=await db.from(table).delete().eq('user_id',uid);
     if(error)throw new Error(table+': '+error.message);
    }
-   // Remove per-user backups and all personal caches, preserving authentication.
+   // Cloud state is written last, preventing a partial reset from appearing complete.
+   const {error}=await db.from('app_state').upsert({user_id:uid,state_key:ROW,state:clean,updated_at:clean.updatedAt},{onConflict:'user_id,state_key'});
+   if(error)throw new Error('app_state: '+error.message);
+   // Remove old user backups and all personal browser caches, but keep authentication.
    clearLocal();localStorage.removeItem(BACKUP+uid);
-   for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith('rtyg.userState.v32.'))localStorage.removeItem(key)}
+   for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith(BACKUP))localStorage.removeItem(k)}
    RTS40State.importState(clean);
-   last=snapshot();ready=true;
+   last=snapshot();saveUserBackup(uid);ready=true;
    return true;
-  }catch(e){ready=false;throw new Error('Reset niet volledig afgerond. Stop en controleer de gegevens voordat je verdergaat: '+e.message)}
+  }catch(e){
+   // Do not automatically upload stale local data after a failed reset.
+   ready=false;
+   throw new Error('Reset niet volledig afgerond. Er kunnen al gegevens verwijderd zijn. Herlaad niet en neem eerst een back-up: '+e.message);
+  }
  }
  window.RTS40Sync={resetPersonalProgress,saveUserBackup,restoreUserBackup,clearLocalAppData:clearLocal,completeOnboarding:async()=>{ready=true;return upload(true)},uploadNow:()=>upload(true),flushBeforeSignOut:async()=>{
   ready=true;
