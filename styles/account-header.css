@@ -1,0 +1,12 @@
+/* Keep all three main navigation buttons on a single row, even on narrow phones. */
+.rtyg-nav{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important;min-width:0}
+.rtyg-nav>button[data-page]{min-width:0!important;width:100%!important;max-width:none!important;white-space:nowrap!important;padding:10px 5px!important;font-size:clamp(10px,2.7vw,15px)!important;line-height:1.25!important}
+.rtyg-nav .rtyg-more{grid-column:1/-1}
+.rtyg-account{position:relative;display:flex;justify-content:flex-end;margin:0 0 8px;z-index:25}
+.rtyg-account-trigger{border:1px solid #d7e5e9;background:#fff;color:#12354c;border-radius:22px;padding:6px 10px;font-size:12px;cursor:pointer;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtyg-account-panel{position:absolute;top:calc(100% + 6px);right:0;width:min(270px,90vw);padding:12px;background:#fff;border:1px solid #d7e5e9;border-radius:12px;box-shadow:0 8px 25px #16364c2e;z-index:100}
+.rtyg-account-panel[hidden]{display:none!important}
+.rtyg-account-email{font-size:12px;overflow-wrap:anywhere;color:#607588;border-bottom:1px solid #e4ebef;padding:5px 7px 10px;margin-bottom:5px}
+.rtyg-account-panel button{display:block;width:100%;border:0;background:transparent;text-align:left;border-radius:7px;padding:10px;color:#12354c;cursor:pointer}
+.rtyg-account-panel button:hover{background:#eaf7f1}
+@media(max-width:480px){.rtyg-account-name{display:none}.rtyg-nav{gap:5px!important}.rtyg-nav>button[data-page]{padding:10px 2px!important;letter-spacing:-.15px}}
