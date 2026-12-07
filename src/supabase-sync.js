@@ -1,4 +1,5 @@
 (()=>{
+ window.RTYGPlanHydration='loading';
  const ROW='main-v2',ACTIVE='rts40.activeUser',STATE='rts40.appState.v1',BACKUP='rtyg.userState.v32.';let timer,started=false,ready=false,last='';
  const protectedKey=k=>k.startsWith('sb-')||k===ACTIVE||k.startsWith(BACKUP);
  function clearLocal(){for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&!protectedKey(k))localStorage.removeItem(k)}}
@@ -13,7 +14,7 @@
  async function upload(force=false){if(!ready&&!force)return false;const x=await session();if(!x)return false;saveUserBackup(x.user.id);const state=collectState();if(!state?.profile?.startDate)return false;const {error}=await roadToSub40Supabase.client.from('app_state').upsert({user_id:x.user.id,state_key:ROW,state,updated_at:state.updatedAt||new Date().toISOString()},{onConflict:'user_id,state_key'});if(error)throw error;last=snapshot();saveUserBackup(x.user.id);return true}
  async function start(){
   if(started)return;
-  const x=await session();if(!x)return;
+  const x=await session();if(!x){window.RTYGPlanHydration='ready';window.dispatchEvent(new Event('rtyg:sync-ready'));return;}
   started=true;
   const uid=x.user.id,previous=localStorage.getItem(ACTIVE);
   const switched=!!previous&&previous!==uid;
@@ -35,7 +36,7 @@
     RTS40State.importState(cloud);saveUserBackup(uid);imported=true;
    }
   }
-  ready=true;last=snapshot();window.dispatchEvent(new Event('rtyg:sync-ready'));
+  ready=true;last=snapshot();window.RTYGPlanHydration='ready';window.dispatchEvent(new Event('rtyg:sync-ready'));
   if(!data?.state&&local?.profile?.startDate)await upload();
   if(imported&&!sessionStorage.getItem('rtyg.cloudReloaded')){
    sessionStorage.setItem('rtyg.cloudReloaded','true');location.reload();return;
@@ -92,5 +93,5 @@
   if(!ok)throw new Error('Profiel en schema konden niet worden opgeslagen. Uitloggen is gestopt om gegevensverlies te voorkomen.');
   return true;
  }};
- window.addEventListener('load',()=>setTimeout(()=>start().catch(console.error),300));
+ window.addEventListener('load',()=>setTimeout(()=>start().catch(error=>{console.error(error);window.RTYGPlanHydration='error';window.dispatchEvent(new CustomEvent('rtyg:sync-error',{detail:error?.message||'Onbekende fout'}));}),300));
 })();

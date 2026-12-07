@@ -26,6 +26,13 @@ function switchPage(next){page=next;document.body.dataset.rtygPage=next;if(next=
  window.scrollTo({top:0,behavior:'instant'});
 }
 function renderToday(){const host=document.getElementById('rtyg-today');if(!host)return;
+ if(window.RTYGPlanHydration!=='ready'){
+   const message=window.RTYGPlanHydration==='error'?'Je trainingsschema kon niet worden geladen. Ververs de pagina om het opnieuw te proberen.':'Je trainingsschema wordt geladen...';
+   host.innerHTML='<article class="rtyg-focus" role="status" aria-live="polite"><span class="rtyg-eyebrow">GEPLANDE WORKOUT</span><h3>'+message+'</h3></article>';
+   const weekHost=document.getElementById('rtyg-week-page');if(weekHost)weekHost.replaceChildren();
+   return;
+ }
+
  const w=week(),d=todayIndex(),schedule=plan(w),current=(plan(weekForToday())[d]||[]);
  const activity=current.find(x=>x&&!/^(rust|geen activiteit)/i.test(x))||'';
  let total=0,done=0;schedule.forEach((a,i)=>{if(!a?.length||/^(rust|geen activiteit)/i.test(a[0]))return;total++;if(dayDone(w,i))done++});
@@ -85,6 +92,7 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
  selectedWeek=weekForToday();document.body.dataset.rtygPage='today';switchPage('today');
  window.addEventListener('rts40:state-changed',()=>{if(page==='today'||page==='week')queueMicrotask(renderToday)});
  window.addEventListener('rtyg:sync-ready',()=>{selectedWeek=weekForToday();if(page==='today'||page==='week')renderToday()});
+ window.addEventListener('rtyg:sync-error',()=>{if(page==='today'||page==='week')renderToday()});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0));else setTimeout(init,0);
 })();
