@@ -13,7 +13,7 @@ function categoryIcon(w,d,acts){if(!acts?.length)return '';if(/^(rust|geen activ
 function changeWeek(delta){const max=Math.max(1,Number(profile().weeks)||12);selectedWeek=Math.min(max,Math.max(1,week()+delta));const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(selectedWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}renderToday()}
 function openDetails(day,targetWeek=week()){const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(targetWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}switchPage('detail');const days=document.querySelectorAll('#trainingDays .weekDay');days[day]?.click();}
 function profile(){return window.RTS40ProfilePlan?.profile?.()||{}}
-function plan(w){return window.RTS40ProfilePlan?.plan?.(w)||[]}
+function plan(w){return window.RTYGGetDisplayedPlan?.(w)||window.RTS40ProfilePlan?.plan?.(w)||[]}
 function dayDone(w,d){try{return JSON.parse(localStorage.getItem(`act-${w}-${d}-0`)||'false')===true}catch{return false}}
 function goal(){return ({fitness:'Fitter worden',distance:'Hardloopafstand',finish:'Hardloopafstand',time:'Sneller worden'})[profile().goalType]||'Mijn doel'}
 function selectedWeekDay(){const w=week(),d=todayIndex(),schedule=plan(w);return {w,d,schedule}}
