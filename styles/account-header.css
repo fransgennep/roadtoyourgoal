@@ -10,3 +10,9 @@
 .rtyg-account-panel button{display:block;width:100%;border:0;background:transparent;text-align:left;border-radius:7px;padding:10px;color:#12354c;cursor:pointer}
 .rtyg-account-panel button:hover{background:#eaf7f1}
 @media(max-width:480px){.rtyg-account-name{display:none}.rtyg-nav{gap:5px!important}.rtyg-nav>button[data-page]{padding:10px 2px!important;letter-spacing:-.15px}}
+
+/* Align the account control with the header eyebrow, without taking up a row. */
+main.app > header{position:relative;margin-top:-8px}
+main.app > header .rtyg-account{position:absolute;top:0;right:0;margin:0;z-index:30}
+main.app > header .rtyg-account-trigger{min-height:28px;padding:3px 9px}
+@media(max-width:480px){main.app > header .rtyg-account-trigger{width:30px;height:30px;padding:3px}}
