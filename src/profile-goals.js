@@ -103,14 +103,38 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
 
+// Menu entry is inserted into the same dropdown list as Configuratie and Uitloggen.
 ;(function(){
+ let scheduled=false;
  function attach(){
-  if(document.getElementById('rtyg-schema-menu'))return;
-  const logout=[...document.querySelectorAll('button,a,[role="menuitem"]')].find(e=>/uitloggen/i.test(e.textContent.trim()));
-  if(!logout)return;
-  const b=document.createElement('button');b.id='rtyg-schema-menu';b.type='button';b.className=logout.className;b.textContent='🔄 Schema genereren';
-  b.onclick=()=>{window.RTYGSchemaMenuMode=true;window.RTS40OpenProfile()};logout.before(b);
+  scheduled=false;
+  const old=document.getElementById('rtyg-schema-menu');
+  // Only use a common parent containing both menu items; never insert in the page body.
+  const all=[...document.querySelectorAll('button,a,[role="menuitem"]')];
+  const exact=(el,text)=>el.textContent.trim().toLowerCase()===text;
+  const configs=all.filter(el=>exact(el,'configuratie'));
+  let target=null;
+  for(const config of configs){
+   const parent=config.parentElement;
+   if(!parent)continue;
+   const logout=[...parent.children].find(el=>exact(el,'uitloggen'));
+   if(logout){target={config,logout,parent};break}
+  }
+  if(!target){if(old)old.remove();return}
+  if(old&&old.parentElement===target.parent&&old.nextElementSibling===target.logout)return;
+  if(old)old.remove();
+  const b=target.logout.cloneNode(true);
+  b.id='rtyg-schema-menu';b.textContent='Schema genereren';
+  b.removeAttribute('href');b.removeAttribute('onclick');
+  b.type='button';
+  b.addEventListener('click',event=>{
+   event.preventDefault();event.stopImmediatePropagation();
+   window.RTYGSchemaMenuMode=true;
+   window.RTS40OpenProfile?.();
+  },true);
+  target.parent.insertBefore(b,target.logout);
  }
- new MutationObserver(attach).observe(document.documentElement,{childList:true,subtree:true});
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach);else attach();
+ function queue(){if(!scheduled){scheduled=true;requestAnimationFrame(attach)}}
+ new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true});
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',queue);else queue();
 })();
