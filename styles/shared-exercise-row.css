@@ -1,0 +1,18 @@
+/* Exactly the same markup and visual rules for every exercise row. */
+.rtyg-admin-body [data-admin-module="variations"] .rtyg-library-choice,
+.rtyg-admin-body [data-admin-module="variations"] .rtyg-running-entry.rtyg-library-choice{
+ display:flex!important;align-items:center!important;gap:9px!important;
+ padding:5px 0!important;margin:0!important;min-height:35px!important;
+ border:0!important;background:transparent!important;
+ font-family:inherit!important;font-size:13px!important;font-weight:400!important;
+ line-height:1.4!important;color:#163451!important;box-sizing:border-box!important;
+}
+.rtyg-admin-body [data-admin-module="variations"] .rtyg-library-choice input[type="checkbox"]{
+ appearance:auto!important;-webkit-appearance:checkbox!important;accent-color:#35b6ec!important;
+ width:18px!important;height:18px!important;min-width:18px!important;flex:0 0 18px!important;
+ margin:0!important;padding:0!important;vertical-align:middle!important;
+}
+.rtyg-admin-body [data-admin-module="variations"] .rtyg-library-choice-text{
+ font:inherit!important;font-weight:400!important;color:inherit!important;min-width:0;
+}
+.rtyg-unified-running .rtyg-running-row .rtyg-library-choice{flex:1 1 auto;min-width:0}
