@@ -29,7 +29,7 @@
 
   function showGenerationProgress(){var old=document.getElementById('rtygGenerating');if(old)old.remove();var x=document.createElement('div');x.id='rtygGenerating';x.className='rtyg-generating';x.innerHTML='<div class="rtyg-generating-card"><h3>Trainingsschema maken</h3><div class="rtyg-progress"><span></span></div><p id="rtygGeneratingText">Profiel controleren...</p></div>';document.body.appendChild(x);return x}function generationStep(text,pct){var x=document.getElementById('rtygGeneratingText'),bar=document.querySelector('#rtygGenerating .rtyg-progress span');if(x)x.textContent=text;if(bar)bar.style.width=pct+'%'}
   window.RTS40OpenProfile=function(){
-    close(); var pb=document.getElementById('profileBtn');if(pb)pb.style.display='none'; var p=load(),m=document.createElement('div');m.id='pgModal';m.className='pg-modal';
+    var fromSchemaMenu=!!window.RTYGSchemaMenuMode;close();window.RTYGSchemaMenuMode=fromSchemaMenu; var pb=document.getElementById('profileBtn');if(pb)pb.style.display='none'; var p=load(),m=document.createElement('div');m.id='pgModal';m.className='pg-modal';
     var rows=DAYS.map(function(d,i){return '<div class="pg-day"><b>'+d+'</b><select name="a'+i+'">'+first+'</select></div>';}).join('');
     m.innerHTML=`<div class="pg-card">
       <button id="pgX" type="button" class="pg-close">×</button>
