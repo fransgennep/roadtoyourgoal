@@ -12,9 +12,9 @@ function render(container,onlyType){
  function formatDetail(r){const unit=r.title.match(/\d+\s*[×x]\s*\d+\s*(?:meter|m|km)/i);const amount=unit?unit[0]:r.title;return amount+' · zone '+r.zone+(r.recovery?' · '+r.recovery+' min herstel':'')}
  for(const [type,label] of sections.filter(([type])=>!onlyType||type===onlyType)){const fieldset=document.createElement('fieldset');fieldset.className='rtyg-running-group';const legend=document.createElement('legend');legend.textContent=label;fieldset.append(legend);const listEl=document.createElement('div');fieldset.append(listEl);
  const pending=new Map();const saveChanges=document.createElement('button');saveChanges.type='button';saveChanges.textContent='Trainingen opslaan';saveChanges.disabled=true;const status=document.createElement('p');status.setAttribute('role','status');
- function draw(){listEl.replaceChildren();pending.clear();saveChanges.disabled=true;for(const r of list(type)){const row=document.createElement('label');row.className='rtyg-running-entry';const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!r.active;const text=document.createElement('span');const title=document.createElement('strong');title.textContent=r.title;const details=document.createElement('small');details.textContent=formatDetail(r);text.append(title,details);row.append(cb,text);
- if(!r.builtin && r.id){
-  const del=document.createElement('button');del.type='button';del.className='rtyg-running-delete';del.textContent='🗑 Verwijderen';
+ function draw(){listEl.replaceChildren();pending.clear();saveChanges.disabled=true;for(const r of list(type)){const row=document.createElement('label');row.className='rtyg-running-entry';const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!r.active;const text=document.createElement('span');const title=document.createElement('strong');title.textContent=r.title;text.append(title);row.append(cb,text);
+ if(r.id && !defaults.some(base=>base.type===r.type && base.title.trim().toLowerCase()===r.title.trim().toLowerCase())){
+  const del=document.createElement('button');del.type='button';del.className='rtyg-running-delete';del.textContent='Verwijderen';
   del.setAttribute('aria-label','Verwijder '+r.title);
   del.addEventListener('click',async event=>{
    event.preventDefault();event.stopPropagation();
@@ -23,7 +23,7 @@ function render(container,onlyType){
    try{
     const {data,error}=await client().from(table).delete().eq('id',r.id).select('id');
     if(error)throw error;
-    if(!data?.length)throw new Error('Geen training verwijderd. Controleer de DELETE-rechten voor running_workouts in Supabase.');
+    if(!data?.length)throw new Error('Geen training verwijderd. Controleer de DELETE-policy op running_workouts.');
     await load();draw();
    }catch(err){alert('Verwijderen mislukt: '+err.message);del.disabled=false}
   });
