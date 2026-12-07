@@ -16,3 +16,8 @@ main.app > header{position:relative;margin-top:-8px}
 main.app > header .rtyg-account{position:absolute;top:0;right:0;margin:0;z-index:30}
 main.app > header .rtyg-account-trigger{min-height:28px;padding:3px 9px}
 @media(max-width:480px){main.app > header .rtyg-account-trigger{width:30px;height:30px;padding:3px}}
+
+/* Pixel: align icon to the actual eyebrow line, not the top of the header. */
+main.app > header .rtyg-account{top:5px!important;right:0!important}
+/* Reduce actual page top padding; header margin alone cannot remove parent padding. */
+@media(max-width:600px){main.app{padding-top:calc(env(safe-area-inset-top, 0px) + 12px)!important}main.app > header{margin-top:0!important}}
