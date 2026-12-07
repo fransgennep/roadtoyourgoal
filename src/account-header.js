@@ -7,7 +7,7 @@ function create(){
  const target=nav.parentElement;
  const wrap=document.createElement('div');wrap.id='rtyg-account';wrap.className='rtyg-account';
  wrap.innerHTML='<button type="button" class="rtyg-account-trigger" aria-label="Mijn account" aria-expanded="false">👤 <span class="rtyg-account-name"></span></button><div class="rtyg-account-panel" hidden><div class="rtyg-account-email">Niet ingelogd</div><button type="button" data-account="profile">👤 Mijn profiel</button><button type="button" data-account="logout">🚪 Uitloggen</button></div>';
- const header=target.querySelector(':scope > header');if(header)header.append(wrap);else target.insertBefore(wrap,nav);
+ const header=target.querySelector(':scope > header');const eyebrow=header?.querySelector(':scope > .green');if(eyebrow){eyebrow.classList.add('rtyg-header-eyebrow');eyebrow.append(wrap);}else if(header)header.append(wrap);else target.insertBefore(wrap,nav);
  const trigger=wrap.querySelector('.rtyg-account-trigger'),panel=wrap.querySelector('.rtyg-account-panel');
  function close(){panel.hidden=true;trigger.setAttribute('aria-expanded','false')}
  trigger.addEventListener('click',()=>{panel.hidden=!panel.hidden;trigger.setAttribute('aria-expanded',String(!panel.hidden))});
