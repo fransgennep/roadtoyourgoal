@@ -1,1 +1,14 @@
-(()=>{'use strict';const cache={interval:[],tempo:[],duurloop:[]};const client=()=>window.roadToSub40Supabase?.client;const normalize=x=>x==='tempoloop'?'tempo':x;async function refresh(){if(!client())return;for(const type of Object.keys(cache)){const {data,error}=await client().from('running_workouts').select('*').eq('type',type).eq('active',true).order('created_at',{ascending:true});cache[type]=error?[]:(data||[])}}function install(){const pp=window.RTS40ProfilePlan;if(!pp?.plan||pp.__libraryPlan)return false;const previous=pp.plan.bind(pp);pp.plan=function(week){const original=previous(week),schedule=pp.profile?.()?.schedule||[];return original.map((day,d)=>day.map((text,i)=>{const type=normalize(schedule[d]?.[i]);const pool=cache[type];return pool?.length?pool[((week-1)*7+d)%pool.length].title:text}))};pp.__libraryPlan=true;return true}window.addEventListener('load',async()=>{await refresh();let n=0,t=setInterval(()=>{if(install()||++n>30)clearInterval(t)},100)});window.RTYGRunningSelection={cache,refresh};})();
+(()=>{'use strict';
+const cache={interval:[],tempo:[],duurloop:[]};
+const client=()=>window.roadToSub40Supabase?.client;
+async function refresh(){if(!client())return;for(const type of Object.keys(cache)){
+ const {data,error}=await client().from('running_workouts').select('*').eq('type',type).eq('active',true).order('created_at',{ascending:true});
+ if(error)console.warn('Trainingsbibliotheek:',error.message);
+ cache[type]=error?[]:(data||[]);
+}
+window.dispatchEvent(new Event('rtyg-running-library-loaded'));
+}
+// The personal plan is authoritative. Library records are only alternatives or extra activities.
+window.RTYGRunningSelection={cache,refresh};
+window.addEventListener('load',refresh);
+})();

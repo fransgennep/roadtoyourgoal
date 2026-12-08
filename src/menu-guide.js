@@ -54,6 +54,9 @@
       plan.append(profile, generate);
       progress.append(rewards, tests, adventures);
       other.append(config, logout);
+        const guide=document.createElement('button');guide.type='button';guide.id='rtyg-coach-guide-button';
+        decorate(guide,'📖 Zo werkt jouw coach','Uitleg over je schema, trainingskeuzes en voortgang.');
+        other.insertBefore(guide,config);
       decorate(rewards, '🏆 Mijn prestaties', '');
       decorate(tests, '⏱️ Mijn meetmomenten', '');
       decorate(adventures, '🗺️ Mijn avonturen', '');

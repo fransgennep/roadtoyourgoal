@@ -17,8 +17,16 @@ function goalPace(p=profile()){return p.targetTime&&p.distanceKm?secs(p.targetTi
 function vdot(distanceKm,timeSec){const t=timeSec/60,v=distanceKm*1000/t,vo2=-4.60+.182258*v+.000104*v*v,f=.8+.1894393*Math.exp(-.012778*t)+.2989558*Math.exp(-.1932605*t);return vo2/f}
 function velocity(vo2){return(-.182258+Math.sqrt(.182258**2-4*.000104*(-4.60-vo2)))/(2*.000104)}
 function zonePace(zone,p=profile()){const cp=currentPace(p),vd=vdot(p.recentRaceDistance||10,secs(p.recentRaceTime||p.pr10k)||cp*10),fraction={E:.68,M:.82,T:.88,I:1,R:1.08}[zone]||.88;const calc=vd>15?60000/velocity(vd*fraction):cp+({E:75,M:35,T:15,I:-10,R:-25}[zone]||0);const target=goalPace(p)+({E:75,M:35,T:10,I:-5,R:-20}[zone]||0);return calc*.7+target*.3}
-function feedback(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith('tempo-feedback-'))continue;try{const x=JSON.parse(localStorage.getItem(k));if(x?.actualPaceSeconds)out.push(x)}catch{}}return out}
-function adaptive(zone){const xs=feedback().filter(x=>(x.zone||inferZone(x.workoutLabel))===zone).slice(-5);if(!xs.length)return{seconds:0,source:'basisschema en actuele wedstrijdprestatie'};let n=0,d=0;xs.forEach((x,i)=>{const w=i+1,m=x.rating==='green'?-3:x.rating==='red'?5:0;n+=m*w;d+=w});return{seconds:Math.max(-12,Math.min(15,n/d)),source:`basisschema plus ${xs.length} uitgevoerde ${zone}-training${xs.length===1?'':'en'}`}}
+function feedback(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith('tempo-feedback-'))continue;try{const x=JSON.parse(localStorage.getItem(k));if(x?.saved&&x?.rating)out.push(x)}catch{}}return out.sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||'')))}
+function adaptive(zone,runType){
+ const type=runType||(zone==='I'||zone==='R'?'interval':'tempo');
+ const xs=feedback().filter(x=>(x.runType||(x.zone==='I'||x.zone==='R'?'interval':'tempo'))===type).slice(-5);
+ if(!xs.length)return{seconds:0,source:'basisschema en actuele wedstrijdprestatie'};
+ const recent=xs.slice(-3),greens=recent.filter(x=>x.rating==='green').length,reds=recent.filter(x=>x.rating==='red').length;
+ // Only repeated positive results accelerate pace; repeated difficulties ease it.
+ const correction=reds>=2?10:reds===1?5:greens>=3?-6:greens>=2?-3:0;
+ return{seconds:correction,source:`basisschema plus ${xs.length} geregistreerde ${type}training${xs.length===1?'':'en'}`};
+}
 function inferZone(label){label=String(label||'');if(/400 m|1 min|90 sec/i.test(label))return'R';if(/600 m|800 m|1 km|1200 m|2 min|3 min|4 min/i.test(label))return'I';if(/marathon/i.test(label))return'M';return'T'}
 function advice(label,week,explicitType){const zone=inferZone(label),base=zonePace(zone),a=adaptive(zone),center=base+a.seconds,p=profile(),runType=explicitType||(zone==='T'||zone==='M'?'tempo':'interval');let schemaPace=null;try{if(p.goalType==='time'&&window.SchemaPaceEngine)schemaPace=SchemaPaceEngine.createSchemaPace(Number(p.distanceKm),p.targetTime,week,runType,label)}catch(e){}return{zone,runType,base,correction:a.seconds,low:center-5,high:center+5,text:`${pace(center-5)}–${pace(center+5)}/km`,source:a.source,schemaPace,schemaText:schemaPace?.label||''}}
 function phase(w,total){const r=w/total;if(r<=.25)return'Basis';if(r<=.67)return'Opbouw';if(r<=.9)return'Piek';return'Taper'}
