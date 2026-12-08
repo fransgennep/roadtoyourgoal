@@ -15,7 +15,7 @@ function decorateTraining(){
  const day=[...document.querySelectorAll('#trainingDays .weekDay')].findIndex(b=>b.classList.contains('active'));
  if(day<0)return;
  const category=window.RTS40ProfilePlan?.categoriesForDay?.(day)?.[0];
- if(!['duurloop','interval','tempoloop'].includes(category))return;
+ if(category!=='duurloop')return;
  const week=Number(document.querySelector('.weekSelect')?.value)||1;
  const el=document.createElement('details');el.className='rtyg-why-training';
  el.innerHTML='<summary>Waarom deze training?</summary>'+why(category,week).map(t=>`<p>${safe(t)}</p>`).join('');
@@ -46,7 +46,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementB
 let pending=false;
 function decorateDashboard(){const host=document.getElementById('rtyg-today');if(!host||host.querySelector('.rtyg-why-training'))return;
  const p=profile(),date=new Date(),day=(date.getDay()+6)%7,category=p.schedule?.[day]?.[0];
- if(!['duurloop','interval','tempoloop'].includes(category))return;
+ if(category!=='duurloop')return;
  const label=host.querySelector('.rtyg-focus');if(!label||!host.textContent.includes('km')&&!['interval','tempoloop'].includes(category))return;
  const week=Number(document.querySelector('.weekSelect')?.value)||1,el=document.createElement('details');el.className='rtyg-why-training';
  el.innerHTML='<summary>Waarom deze training?</summary>'+why(category,week).map(t=>`<p>${safe(t)}</p>`).join('');label.append(el);
