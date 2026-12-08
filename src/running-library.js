@@ -34,8 +34,40 @@ function render(container,onlyType){
   });
   const holder=document.createElement('div');holder.className='rtyg-running-row';holder.append(row,del);listEl.append(holder);
  }else listEl.append(row);
- const persist=async()=>{if(!cb.checked&&get(type).length<=1){alert('Minimaal één actieve variant vereist.');cb.checked=true;return}cb.disabled=true;const payload={title:r.title,type:r.type,repeats:r.repeats,minutes:r.minutes,recovery:r.recovery,zone:r.zone,description:r.description||'',active:cb.checked,for_alternatives:cb.checked,for_generation:cb.checked};const {error}=r.builtin?await client().from(table).insert(payload):await client().from(table).update({active:cb.checked}).eq('id',r.id);if(error){alert(error.message);cb.checked=!cb.checked}else{await load();draw()}cb.disabled=false};cb.onchange=()=>{pending.set(r.id,{cb,persist});saveChanges.disabled=false;status.textContent='Niet-opgeslagen wijzigingen';};}}
- saveChanges.onclick=async()=>{saveChanges.disabled=true;status.textContent='Opslaan…';for(const {cb,persist} of [...pending.values()]){await persist();if(cb.disabled){status.textContent='Opslaan niet voltooid';saveChanges.disabled=false;return}}pending.clear();status.textContent='Trainingen opgeslagen';draw();status.textContent='Trainingen opgeslagen'};fieldset.append(saveChanges,status);
+ // Keep the user's entire selection in the DOM until the Save action.
+ // Do not redraw the list while processing individual changed rows.
+ cb.onchange=()=>{
+   pending.set(String(r.id??r.title),{row:r,checked:cb.checked});
+   saveChanges.disabled=false;
+   status.textContent='Niet-opgeslagen wijzigingen. Klik op Trainingen opslaan.';
+ };
+ }}
+ saveChanges.onclick=async()=>{
+   const changes=[...pending.values()];if(!changes.length)return;
+   const activeCount=[...listEl.querySelectorAll('.rtyg-running-entry input[type="checkbox"]')].filter(x=>x.checked).length;
+   if(activeCount<1){status.textContent='Selecteer minimaal één training.';return}
+   saveChanges.disabled=true;status.textContent='Trainingen opslaan…';
+   try{
+     for(const {row,checked} of changes){
+       const payload={title:row.title,type:row.type,repeats:row.repeats,minutes:row.minutes,
+         recovery:row.recovery,zone:row.zone,description:row.description||'',active:checked,
+         for_alternatives:checked,for_generation:false};
+       const query=row.builtin
+         ?client().from(table).insert(payload)
+         :client().from(table).update({active:checked,for_alternatives:checked}).eq('id',row.id);
+       const {error}=await query;if(error)throw error;
+     }
+     await load();draw();
+     status.textContent='✓ Trainingen opgeslagen. Je selectie blijft na verversen behouden.';
+   }catch(err){
+     console.error('Trainingsbibliotheek opslaan mislukt:',err);
+     status.textContent='Opslaan mislukt: '+(err.message||err);
+     saveChanges.disabled=false;
+     // Keep the selected checkboxes visible so the user can retry.
+   }
+ };
+ // Put the Save button above the long list, not below the last training.
+ fieldset.insertBefore(saveChanges,listEl);fieldset.insertBefore(status,listEl);
  const add=document.createElement('button');add.type='button';add.textContent='＋ Training toevoegen';add.onclick=()=>{const form=document.createElement('form');form.className='rtyg-admin-form';const title=makeInput(form,'Naam training','');title.required=true;const repeats=makeInput(form,'Herhalingen',1,'number');repeats.min=1;repeats.max=50;const minutes=makeInput(form,'Minuten per herhaling',type==='duurloop'?45:10,'number');minutes.min=.5;minutes.step=.5;const recovery=makeInput(form,'Herstel (minuten)',type==='duurloop'?0:2,'number');recovery.min=0;recovery.step=.5;const zone=makeInput(form,'Tempozone',type==='duurloop'?'E':type==='tempo'?'T':'I');const description=makeInput(form,'Uitleg (optioneel)','');const status=document.createElement('p');status.setAttribute('role','status');form.append(status);const save=document.createElement('button');save.type='submit';save.textContent='Opslaan';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annuleren';cancel.onclick=()=>form.remove();form.append(save,cancel);form.onsubmit=async e=>{e.preventDefault();const n=Number(repeats.value),m=Number(minutes.value),rec=Number(recovery.value),zz=zone.value.trim().toUpperCase();if(!title.value.trim()||!Number.isInteger(n)||n<1||n>50||!Number.isFinite(m)||m<.5||!Number.isFinite(rec)||rec<0||(type==='duurloop'&&zz!=='E')||(type==='tempo'&&!['T','M'].includes(zz))||(type==='interval'&&!['I','R'].includes(zz))){status.textContent='Controleer de duur, herhalingen, herstel en zone.';return}save.disabled=true;const {error}=await client().from(table).insert({title:title.value.trim(),type,repeats:n,minutes:m,recovery:rec,zone:zz,description:description.value.trim(),active:true,for_alternatives:true,for_generation:true});save.disabled=false;if(error){status.textContent=error.message;return}await load();draw();form.remove()};fieldset.append(form)};fieldset.append(add);draw();root.append(fieldset)}container.append(root)}
 
 window.RTYGRunningLibrary={get,format,render,load,all:list};window.addEventListener('load',load);
