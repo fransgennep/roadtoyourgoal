@@ -1,0 +1,12 @@
+.rtyg-why-training{margin:12px 0;padding:12px 15px;border:1px solid #c9e6dc;background:#f0fbf7;border-radius:13px;color:#183e36}
+.rtyg-why-training summary{cursor:pointer;font-weight:750;color:#087c5a}
+.rtyg-why-training p{font-size:13px;line-height:1.55;margin:9px 0 0}
+.rtyg-running-auto-note{padding:14px;border-radius:11px;background:#eef9f5;color:#234c42;line-height:1.6;font-size:14px}
+.rtyg-coach-guide-overlay{position:fixed;inset:0;background:#0a2236aa;z-index:20000;overflow-y:auto;padding:18px;display:flex;justify-content:center;align-items:flex-start}
+.rtyg-coach-guide-card{background:#fff;color:#17354b;border-radius:19px;width:min(700px,100%);padding:24px;margin:20px auto;box-shadow:0 15px 55px #071e3440}
+.rtyg-coach-guide-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;background:transparent!important;color:#17354b!important;padding:0 0 16px!important;border-bottom:1px solid #dce8e7}
+.rtyg-coach-guide-card h2{margin:5px 0;font-size:25px}.rtyg-coach-guide-card header p{margin:4px 0;color:#567285}.rtyg-coach-guide-card header small{color:#078d68;font-weight:800}
+.rtyg-coach-guide-card section{padding:15px 0;border-bottom:1px solid #e5efed}.rtyg-coach-guide-card section h3{margin:0 0 7px;font-size:17px}.rtyg-coach-guide-card section p{margin:0;line-height:1.65;font-size:14px}
+.rtyg-coach-guide-card .rtyg-coach-close{background:#edf6f3;color:#174d43;border:0;border-radius:10px;padding:10px;cursor:pointer}
+.rtyg-coach-done{margin-top:20px;border:0;border-radius:10px;padding:12px 16px;background:#0b9f78;color:#fff;font-weight:750;cursor:pointer}
+@media(max-width:540px){.rtyg-coach-guide-overlay{padding:8px}.rtyg-coach-guide-card{padding:16px;margin:8px auto}}
