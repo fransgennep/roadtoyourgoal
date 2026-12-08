@@ -10,3 +10,5 @@
 .rtyg-coach-guide-card .rtyg-coach-close{background:#edf6f3;color:#174d43;border:0;border-radius:10px;padding:10px;cursor:pointer}
 .rtyg-coach-done{margin-top:20px;border:0;border-radius:10px;padding:12px 16px;background:#0b9f78;color:#fff;font-weight:750;cursor:pointer}
 @media(max-width:540px){.rtyg-coach-guide-overlay{padding:8px}.rtyg-coach-guide-card{padding:16px;margin:8px auto}}
+
+.tf-pace-why{margin:12px 0;padding:12px 14px;background:#eef8f5;border:1px solid #b9e4d4;border-radius:12px;color:#174d43}.tf-pace-why summary{cursor:pointer;font-weight:750}.tf-pace-why p{font-size:13px;line-height:1.55;margin:9px 0 0}
