@@ -1,0 +1,10 @@
+/* Only training detail is affected. Dashboard and header are unchanged. */
+#trainingDays .dayDetail>.rtyg-training-actions{display:flex!important;gap:8px!important;justify-content:flex-end!important;margin:10px 0 15px!important;padding:0!important;background:transparent!important}
+#trainingDays .dayDetail>.rtyg-training-actions button{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:36px!important;height:34px!important;min-width:36px!important;padding:0!important;border:1px solid #d6e4e9!important;border-radius:9px!important;background:#f7fafb!important;font-size:17px!important;cursor:pointer!important}
+#trainingDays .dayDetail>[data-rtyg-native-tool]{display:none!important}
+#trainingDays .dayDetail>.rtyg-training-screen{display:block!important;border:1px solid #d7e5ec;border-radius:15px;padding:15px;margin:14px 0;background:#fff}
+#trainingDays .dayDetail>.rtyg-training-screen [data-rtyg-native-tool]{display:block!important}
+#trainingDays .dayDetail .rtyg-tool-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+#trainingDays .dayDetail .rtyg-tool-bar button{background:#e6f5eb;color:#075d48;border:0;border-radius:10px;padding:10px 13px;font-weight:750;cursor:pointer}
+#trainingDays .dayDetail .rtyg-tool-bar h3{margin:0;font-size:19px}
+#trainingDays .dayDetail.rtyg-tool-active>.rtyg-training-actions,#trainingDays .dayDetail.rtyg-tool-active>.activity,#trainingDays .dayDetail.rtyg-tool-active>.rtyg-training-title{display:none!important}
