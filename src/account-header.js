@@ -6,7 +6,7 @@ function create(){
  const nav=document.querySelector('.rtyg-nav');if(!nav)return;
  const target=nav.parentElement;
  const wrap=document.createElement('div');wrap.id='rtyg-account';wrap.className='rtyg-account';
- wrap.innerHTML='<button type="button" class="rtyg-account-trigger" aria-label="Mijn account" aria-expanded="false">👤</button><div class="rtyg-account-panel" hidden><div class="rtyg-account-email">Niet ingelogd</div><button type="button" data-account="password">🔑 Wachtwoord wijzigen</button><button type="button" data-account="logout">🚪 Uitloggen</button></div>';
+ wrap.innerHTML='<button type="button" class="rtyg-account-trigger" aria-label="Mijn account" aria-expanded="false">👤</button><div class="rtyg-account-panel" hidden><div class="rtyg-account-email">Niet ingelogd</div><button type="button" data-account="password">🔑 Wachtwoord wijzigen</button><button type="button" data-account="logout">🚪 Uitloggen</button><button type="button" data-account="delete" class="rtyg-delete-account">Account verwijderen</button></div>';
  const eyebrow=document.querySelector('main.app > header > .green');if(eyebrow){eyebrow.classList.add('rtyg-header-eyebrow');eyebrow.append(nav,wrap)}else target.insertBefore(wrap,nav);
  const trigger=wrap.querySelector('.rtyg-account-trigger'),panel=wrap.querySelector('.rtyg-account-panel');
 
@@ -22,6 +22,11 @@ function create(){
  .rtyg-password-actions button{padding:10px 14px;border:0;border-radius:9px;cursor:pointer;font-weight:700;background:#e8f5ee;color:#075d48}
  .rtyg-password-actions button[type=submit]{background:#08734f;color:white}
  .rtyg-password-status{font-size:13px;min-height:18px;margin-top:10px}
+ #rtyg-account .rtyg-delete-account{color:#a42626!important}
+ .rtyg-delete-warning{color:#812323;background:#fff1f1;border:1px solid #e9bcbc;padding:12px;border-radius:10px;line-height:1.5}
+ .rtyg-delete-account-dialog .rtyg-delete-submit{background:#a42626!important;color:white!important}
+ .rtyg-delete-account-dialog .rtyg-delete-submit:disabled{opacity:.55;cursor:not-allowed}
+
  `;document.head.append(style);
  function openPassword(){
   document.querySelector('.rtyg-password-overlay')?.remove();
@@ -45,9 +50,50 @@ function create(){
   });
   form.querySelector('input').focus();
  }
+ function openDeleteAccount(){
+  document.querySelector('.rtyg-password-overlay')?.remove();
+  const overlay=document.createElement('div');overlay.className='rtyg-password-overlay';
+  const form=document.createElement('form');form.className='rtyg-password-dialog rtyg-delete-account-dialog';
+  form.innerHTML=`<h2>Account definitief verwijderen</h2><p class="rtyg-delete-warning"><strong>Let op: dit kan niet ongedaan worden gemaakt.</strong><br>Je account, profiel, trainingsschema's, trainingen, resultaten, voeding, voortgang en alle andere opgeslagen persoonlijke gegevens worden permanent verwijderd. Je kunt daarna niet meer inloggen met dit account.</p><label for="rtyg-delete-confirm">Typ VERWIJDEREN om te bevestigen</label><input id="rtyg-delete-confirm" autocomplete="off" spellcheck="false" required><div class="rtyg-password-actions"><button type="button" data-close>Annuleren</button><button type="submit" class="rtyg-delete-submit" disabled>Account definitief verwijderen</button></div><p class="rtyg-password-status" role="status" aria-live="polite"></p>`;
+  overlay.append(form);document.body.append(overlay);
+  const input=form.querySelector('#rtyg-delete-confirm'),submit=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');
+  const escape=e=>{if(e.key==='Escape')dismiss()};
+  function dismiss(){overlay.remove();document.removeEventListener('keydown',escape)}
+  form.querySelector('[data-close]').addEventListener('click',dismiss);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)dismiss()});
+  document.addEventListener('keydown',escape);
+  input.addEventListener('input',()=>{submit.disabled=input.value.trim()!=='VERWIJDEREN'});
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();if(input.value.trim()!=='VERWIJDEREN')return;
+   submit.disabled=true;input.disabled=true;status.textContent='Account en gegevens verwijderen...';
+   try{
+    const client=window.roadToSub40Supabase?.client;
+    if(!client)throw Error('De databaseverbinding is niet beschikbaar.');
+    const {data:userData,error:userError}=await client.auth.getUser();
+    if(userError||!userData?.user)throw Error('Log opnieuw in voordat je het account verwijdert.');
+    // The SQL function checks auth.uid() itself; no user ID is accepted from the browser.
+    const {data,error}=await client.rpc('rtyg_delete_my_account');
+    if(error)throw error;
+    if(data!==true)throw Error('De server heeft de verwijdering niet bevestigd.');
+    // Only after server confirmation remove this user's browser copies.
+    try{window.RTS40Sync?.clearLocalAppData?.()}catch{}
+    for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&(/^(rtyg\.userState\.v32\.|rts40\.|act-|result-|tempo-feedback-|test-|sb-)/.test(key)))localStorage.removeItem(key)}
+    try{sessionStorage.clear()}catch{}
+    try{await client.auth.signOut({scope:'local'})}catch{}
+    status.style.color='#08734f';status.textContent='Je account en opgeslagen gegevens zijn verwijderd.';
+    form.querySelector('[data-close]').textContent='Sluiten';form.querySelector('[data-close]').onclick=()=>location.reload();
+    setTimeout(()=>location.reload(),1800);
+   }catch(error){
+    status.style.color='#a42626';status.textContent='Verwijderen niet bevestigd. Je account is mogelijk nog actief. '+(error?.message||'Probeer het opnieuw of neem contact op met de beheerder.');
+    input.disabled=false;submit.disabled=input.value.trim()!=='VERWIJDEREN';
+   }
+  });
+  input.focus();
+ }
  function close(){panel.hidden=true;trigger.setAttribute('aria-expanded','false')}
  trigger.addEventListener('click',()=>{panel.hidden=!panel.hidden;trigger.setAttribute('aria-expanded',String(!panel.hidden))});
  wrap.querySelector('[data-account="password"]').addEventListener('click',()=>{close();openPassword()});
+ wrap.querySelector('[data-account="delete"]').addEventListener('click',()=>{close();openDeleteAccount()});
  wrap.querySelector('[data-account="logout"]').addEventListener('click',()=>{close();document.getElementById('sbLogout')?.click()});
  document.addEventListener('click',e=>{if(!wrap.contains(e.target))close()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
