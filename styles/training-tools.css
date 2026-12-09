@@ -1,0 +1,18 @@
+/* Training actions and isolated existing controls */
+#trainingDays .rtyg-training-title{font-size:22px;margin:14px 0;color:#12324b}
+#trainingDays .rtyg-training-actions{display:flex;gap:7px;justify-content:flex-end;margin:9px 0 15px}
+#trainingDays .rtyg-training-actions button{width:35px;height:33px;padding:0;border:1px solid #d6e4e9;background:#f7fafb;border-radius:9px;cursor:pointer;font-size:16px}
+#trainingDays .rtyg-training-actions button[hidden]{display:none!important}
+#trainingDays .rtyg-training-tool{display:none!important}
+#trainingDays .rtyg-training-screen{margin:12px 0;padding:15px;background:white;border:1px solid #d6e4e9;border-radius:14px}
+#trainingDays .rtyg-training-screen[hidden]{display:none!important}
+#trainingDays .rtyg-training-screen>.rtyg-training-tool{display:block!important}
+#trainingDays .rtyg-tool-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#trainingDays .rtyg-tool-bar button{background:#e7f6ed;border:0;border-radius:10px;padding:10px 13px;color:#075d48;font-weight:700;cursor:pointer}
+#trainingDays .rtyg-tool-bar h3{margin:0;font-size:19px}
+#trainingDays .dayDetail.rtyg-tool-active>.activity,#trainingDays .dayDetail.rtyg-tool-active>.rtyg-training-actions,#trainingDays .dayDetail.rtyg-tool-active>.rtyg-training-title{display:none!important}
+/* Align menu directly to left of account button, independent of header markup */
+main.app>header .rtyg-header-eyebrow{display:flex!important;align-items:center!important;gap:8px!important}
+main.app>header .rtyg-header-eyebrow>.rtyg-nav{margin-left:auto!important;margin-right:0!important;order:1!important;flex:0 0 auto!important}
+main.app>header .rtyg-header-eyebrow>#rtyg-account{order:2!important;flex:0 0 auto!important;margin:0!important;position:relative!important;right:auto!important;top:auto!important}
+main.app>header .rtyg-nav>button[data-page="more"]{width:30px!important;min-width:30px!important;height:29px!important;padding:0!important}
