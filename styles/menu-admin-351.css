@@ -8,8 +8,8 @@ main.app>header.rtyg-account-open{padding-bottom:175px!important}
 #rtyg-user-menu .rtyg-menu-list button:not([hidden]){display:block!important;position:static!important;width:100%!important}
 @media(max-width:600px){main.app>header.rtyg-account-open{padding-bottom:185px!important}}
 
-main.app>header #raceTitleDisplay{font-size:0!important}
-main.app>header #raceTitleDisplay::after{content:'MIJN DOEL';font-size:clamp(1.5rem,3vw,2rem)!important}
+main.app>header #raceTitleDisplay{font-size:clamp(1.5rem,3vw,2rem)!important}
+main.app>header #raceTitleDisplay::after{content:none!important}
 
 #rtyg-today .rtyg-welcome{display:none!important}
 
