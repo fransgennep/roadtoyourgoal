@@ -177,23 +177,33 @@ const HOME_EXERCISES=[
 window.RTYGExerciseCatalog={'leg-core':LEG_CORE_EXERCISES,'chest-arm':CHEST_ARM_EXERCISES,core:CORE_EXERCISES,plyometrisch:PLYO_EXERCISES,thuis:HOME_EXERCISES};
 function homeSuggestions(w,d){return chooseExercises('thuis',enabledExercises('thuis',HOME_EXERCISES),w,d,5)}
 function homeTrainingBox(w,d){let list=homeSuggestions(w,d);return `<div class="hint">Thuis training · 5 oefeningen van deze week</div><div class="strengthSuggestions">${selectedWorkoutMode('thuis',w,d)==='videos'?'':list.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${window.RTYGExerciseSettings?.mode()==='video'?'':`<img src="${x.img}" alt="${x.name}" loading="lazy">`}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><b>${x.dose}</b></div><p>${x.desc}</p></div></article>`).join('')}${selectedWorkoutMode('thuis',w,d)==='videos'?exerciseVideos('thuis',w,d):''}</div>`}
+function extraDate(w,d){
+ const start=scheduleStart();
+ if(!start)throw new Error('Er is geen startdatum voor het trainingsschema ingesteld.');
+ const date=new Date(start);
+ date.setDate(date.getDate()+(Number(w)-1)*7+Number(d));
+ const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,'0'),day=String(date.getDate()).padStart(2,'0');
+ return `${y}-${m}-${day}`;
+}
+function extraDayKey(w,d){return `extra-activity-${extraDate(w,d)}`}
 function renderTraining(){let w=+document.querySelector('.weekSelect').value,p=plan(w);let overview=`<div class="weekOverview">${p.map((acts,d)=>{let ok=get(`act-${w}-${d}-0`,false);return `<button type="button" aria-pressed="${selectedDay===d}" class="weekDay ${selectedDay===d?'active':''} ${ok?'doneDay':''}" onclick="selectedDay=${d};rtygTrainingSubview=null;renderTraining()"><span class="dow">${D[d].slice(0,2).toUpperCase()}</span><span class="dayDate">${dateLabel(w,d)||'--/--'}</span><span class="ico weekIcons">${(()=>{const cats=acts.length?((window.RTS40ProfilePlan&&RTS40ProfilePlan.categoriesForDay)?RTS40ProfilePlan.categoriesForDay(d):profileTypesForDay(d)):[];return cats.slice(0,acts.length).map(cat=>`<span>${trainingIcon('',cat)}</span>`).join('')})()}</span></button>`}).join('')}</div>`;
 let d=selectedDay,acts=p[d],html=`<article class="card dayDetail"><div class="dayhead"><h3>${acts.length?(/Kracht/i.test(acts[0])?'🏋️':/Thuis/i.test(acts[0])?'🏠':/Plyometrisch/i.test(acts[0])?'⚡':/Rust/i.test(acts[0])?'🌿':'🏃'):''} ${D[d]} <small>${fullDateLabel(w,d)}</small></h3><span class="pill">week ${w}</span></div><h2 class="rtyg-training-title">Mijn Training</h2>${acts.length?'':'<div class="details noTraining">Geen training gepland. Het schema is op deze datum nog niet gestart.</div>'}`;if(!acts.length){rtygTrainingSubview=null;html+=`</article>`;trainingDays.innerHTML=overview+html;return}if(!rtygTrainingSubview)acts.forEach((a,i)=>{let k=`act-${w}-${d}-${i}`,ok=get(k,false),shown=i===0?selectedRun(w,d,a):a;const category=window.RTS40ProfilePlan?.categoriesForDay(d)?.[0];const simple=category==='wandelen'||category==='fietsen';const variant=simple?window.RTYGActivityVariants?.pick(category,w,d):null;const title=simple?window.RTYGCategories?.label(category)||category:shown;const details=simple?a:null;html+=`<label class="activity"><input type="checkbox" ${ok?'checked':''} data-adventure-key="planned-${w}-${d}-${i}" onchange="RTYGAdventures.complete(this,${w},${d},${i},'${category||''}')"><div class="${ok?'done':''}"><b>${esc(title)}</b>${simple?(details?`<div class="details">${esc(details)}</div>`:''):(d===2?'<div class="details">10–15 min inlopen + kern + uitlopen · max. 60 min</div>':'')}</div></label>${window.RTYGAdventures?.plannedField(w,d,i,category,ok)||''}`});if(!rtygTrainingSubview&&acts.includes('Thuis training'))html+=homeTrainingBox(w,d);if(!rtygTrainingSubview&&acts.includes('Plyometrisch'))html+=plyoTrainingBox(w,d);if(rtygTrainingSubview==='move')html+=rtygTrainingToolPanel('move',tempoMoveBox(w,d));let rp=get(replanKey(w,2),null);if(!rtygTrainingSubview&&rp&&rp.target===d&&d!==2){let tempo=selectedRun(w,2,plan(w)[2][0]);html+=`<div class="activity replannedActivity"><div><b>${esc(tempo)}</b><div class="details">Herpland vanaf woensdag · deze tempoloop moet nog worden uitgevoerd</div></div></div>`;}if(isTempoDay(w,d)){if(rtygTrainingSubview==='swap')html+=rtygTrainingToolPanel('swap',alternativeBox(w,d));if(rtygTrainingSubview==='result')html+=rtygTrainingToolPanel('result',trainingResultBox(w,d));}if(!rtygTrainingSubview&&acts.some(a=>/^Kracht(?: |$)/i.test(String(a)))){let kind='kracht',suggestions=strengthSuggestions(kind,w,d);html+=`<div class="hint">Kracht · ${suggestions.length} voorgestelde oefeningen</div><div class="strengthSuggestions">${selectedWorkoutMode('kracht',w,d)==='videos'?'':suggestions.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${x.img?`<img src="${x.img}" alt="Illustratie van ${x.name}" loading="lazy">`:''}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><span class="setsBadge">${x.sets}</span></div><span class="exerciseType">${x.type}</span><p class="exerciseFocus">${x.focus}</p><p>${x.how}</p><details><summary>Techniektips</summary><ul>${x.tips.map(t=>`<li>${t}</li>`).join('')}</ul></details></div></article>`).join('')}${selectedWorkoutMode('kracht',w,d)==='videos'?exerciseVideos('kracht',w,d):''}</div>`;let strength=get(`str-${w}-${d}`,[]);strength.forEach((x,i)=>html+=strengthNote(x,w,d,i));html+=strengthForm(w,d)}html+=`</article>`;
-let extras=get(`weekly-extra-${w}`,[]);
+let extras=get(extraDayKey(w,d),[]);
 html+=`<article class="card extraCard"><div class="dayhead"><h3>＋ Extra activiteiten</h3><span class="pill">week ${w}</span></div>
-${extras.map((x,i)=>renderExtraTrainingCard(w,i,x)).join('')}
-<div class="extraChoice"><button class="linkbtn" type="button" onclick="showExtraLibrary(${w})">Training laden</button><button class="linkbtn" type="button" onclick="toggle('weekly-extra-form')">Training zelf invoeren</button></div>
-<div id="weekly-extra-library"></div><div class="form" id="weekly-extra-form"><input id="weekly-extra-name" placeholder="Bijv. Padel"><div class="field"><textarea id="weekly-extra-note" placeholder="Dag, duur, afstand of notitie"></textarea></div><button class="primary" onclick="saveWeeklyExtra(${w})">Opslaan</button></div></article>`;trainingDays.innerHTML=overview+html;window.RTYGCoachGuide?.decorateTraining?.()}
+${extras.map((x,i)=>renderExtraTrainingCard(w,d,i,x)).join('')}
+
+<div class="extraChoice"><button class="linkbtn" type="button" onclick="showExtraLibrary(${w},${d})">Training laden</button><button class="linkbtn" type="button" onclick="toggle('weekly-extra-form')">Training zelf invoeren</button></div>
+<div id="weekly-extra-library"></div><div class="form" id="weekly-extra-form"><input id="weekly-extra-name" placeholder="Bijv. Padel"><div class="field"><textarea id="weekly-extra-note" placeholder="Dag, duur, afstand of notitie"></textarea></div><button class="primary" onclick="saveWeeklyExtra(${w},${d})">Opslaan</button></div></article>`;trainingDays.innerHTML=overview+html;window.RTYGCoachGuide?.decorateTraining?.()}
 const PLANNED_WORK=[24,20.4,24,24.5,24,20.4,24,24.5,24,20.1,24,11.8];
 function resultKey(w,d){return tempoFeedbackKey(w,d)}
 function trainingResultBox(w,d){let v=get(resultKey(w,d),{rating:'',note:'',saved:false});if(v.saved){let label=v.rating==='green'?'✅ Dit was prima te doen':v.rating==='orange'?'🟠 Hakken over de sloot':'🔴 Bij lange na niet gehaald';return `<div class="resultBox tempoFeedback"><div class="hint">RESULTAAT TEMPOTRAINING</div><div class="resultCompact"><b>${label}</b><p>${v.rating==='green'?'Toekomstige tempolopen worden iets zwaarder.':v.rating==='orange'?'Toekomstige tempolopen blijven op hetzelfde niveau.':'Toekomstige tempolopen worden iets makkelijker.'}</p>${v.note?`<div class="meta">${esc(v.note)}</div>`:''}<button class="editResult" onclick="editTrainingResult(${w},${d})">✎ Bewerken</button></div></div>`}return `<div class="resultBox tempoFeedback"><div class="hint">RESULTAAT TEMPOTRAINING</div><b>Hoe zwaar was deze tempotraining?</b><p class="details">Vul dit na iedere tempoloop in. De app gebruikt het resultaat uitsluitend om toekomstige tempolopen aan te passen; het verandert je voortgangsscore niet.</p><div class="resultStatus tempoRating"><button class="${v.rating==='green'?'active':''}" data-status="green" onclick="setResultStatus(${w},${d},'green')">✅ Dit was prima te doen</button><button class="${v.rating==='orange'?'active':''}" data-status="orange" onclick="setResultStatus(${w},${d},'orange')">🟠 Hakken over de sloot</button><button class="${v.rating==='red'?'active':''}" data-status="red" onclick="setResultStatus(${w},${d},'red')">🔴 Bij lange na niet gehaald</button></div><div class="field"><label>Notitie (optioneel)</label><textarea id="resultNote" placeholder="Wat ging goed of waar liep je tegenaan?">${esc(v.note||'')}</textarea></div><button class="primary" onclick="saveTrainingResult(${w},${d})">Resultaat opslaan</button></div>`}
 function editTrainingResult(w,d){let v=get(resultKey(w,d),{});v.saved=false;set(resultKey(w,d),v);renderTraining()}
 function setResultStatus(w,d,rating){let v=get(resultKey(w,d),{});v.rating=rating;set(resultKey(w,d),v);renderTraining()}
 function saveTrainingResult(w,d){let v=get(resultKey(w,d),{});if(!v.rating)return alert('Kies eerst groen, oranje of rood.');v.note=document.querySelector('#resultNote')?.value.trim()||'';v.saved=true;set(resultKey(w,d),v);set(`act-${w}-${d}-0`,true);renderTraining()}
-function showExtraLibrary(w){
+function showExtraLibrary(w,d){
  const host=document.querySelector('#weekly-extra-library');if(!host)return;
  const categories=window.RTYGCategories?.all?.()||[];
- host.innerHTML='<div class="extraLibrary"><select id="extraLibraryType">'+categories.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.label)+'</option>').join('')+'</select><button class="primary" onclick="addExtraFromLibrary('+w+')">Ophalen</button></div>';
+ host.innerHTML='<div class="extraLibrary"><select id="extraLibraryType">'+categories.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.label)+'</option>').join('')+'</select><button class="primary" onclick="addExtraFromLibrary('+w+','+d+')">Ophalen</button></div>';
 }
 function extraLibraryItems(type){
  if(['interval','tempoloop','duurloop'].includes(type)){
@@ -208,11 +218,11 @@ function extraLibraryItems(type){
  const videos=(window.RTYGVideoLibrary?.selected(type)||[]).map(x=>({name:x.title,note:'▶ Video',kind:'video',id:x.id}));
  return [...allowed.map(x=>({name:x.name,note:x.desc||x.description||'',kind:'exercise'})),...videos];
 }
-async function addExtraFromLibrary(w){
+async function addExtraFromLibrary(w,d){
  const type=document.querySelector('#extraLibraryType')?.value;if(!type)return;
  const pool=extraLibraryItems(type);if(!pool.length){alert('Geen goedgekeurde trainingen of oefeningen in deze categorie.');return}
  // A stable selection for this saved extra activity, with no changes on refresh.
- const k='weekly-extra-'+w,existing=get(k,[]);const seed=(w*73856093+existing.length*19349663+type.length*83492791)>>>0;
+ const k=extraDayKey(w,d),existing=get(k,[]);const seed=(w*73856093+existing.length*19349663+type.length*83492791)>>>0;
  const selected=pool[seed%pool.length];const category=window.RTYGCategories?.label(type)||type;
  let note=selected.note||'';
  if(selected.kind==='running'){
@@ -220,46 +230,46 @@ async function addExtraFromLibrary(w){
   note=[advice.schemaText&&'Schematempo: '+advice.schemaText,advice.text&&'Persoonlijk richttempo: '+advice.text,selected.item.recovery&&'Herstel: '+selected.item.recovery+' min',note].filter(Boolean).join(' · ');
  }
  existing.push({name:category,note:selected.name+(note?' · '+note:''),libraryType:type,libraryItem:selected.name,libraryKind:selected.kind});
- set(k,existing);renderTraining();
+ set(k,existing);window.RTS40Sync?.uploadNow?.().catch(console.error);renderTraining();
 }
 function extraCategory(x){
  const label=String(x.libraryType||x.category||x.name||'').toLowerCase();
  return ({'intervaltraining':'interval','tempoloop':'tempoloop','duurloop':'duurloop','wandelen':'wandelen','fietsen':'fietsen','hardlopen':'duurloop','krachttraining':'kracht','plyometrisch':'plyometrisch'})[label]||label;
 }
-function renderExtraTrainingCard(w,i,x){
+function renderExtraTrainingCard(w,d,i,x){
  const category=extraCategory(x);
  const distance=['wandelen','fietsen','duurloop','tempoloop','interval'].includes(category);
  const completed=x.completed===true;
  const title=esc(x.name||'Training'),note=esc(x.note||'');
- const checkbox=`<label class="activity rtyg-extra-activity"><input type="checkbox" ${completed?'checked':''} onchange="setExtraCompleted(${w},${i},this.checked)"><span><strong>${title}</strong>${note?`<small>${note}</small>`:''}</span></label>`;
- const distanceField=distance?window.RTYGAdventures?.extra(w,i,category)||'':'';
+ const checkbox=`<label class="activity rtyg-extra-activity"><input type="checkbox" ${completed?'checked':''} onchange="setExtraCompleted(${w},${d},${i},this.checked)"><span><strong>${title}</strong>${note?`<small>${note}</small>`:''}</span></label>`;
+ const distanceField=distance?window.RTYGAdventures?.extra(w,d,i,category)||'':'';
  return `<section class="rtyg-extra-training" aria-label="Extra training ${title}">
- <div class="rtyg-extra-training-top"><strong>${title}</strong><details class="rtyg-extra-actions"><summary aria-label="Acties voor ${title}" title="Trainingacties">⋯</summary><div class="rtyg-extra-action-menu"><button type="button" onclick="removeExtraTraining(${w},${i})">Training verwijderen</button></div></details></div>
+ <div class="rtyg-extra-training-top"><strong>${title}</strong><details class="rtyg-extra-actions"><summary aria-label="Acties voor ${title}" title="Trainingacties">⋯</summary><div class="rtyg-extra-action-menu"><button type="button" onclick="removeExtraTraining(${w},${d},${i})">Training verwijderen</button></div></details></div>
  ${checkbox}
  ${distanceField}
  </section>`;
 }
-function removeExtraTraining(w,i){
+function removeExtraTraining(w,d,i){
  if(!window.confirm('Deze extra training verwijderen?'))return;
- window.RTYGAdventures?.removeExtra?.(w,i);
- removeItem(`weekly-extra-${w}`,i);
+ window.RTYGAdventures?.removeExtra?.(w,d,i);
+ removeItem(extraDayKey(w,d),i);
  renderTraining();
  window.RTS40Sync?.uploadNow?.().catch(console.error);
 }
-function setExtraCompleted(w,i,completed){
- const k=`weekly-extra-${w}`,items=get(k,[]);
+function setExtraCompleted(w,d,i,completed){
+ const k=extraDayKey(w,d),items=get(k,[]);
  if(!items[i])return;
  items[i].completed=!!completed;
  set(k,items);
  window.RTYGRewards?.draw?.();
  window.RTS40Sync?.uploadNow?.().catch(console.error);
 }
-function saveWeeklyExtra(w){let name=document.querySelector('#weekly-extra-name').value.trim();if(!name)return;let k=`weekly-extra-${w}`,a=get(k,[]);a.push({name,note:document.querySelector('#weekly-extra-note').value.trim()});set(k,a);renderTraining()}
+function saveWeeklyExtra(w,d){let name=document.querySelector('#weekly-extra-name').value.trim();if(!name)return;let k=extraDayKey(w,d),a=get(k,[]);a.push({name,date:extraDate(w,d),note:document.querySelector('#weekly-extra-note').value.trim()});set(k,a);window.RTS40Sync?.uploadNow?.().catch(console.error);renderTraining()}
 function strengthNote(x,w,d,i){return `<div class="log"><div class="logtop"><div><b>🏋️ ${esc(x.exercise)}</b><div class="details">${x.sets.length} sets · ${esc(x.note)}</div></div><button class="danger" onclick="removeItem('str-${w}-${d}',${i});renderTraining()">×</button></div><ol class="sets">${x.sets.map((s,j)=>`<li>Set ${j+1}: ${s.reps} herhalingen × ${s.weight} kg</li>`).join('')}</ol></div>`}
 function strengthForm(w,d){return `<button class="linkbtn" onclick="toggle('strform-${d}')">＋ Krachtoefening toevoegen</button><div class="form" id="strform-${d}"><div class="grid2"><input id="ex-${d}" placeholder="Oefening, bijv. Squat"><select id="sc-${d}" onchange="drawSets(${d})">${[1,2,3,4,5,6].map(n=>`<option ${n===3?'selected':''}>${n}</option>`).join('')}</select></div><div class="hint">Aantal sets</div><div id="sets-${d}"></div><textarea id="sn-${d}" placeholder="Notitie, bijv. techniek voelde goed"></textarea><button class="primary" onclick="saveStrength(${w},${d})">Oefening opslaan</button></div>`}
 function drawSets(d){let n=+document.querySelector(`#sc-${d}`).value,el=document.querySelector(`#sets-${d}`);el.innerHTML=Array.from({length:n},(_,i)=>`<div class="setrow"><span>Set ${i+1}</span><input type="number" min="0" id="rep-${d}-${i}" placeholder="Herhalingen"><input type="number" min="0" step="0.5" id="kg-${d}-${i}" placeholder="Gewicht kg"></div>`).join('')}
 function saveStrength(w,d){let ex=document.querySelector(`#ex-${d}`).value.trim(),n=+document.querySelector(`#sc-${d}`).value;if(!ex)return alert('Vul een oefening in.');let sets=Array.from({length:n},(_,i)=>({reps:+document.querySelector(`#rep-${d}-${i}`).value||0,weight:+document.querySelector(`#kg-${d}-${i}`).value||0}));let k=`str-${w}-${d}`,a=get(k,[]);a.push({exercise:ex,sets,note:document.querySelector(`#sn-${d}`).value.trim()});set(k,a);renderTraining()}
-function saveAlt(w,d){let name=document.querySelector(`#an-${d}`).value.trim();if(!name)return;let k=`alt-${w}-${d}`,a=get(k,[]);a.push({name,note:document.querySelector(`#at-${d}`).value.trim()});set(k,a);renderTraining()}function removeItem(k,i){if(k.startsWith('weekly-extra-'))window.RTYGAdventures?.removeExtra(Number(k.split('-').at(-1)),i);let a=get(k,[]);a.splice(i,1);set(k,a);window.RTYGRewards?.draw?.();window.RTS40Sync?.uploadNow?.().catch(console.error)}function toggle(id){let e=document.querySelector('#'+id);e.classList.toggle('open');if(id.startsWith('strform')&&e.classList.contains('open'))drawSets(+id.split('-')[1])}
+function saveAlt(w,d){let name=document.querySelector(`#an-${d}`).value.trim();if(!name)return;let k=`alt-${w}-${d}`,a=get(k,[]);a.push({name,note:document.querySelector(`#at-${d}`).value.trim()});set(k,a);renderTraining()}function removeItem(k,i){if(/^weekly-extra-\d+$/.test(k))window.RTYGAdventures?.removeLegacyExtra?.(Number(k.split('-').at(-1)),i);let a=get(k,[]);a.splice(i,1);set(k,a);window.RTYGRewards?.draw?.();window.RTS40Sync?.uploadNow?.().catch(console.error)}function toggle(id){let e=document.querySelector('#'+id);e.classList.toggle('open');if(id.startsWith('strform')&&e.classList.contains('open'))drawSets(+id.split('-')[1])}
   // Nutrition is stored per user and calendar date in Supabase, not in app_state.
 // Nutrition data are authoritative in Supabase; rewards keeps a user-scoped in-memory cache.
 function renderFood(){

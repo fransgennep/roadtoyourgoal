@@ -35,29 +35,37 @@ function plannedField(w,d,i,category,done){if(!accepts(category)||!state().enabl
  const km=state().entries[`planned-${w}-${d}-${i}`]?.km||'';
  return `<div class="rtyg-distance-field"><label for="rtyg-km-${w}-${d}-${i}">Afgelegde afstand (km)</label><input id="rtyg-km-${w}-${d}-${i}" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" value="${km}" placeholder="Bijv. 8,5"><small class="rtyg-save-hint" role="status">Vul de werkelijk afgelegde afstand in en klik op Opslaan. Daarmee rond je de activiteit af.</small><button type="button" onclick="RTYGAdventures.savePlanned(${w},${d},${i},'${category}')" >Afstand opslaan</button></div>`;
 }
-function extra(w,i,category){
- const id=`extra-${w}-${i}`,s=state(),entry=s.entries[id];
- if(!accepts(category)||!s.enabled)return '';
- return `<div class="rtyg-distance-field rtyg-extra-distance-field"><label for="rtyg-extra-km-${w}-${i}">Afgelegde afstand (km)</label><input id="rtyg-extra-km-${w}-${i}" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" value="${entry?.km||''}" placeholder="Bijv. 8,5"><small class="rtyg-save-hint" role="status">Vul de werkelijk afgelegde afstand in en klik op Opslaan. Daarmee rond je de activiteit af.</small><button type="button" onclick="RTYGAdventures.saveExtra(${w},${i},'${category}')">Afstand opslaan</button></div>`;
+function dateKey(w,d){
+ const raw=localStorage.getItem('startDate');
+ if(!raw)throw new Error('Geen startdatum voor het schema');
+ const date=new Date(raw.replace(/^"|"$/g,'')+'T12:00:00');
+ if(Number.isNaN(date.getTime()))throw new Error('Ongeldige startdatum');
+ date.setDate(date.getDate()-((date.getDay()+6)%7)+(Number(w)-1)*7+Number(d));
+ return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
-function removeExtra(w,i){
+function extra(w,d,i,category){
+ const id=`extra-${dateKey(w,d)}-${i}`,s=state(),entry=s.entries[id];
+ if(!accepts(category)||!s.enabled)return '';
+ return `<div class="rtyg-distance-field rtyg-extra-distance-field"><label for="rtyg-extra-km-${w}-${d}-${i}">Afgelegde afstand (km)</label><input id="rtyg-extra-km-${w}-${d}-${i}" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" value="${entry?.km||''}" placeholder="Bijv. 8,5"><small class="rtyg-save-hint" role="status">Vul de werkelijk afgelegde afstand in en klik op Opslaan. Daarmee rond je de activiteit af.</small><button type="button" onclick="RTYGAdventures.saveExtra(${w},${d},${i},'${category}')">Afstand opslaan</button></div>`;
+}
+function removeExtra(w,d,i){
  const s=state(),next={};
  for(const [key,value] of Object.entries(s.entries)){
-  const m=/^extra-(\d+)-(\d+)$/.exec(key);
-  if(!m||Number(m[1])!==w){next[key]=value;continue}
+  const m=/^extra-(\d{4}-\d{2}-\d{2})-(\d+)$/.exec(key);
+  if(!m||m[1]!==dateKey(w,d)){next[key]=value;continue}
   const index=Number(m[2]);
   if(index<i)next[key]=value;
-  else if(index>i)next[`extra-${w}-${index-1}`]=value;
+  else if(index>i)next[`extra-${dateKey(w,d)}-${index-1}`]=value;
  }
  s.entries=next;save(s);window.RTYGRewards?.draw?.();
 }
-function toggleExtra(w,i,category,box){const field=document.getElementById(`rtyg-extra-km-${w}-${i}`),btn=field?.closest('.rtyg-extra-distance')?.querySelector('button');if(!box.checked){remove(`extra-${w}-${i}`);field.disabled=true;btn.disabled=true;window.RTYGRewards?.draw?.();return}field.disabled=false;btn.disabled=false;box.checked=false;field.focus()}
-function saveExtra(w,i,category){
- const field=document.getElementById(`rtyg-extra-km-${w}-${i}`);
+function toggleExtra(w,d,i,category,box){const field=document.getElementById(`rtyg-extra-km-${dateKey(w,d)}-${i}`),btn=field?.closest('.rtyg-extra-distance')?.querySelector('button');if(!box.checked){remove(`extra-${dateKey(w,d)}-${i}`);field.disabled=true;btn.disabled=true;window.RTYGRewards?.draw?.();return}field.disabled=false;btn.disabled=false;box.checked=false;field.focus()}
+function saveExtra(w,d,i,category){
+ const field=document.getElementById(`rtyg-extra-km-${dateKey(w,d)}-${i}`);
  if(!field||!distanceValue(field.value)){if(field){field.setCustomValidity('Vul een geldige afstand groter dan 0 km in.');field.reportValidity()}return}
  field.setCustomValidity('');
- if(!record(`extra-${w}-${i}`,field.value,category)){field.setCustomValidity('Afstand opslaan is mislukt.');field.reportValidity();return}
- const key=`weekly-extra-${w}`;
+ if(!record(`extra-${dateKey(w,d)}-${i}`,field.value,category)){field.setCustomValidity('Afstand opslaan is mislukt.');field.reportValidity();return}
+ const key=`extra-activity-${dateKey(w,d)}`;
  try{const items=JSON.parse(localStorage.getItem(key)||'[]');if(items[i]){items[i].completed=true;localStorage.setItem(key,JSON.stringify(items));window.RTS40Sync?.uploadNow?.().catch(console.error)}}catch(error){console.error(error)}
  window.RTYGRewards?.draw?.();refreshTraining();
 }
