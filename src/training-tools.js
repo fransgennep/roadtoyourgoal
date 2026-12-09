@@ -1,19 +1,18 @@
 (()=>{'use strict';
-let active='';
-const names={swap:'Andere training',move:'Verplaatsen',result:'Evaluatie'};
-function refresh(){const root=document.querySelector('#trainingDays .dayDetail');if(!root)return;
- const tools=[...root.querySelectorAll('[data-training-tool]')];
- const actions=root.querySelector('.rtyg-training-actions');
- if(!actions)return;
- actions.querySelectorAll('[data-training-open]').forEach(btn=>{const tool=root.querySelector(`[data-training-tool="${btn.dataset.trainingOpen}"]`);btn.hidden=!tool||!tool.textContent.trim();});
- let screen=root.querySelector('.rtyg-training-screen');if(!screen){screen=document.createElement('section');screen.className='rtyg-training-screen';screen.hidden=true;root.append(screen)}
- if(active){const target=root.querySelector(`[data-training-tool="${active}"]`);if(!target||!target.textContent.trim()){active='';screen.hidden=true;root.classList.remove('rtyg-tool-active');return}
- screen.hidden=false;root.classList.add('rtyg-tool-active');screen.replaceChildren();const bar=document.createElement('div');bar.className='rtyg-tool-bar';const back=document.createElement('button');back.type='button';back.textContent='‹ Terug naar Mijn Training';back.dataset.trainingBack='';const heading=document.createElement('h3');heading.textContent=names[active];bar.append(back,heading);screen.append(bar,target);
- }else{root.classList.remove('rtyg-tool-active');screen.hidden=true;tools.forEach(tool=>{if(tool.parentElement===screen)root.insertBefore(tool,screen)})}
+const labels={swap:'Andere training',move:'Verplaatsen',result:'Evaluatie'};
+let active=null,originalParent=null,originalNext=null,opened=null;
+function root(){return document.querySelector('#trainingDays .dayDetail')}
+function tools(r){return [...r.querySelectorAll('[data-training-tool]')]}
+function reset(){if(opened&&originalParent){originalParent.insertBefore(opened,originalNext?.parentNode===originalParent?originalNext:null)}opened=null;originalParent=null;originalNext=null;active=null;const r=root();r?.classList.remove('rtyg-tool-active');r?.querySelector('.rtyg-training-screen')?.remove()}
+function decorate(){const r=root();if(!r)return;
+ let toolbar=r.querySelector('.rtyg-training-actions');if(!toolbar){toolbar=document.createElement('nav');toolbar.className='rtyg-training-actions';toolbar.setAttribute('aria-label','Training beheren');r.querySelector('.activity')?.after(toolbar)}
+ toolbar.replaceChildren();for(const [id,icon] of Object.entries({swap:'🔄',move:'📅',result:'✅'})){const tool=r.querySelector(`[data-training-tool="${id}"]`);if(!tool||!tool.textContent.trim())continue;const btn=document.createElement('button');btn.type='button';btn.dataset.trainingOpen=id;btn.title=labels[id];btn.setAttribute('aria-label',labels[id]);btn.textContent=icon;toolbar.append(btn)}
 }
-function close(){active='';refresh()}
-document.addEventListener('click',e=>{const open=e.target.closest('[data-training-open]');if(open){active=open.dataset.trainingOpen;refresh();return}if(e.target.closest('[data-training-back]')){close()} });
-const observer=new MutationObserver(records=>{if(records.some(r=>r.target.id==='trainingDays')){active='';queueMicrotask(refresh)}});
-function init(){const host=document.getElementById('trainingDays');if(host){observer.observe(host,{childList:true});refresh()}window.addEventListener('rts40:state-changed',()=>setTimeout(refresh,0));}
+function open(id){const r=root(),tool=r?.querySelector(`[data-training-tool="${id}"]`);if(!tool)return;reset();active=id;originalParent=tool.parentNode;originalNext=tool.nextSibling;opened=tool;
+ const screen=document.createElement('section');screen.className='rtyg-training-screen';const back=document.createElement('button');back.type='button';back.dataset.trainingBack='';back.textContent='‹ Terug naar Mijn Training';const title=document.createElement('h3');title.textContent=labels[id];const bar=document.createElement('div');bar.className='rtyg-tool-bar';bar.append(back,title);screen.append(bar,tool);r.append(screen);r.classList.add('rtyg-tool-active');screen.scrollIntoView({block:'nearest'});
+}
+function menu(){const nav=document.querySelector('.rtyg-nav'),account=document.getElementById('rtyg-account');if(!nav||!account)return;const row=account.parentElement;if(nav.parentElement!==row||nav.nextElementSibling!==account)row.insertBefore(nav,account);row.classList.add('rtyg-header-actions');const btn=nav.querySelector('[data-page="more"]');if(btn){btn.textContent='☰';btn.title='Menu';btn.setAttribute('aria-label','Menu')} }
+document.addEventListener('click',e=>{const button=e.target.closest('[data-training-open]');if(button){e.preventDefault();open(button.dataset.trainingOpen)}else if(e.target.closest('[data-training-back]')){e.preventDefault();reset();decorate()} });
+function init(){const host=document.getElementById('trainingDays');if(host){new MutationObserver(records=>{if(records.some(x=>x.target===host)){reset();decorate()}}).observe(host,{childList:true});decorate()}menu();let n=0;const interval=setInterval(()=>{menu();if(++n>20)clearInterval(interval)},500);window.addEventListener('rts40:state-changed',()=>setTimeout(decorate,0))}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
