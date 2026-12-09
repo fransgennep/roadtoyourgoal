@@ -229,14 +229,15 @@ function extraCategory(x){
 function renderExtraTrainingCard(w,i,x){
  const category=extraCategory(x);
  const distance=['wandelen','fietsen','duurloop','tempoloop','interval'].includes(category);
- const adventure=distance?window.RTYGAdventures?.extra(w,i,category):'';
  const completed=x.completed===true;
- const check=adventure||`<label class="rtyg-extra-checkbox"><input type="checkbox" ${completed?'checked':''} onchange="setExtraCompleted(${w},${i},this.checked)"><span>Activiteit afgerond</span></label>`;
  const title=esc(x.name||'Training'),note=esc(x.note||'');
+ const checkbox=`<label class="activity rtyg-extra-activity"><input type="checkbox" ${completed?'checked':''} onchange="setExtraCompleted(${w},${i},this.checked)"><span><strong>${title}</strong>${note?`<small>${note}</small>`:''}</span></label>`;
+ const distanceField=distance?window.RTYGAdventures?.extra(w,i,category)||'':'';
  return `<section class="rtyg-extra-training" aria-label="Extra training ${title}">
- <div class="rtyg-extra-training-top"><div><strong>${title}</strong>${note?`<p>${note}</p>`:''}</div>
- <details class="rtyg-extra-actions"><summary aria-label="Acties voor ${title}" title="Trainingacties">⋯</summary><div class="rtyg-extra-action-menu"><button type="button" onclick="removeExtraTraining(${w},${i})">Training verwijderen</button></div></details></div>
- <div class="rtyg-extra-training-register">${check}</div></section>`;
+ <div class="rtyg-extra-training-top"><strong>${title}</strong><details class="rtyg-extra-actions"><summary aria-label="Acties voor ${title}" title="Trainingacties">⋯</summary><div class="rtyg-extra-action-menu"><button type="button" onclick="removeExtraTraining(${w},${i})">Training verwijderen</button></div></details></div>
+ ${checkbox}
+ ${distanceField}
+ </section>`;
 }
 function removeExtraTraining(w,i){
  if(!window.confirm('Deze extra training verwijderen?'))return;
@@ -386,3 +387,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  .extraCard .extraChoice button{border:1px solid #c9dfe9;border-radius:10px;padding:10px 13px;background:#eaf5ef;color:#075d48;font-weight:750;cursor:pointer}
  `;document.head.append(style);
 })();
+
+(()=>{if(document.getElementById('rtyg-extra-card-parity'))return;const style=document.createElement('style');style.id='rtyg-extra-card-parity';style.textContent=`
+.extraCard .rtyg-extra-training{background:transparent;border:0;padding:0;margin:14px 0 20px}
+.extraCard .rtyg-extra-training-top{margin-bottom:9px}
+.extraCard .rtyg-extra-activity{display:flex!important;align-items:center!important;gap:9px!important;min-height:65px;padding:15px!important;margin:0 0 10px!important;border:1px solid #d7e5ec!important;border-radius:13px!important;background:#f5f9fb!important}
+.extraCard .rtyg-extra-activity input{width:22px!important;height:22px!important;flex:0 0 22px!important;margin:0!important}
+.extraCard .rtyg-extra-activity span{display:flex;flex-direction:column;gap:6px}
+.extraCard .rtyg-extra-activity small{font-size:12px;color:#55738b;font-weight:400}
+.extraCard .rtyg-extra-distance-field{display:grid!important;grid-template-columns:auto minmax(0,115px)!important;align-items:center;justify-content:start;gap:12px 10px!important;margin:0!important;padding:14px!important;background:#f3f9fb!important;border:1px solid #cfe1e9!important;border-radius:13px!important}
+.extraCard .rtyg-extra-distance-field label{grid-column:1;font-size:13px}
+.extraCard .rtyg-extra-distance-field input{grid-column:2;width:115px;max-width:100%;padding:10px;border:1px solid #bcd2e1;border-radius:9px}
+.extraCard .rtyg-extra-distance-field small{grid-column:1/-1;font-size:12px;color:#54758c}
+.extraCard .rtyg-extra-distance-field button{grid-column:1/-1;justify-self:start;background:#08a77c;color:white;border:0;border-radius:9px;padding:10px 13px;font-weight:700;cursor:pointer}
+@media(max-width:430px){.extraCard .rtyg-extra-distance-field{grid-template-columns:1fr!important}.extraCard .rtyg-extra-distance-field input{grid-column:1}}
+`;document.head.append(style)})();

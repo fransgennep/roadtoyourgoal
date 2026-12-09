@@ -35,8 +35,10 @@ function plannedField(w,d,i,category,done){if(!accepts(category)||!state().enabl
  const km=state().entries[`planned-${w}-${d}-${i}`]?.km||'';
  return `<div class="rtyg-distance-field"><label for="rtyg-km-${w}-${d}-${i}">Afgelegde afstand (km)</label><input id="rtyg-km-${w}-${d}-${i}" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" value="${km}" placeholder="Bijv. 8,5"><small class="rtyg-save-hint" role="status">Vul de werkelijk afgelegde afstand in en klik op Opslaan. Daarmee rond je de activiteit af.</small><button type="button" onclick="RTYGAdventures.savePlanned(${w},${d},${i},'${category}')" >Afstand opslaan</button></div>`;
 }
-function extra(w,i,category){const id=`extra-${w}-${i}`,s=state(),entry=s.entries[id];if(!accepts(category)||!s.enabled)return '';
- return `<div class="rtyg-extra-distance"><label><input type="checkbox" ${entry?'checked':''} onchange="RTYGAdventures.toggleExtra(${w},${i},'${category}',this)"> Activiteit afgerond</label><label>Afstand (km) <input type="number" min="0.01" step="0.01" id="rtyg-extra-km-${w}-${i}" value="${entry?.km||''}" ${entry?'':'disabled'}></label><button type="button" onclick="RTYGAdventures.saveExtra(${w},${i},'${category}')" ${entry?'':'disabled'}>Opslaan</button></div>`;
+function extra(w,i,category){
+ const id=`extra-${w}-${i}`,s=state(),entry=s.entries[id];
+ if(!accepts(category)||!s.enabled)return '';
+ return `<div class="rtyg-distance-field rtyg-extra-distance-field"><label for="rtyg-extra-km-${w}-${i}">Afgelegde afstand (km)</label><input id="rtyg-extra-km-${w}-${i}" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" value="${entry?.km||''}" placeholder="Bijv. 8,5"><small class="rtyg-save-hint" role="status">Vul de werkelijk afgelegde afstand in en klik op Opslaan. Daarmee rond je de activiteit af.</small><button type="button" onclick="RTYGAdventures.saveExtra(${w},${i},'${category}')">Afstand opslaan</button></div>`;
 }
 function removeExtra(w,i){
  const s=state(),next={};
@@ -50,7 +52,15 @@ function removeExtra(w,i){
  s.entries=next;save(s);window.RTYGRewards?.draw?.();
 }
 function toggleExtra(w,i,category,box){const field=document.getElementById(`rtyg-extra-km-${w}-${i}`),btn=field?.closest('.rtyg-extra-distance')?.querySelector('button');if(!box.checked){remove(`extra-${w}-${i}`);field.disabled=true;btn.disabled=true;window.RTYGRewards?.draw?.();return}field.disabled=false;btn.disabled=false;box.checked=false;field.focus()}
-function saveExtra(w,i,category){const field=document.getElementById(`rtyg-extra-km-${w}-${i}`);if(!record(`extra-${w}-${i}`,field?.value,category)){field?.setCustomValidity('Afstand verplicht.');field?.reportValidity();return}field.setCustomValidity('');window.RTYGRewards?.draw?.();refreshTraining()}
+function saveExtra(w,i,category){
+ const field=document.getElementById(`rtyg-extra-km-${w}-${i}`);
+ if(!field||!distanceValue(field.value)){if(field){field.setCustomValidity('Vul een geldige afstand groter dan 0 km in.');field.reportValidity()}return}
+ field.setCustomValidity('');
+ if(!record(`extra-${w}-${i}`,field.value,category)){field.setCustomValidity('Afstand opslaan is mislukt.');field.reportValidity();return}
+ const key=`weekly-extra-${w}`;
+ try{const items=JSON.parse(localStorage.getItem(key)||'[]');if(items[i]){items[i].completed=true;localStorage.setItem(key,JSON.stringify(items));window.RTS40Sync?.uploadNow?.().catch(console.error)}}catch(error){console.error(error)}
+ window.RTYGRewards?.draw?.();refreshTraining();
+}
 function totals(){const s=state();return Object.values(s.entries).reduce((a,x)=>a+(Number(x.km)||0),0)}
 function lengthKm(){const pts=route.points;let n=0;for(let i=1;i<pts.length;i++){const [a,b]=pts[i-1],[c,d]=pts[i],r=Math.PI/180,dl=(d-b)*r,dp=(c-a)*r,h=Math.sin(dp/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dl/2)**2;n+=6371*2*Math.asin(Math.min(1,Math.sqrt(h)))}return n}
 // Approximate polyline until a road route is obtained. Never call this a verified road distance.
