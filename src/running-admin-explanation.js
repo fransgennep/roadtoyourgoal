@@ -4,7 +4,7 @@
 const text={
  interval:'De hoofdintervaltraining wordt automatisch voorgeschreven op basis van je doel, niveau en voortgang. Deze bibliotheek is uitsluitend bedoeld voor alternatieve intervaltrainingen. Alleen aangevinkte, actieve trainingen met een vergelijkbare actieve looptijd (75–125%) kunnen als alternatief worden voorgesteld.',
  tempoloop:'De hoofdtempotraining wordt automatisch voorgeschreven op basis van je doel, niveau en voortgang. Deze bibliotheek is uitsluitend bedoeld voor alternatieve tempotrainingen. Alleen aangevinkte, actieve trainingen met een vergelijkbare actieve looptijd (75–125%) kunnen als alternatief worden voorgesteld.',
- duurloop:'De app schrijft één duurloop voor en berekent de afstand automatisch in kilometers, op basis van doel, huidige loopomvang, langste recente duurloop, trainingsweek en herstel. Handmatige duurlooptrainingen en een aantal oefeningen zijn hier niet nodig.'
+ duurloop:null
 };
 function enhance(){
  const modal=document.querySelector('.rtyg-admin-overlay');if(!modal)return;
@@ -12,8 +12,13 @@ function enhance(){
   const fs=modal.querySelector(`fieldset[data-category="${category}"]`);
   if(!fs||fs.dataset.runningExplained==='yes')continue;
   fs.dataset.runningExplained='yes';
-  const intro=document.createElement('p');intro.className='rtyg-running-admin-explanation';intro.textContent=description;
-  const legend=fs.querySelector(':scope > legend');if(legend)legend.after(intro);else fs.prepend(intro);
+  if(description){const intro=document.createElement('p');intro.className='rtyg-running-admin-explanation';intro.textContent=description;const legend=fs.querySelector(':scope > legend');if(legend)legend.after(intro);else fs.prepend(intro);}
+  if(category==='duurloop'){
+   // Shorten the explanation supplied by the running library without touching its logic.
+   const suffix=/\s*Bestaande minutenrecords blijven bewaard maar worden niet gebruikt voor de planning\.?/i;
+   const walker=document.createTreeWalker(fs,NodeFilter.SHOW_TEXT);
+   let node;while((node=walker.nextNode())){if(suffix.test(node.nodeValue||''))node.nodeValue=node.nodeValue.replace(suffix,'');}
+  }
   // Hide only the generic exercise count. Running workouts always have one
   // prescribed main activity; the library below manages alternatives.
   for(const child of [...fs.children]){
