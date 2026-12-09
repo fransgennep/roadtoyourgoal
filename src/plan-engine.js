@@ -37,6 +37,41 @@ function workout(w,runType,p=profile()){
  }
  return legacyWorkout(w,p)
 }
-function install(){const old=window.RTS40ProfilePlan;if(!old||old.__adaptive)return setTimeout(install,50);const oldPlan=old.plan.bind(old);old.plan=function(w){const p=profile(),plan=oldPlan(w),schedule=window.RTS40ProfilePlan?.schedule?.()||[];return plan.map((day,d)=>day.map((x,i)=>{const type=schedule[d]?.[i];if(type!=='interval'&&type!=='tempoloop')return x;return workout(w,type==='interval'?'interval':'tempo',p).label}))};old.__adaptive=true;old.engine={goal,workout,advice,goals:GOALS}}
+// The adaptive engine is the final public plan provider. Earlier fixes changed the
+// profile generator, but frozen week data could still reach consumers unchanged.
+function variedDayPlan(week,plan,schedule,p){
+ if(!Array.isArray(plan)||plan.length!==7)return plan;
+ const categories=['wandelen','fietsen'];
+ let changed=false;
+ const result=plan.map(day=>Array.isArray(day)?day.slice():day);
+ for(const category of categories){
+  const pool=window.RTYGActivityVariants?.enabled?.(category)?.map(x=>x.name).filter(Boolean)||[];
+  if(pool.length<2)continue;
+  const days=[];
+  for(let d=0;d<7;d++){
+   if(schedule[d]?.[0]===category&&Array.isArray(result[d])&&result[d].length===1)days.push(d);
+  }
+  if(days.length<2)continue;
+  // Only fix the old bug where every occurrence in a week has the same label.
+  // Explicitly varied or manually edited weeks are left untouched.
+  if(new Set(days.map(d=>result[d][0])).size!==1)continue;
+  const signature=`${p.startDate||''}|${p.goalType||''}|${category}|${week}|${p.weeks||''}`;
+  let seed=2166136261;
+  for(const ch of signature)seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0;
+  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+  const shuffled=()=>{const arr=pool.slice();for(let i=arr.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr};
+  let bag=[];let previous=null;
+  for(const d of days){
+   if(!bag.length){bag=shuffled();if(bag.length>1&&bag[0]===previous){const k=bag.findIndex(x=>x!==previous);[bag[0],bag[k]]=[bag[k],bag[0]]}}
+   const selected=bag.shift();
+   previous=selected;
+   // Completed activities must never be rewritten.
+   if(localStorage.getItem(`act-${week}-${d}-0`)==='true')continue;
+   if(result[d][0]!==selected){result[d]=[selected];changed=true}
+  }
+ }
+ return changed?result:plan;
+}
+function install(){const old=window.RTS40ProfilePlan;if(!old||old.__adaptive)return setTimeout(install,50);const oldPlan=old.plan.bind(old);old.plan=function(w){const p=profile(),schedule=window.RTS40ProfilePlan?.schedule?.()||[],plan=variedDayPlan(w,oldPlan(w),schedule,p);return plan.map((day,d)=>day.map((x,i)=>{const type=schedule[d]?.[i];if(type!=='interval'&&type!=='tempoloop')return x;return workout(w,type==='interval'?'interval':'tempo',p).label}))};old.__adaptive=true;old.engine={goal,workout,advice,goals:GOALS}}
 window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install};install();
 })();
