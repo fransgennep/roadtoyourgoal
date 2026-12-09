@@ -181,7 +181,18 @@ for(var newWeek=1;newWeek<=p.weeks;newWeek++){
  }
 }
 setFrozen(keep,{generatedAt:generatedAt,generationMode:mode,profileFingerprint:JSON.stringify({startDate:p.startDate,goalType:p.goalType,weeks:p.weeks,schedule:p.schedule})});
-window.RTYGGeneratingSeed=null;generationStep('Persoonlijke tempo’s berekenen…',78);await new Promise(function(r){setTimeout(r,180)});save(p);localStorage.setItem('rtyg.profileConfigured.v1','true');setTimeout(()=>window.RTS40Sync?.uploadNow?.().catch(console.error),0);localStorage.setItem('raceTitle',JSON.stringify(p.raceTitle));localStorage.setItem('pr10k',JSON.stringify(p.pr10k));localStorage.setItem('startDate',JSON.stringify(p.startDate));syncWeeks();if(typeof refreshGoal==='function')refreshGoal();if(typeof selectedDay!=='undefined')selectedDay=0;if(typeof renderTraining==='function')renderTraining();generationStep('Schema opslaan…',100);await new Promise(function(r){setTimeout(r,220)});document.getElementById('rtygGenerating')?.remove();updateGoalSummary();close();var b=document.querySelector('.tabs button[data-tab="training"]');if(b)b.click();window.scrollTo({top:0,behavior:'smooth'});};
+window.RTYGGeneratingSeed=null;generationStep('Persoonlijke tempo’s berekenen…',78);await new Promise(function(r){setTimeout(r,180)});save(p);localStorage.setItem('rtyg.profileConfigured.v1','true');setTimeout(()=>window.RTS40Sync?.uploadNow?.().catch(console.error),0);localStorage.setItem('raceTitle',JSON.stringify(p.raceTitle));localStorage.setItem('pr10k',JSON.stringify(p.pr10k));localStorage.setItem('startDate',JSON.stringify(p.startDate));syncWeeks();if(typeof refreshGoal==='function')refreshGoal();if(typeof selectedDay!=='undefined')selectedDay=0;if(typeof renderTraining==='function')renderTraining();generationStep('Schema opslaan…',100);await new Promise(function(r){setTimeout(r,220)});document.getElementById('rtygGenerating')?.remove();updateGoalSummary();close();
+// Return to the unified dashboard after successfully regenerating the schedule.
+// Reuse the existing back navigation so the dashboard's internal page state is updated.
+setTimeout(function(){
+  var back=document.querySelector('.rtyg-detail-back');
+  if(back)back.click();
+  else {
+    var week=document.querySelector('.rtyg-nav [data-page="week"]');
+    if(week)week.click();
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+},0);};
   };
 
 
