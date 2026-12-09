@@ -73,31 +73,28 @@ function variedDayPlan(week,plan,schedule,p){
  return changed?result:plan;
 }
 function install(){
- const current=window.RTS40ProfilePlan;
- if(!current||typeof current.plan!=='function'){
+ const model=window.RTS40ProfilePlan;
+ if(!model||typeof model.plan!=='function'){
   setTimeout(install,50);
   return;
  }
- // The adaptive wrapper may already be installed. That is not an error and
- // must not cause an endless retry loop.
- if(current.__dailyVariationV2)return;
- const previousPlan=current.plan.bind(current);
- const adaptiveAlreadyInstalled=current.__adaptive===true;
- current.plan=function dailyVariationPlan(w){
+ if(model.__dailyVariationInstalled)return;
+ const previousPlan=model.plan.bind(model);
+ const alreadyAdaptive=model.__adaptive===true;
+ model.plan=function(w){
   const p=profile();
-  const schedule=current.schedule?.()||[];
-  const plan=variedDayPlan(w,previousPlan(w),schedule,p);
-  // Do not apply adaptive running workouts twice if the previous plan already does.
-  if(adaptiveAlreadyInstalled)return plan;
-  return plan.map((day,d)=>day.map((x,i)=>{
+  const schedule=model.schedule?.()||[];
+  const result=variedDayPlan(w,previousPlan(w),schedule,p);
+  if(alreadyAdaptive)return result;
+  return result.map((day,d)=>day.map((x,i)=>{
    const type=schedule[d]?.[i];
    if(type!=='interval'&&type!=='tempoloop')return x;
    return workout(w,type==='interval'?'interval':'tempo',p).label;
   }));
  };
- current.__adaptive=true;
- current.__dailyVariationV2=true;
- current.engine={goal,workout,advice,goals:GOALS};
+ model.__adaptive=true;
+ model.__dailyVariationInstalled=true;
+ model.engine={goal,workout,advice,goals:GOALS};
 }
 
 window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install};install();
