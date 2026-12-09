@@ -72,6 +72,33 @@ function variedDayPlan(week,plan,schedule,p){
  }
  return changed?result:plan;
 }
-function install(){const old=window.RTS40ProfilePlan;if(!old||old.__adaptive)return setTimeout(install,50);const oldPlan=old.plan.bind(old);old.plan=function(w){const p=profile(),schedule=window.RTS40ProfilePlan?.schedule?.()||[],plan=variedDayPlan(w,oldPlan(w),schedule,p);return plan.map((day,d)=>day.map((x,i)=>{const type=schedule[d]?.[i];if(type!=='interval'&&type!=='tempoloop')return x;return workout(w,type==='interval'?'interval':'tempo',p).label}))};old.__adaptive=true;old.engine={goal,workout,advice,goals:GOALS}}
+function install(){
+ const current=window.RTS40ProfilePlan;
+ if(!current||typeof current.plan!=='function'){
+  setTimeout(install,50);
+  return;
+ }
+ // The adaptive wrapper may already be installed. That is not an error and
+ // must not cause an endless retry loop.
+ if(current.__dailyVariationV2)return;
+ const previousPlan=current.plan.bind(current);
+ const adaptiveAlreadyInstalled=current.__adaptive===true;
+ current.plan=function dailyVariationPlan(w){
+  const p=profile();
+  const schedule=current.schedule?.()||[];
+  const plan=variedDayPlan(w,previousPlan(w),schedule,p);
+  // Do not apply adaptive running workouts twice if the previous plan already does.
+  if(adaptiveAlreadyInstalled)return plan;
+  return plan.map((day,d)=>day.map((x,i)=>{
+   const type=schedule[d]?.[i];
+   if(type!=='interval'&&type!=='tempoloop')return x;
+   return workout(w,type==='interval'?'interval':'tempo',p).label;
+  }));
+ };
+ current.__adaptive=true;
+ current.__dailyVariationV2=true;
+ current.engine={goal,workout,advice,goals:GOALS};
+}
+
 window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install};install();
 })();
