@@ -7,10 +7,28 @@ function create(){
  const target=nav.parentElement;
  const wrap=document.createElement('div');wrap.id='rtyg-account';wrap.className='rtyg-account';
  wrap.innerHTML='<button type="button" class="rtyg-account-trigger" aria-label="Mijn account" aria-expanded="false">👤</button><div class="rtyg-account-panel" hidden><div class="rtyg-account-email">Niet ingelogd</div><button type="button" data-account="password">🔑 Wachtwoord wijzigen</button><button type="button" data-account="logout">🚪 Uitloggen</button></div>';
- const header=target.querySelector(':scope > header');const eyebrow=header?.querySelector(':scope > .green');if(eyebrow){eyebrow.classList.add('rtyg-header-eyebrow');eyebrow.append(wrap);}else if(header)header.append(wrap);else target.insertBefore(wrap,nav);
+ const header=target.querySelector(':scope > header');const eyebrow=header?.querySelector(':scope > .green');if(eyebrow){
+  eyebrow.classList.add('rtyg-header-eyebrow');
+  // Both controls belong to the same header row, in this exact order.
+  eyebrow.append(nav,wrap);
+ }else if(header){
+  let actions=header.querySelector('.rtyg-header-actions');
+  if(!actions){actions=document.createElement('div');actions.className='rtyg-header-actions';header.prepend(actions)}
+  actions.append(nav,wrap);
+ }else target.insertBefore(wrap,nav);
  const trigger=wrap.querySelector('.rtyg-account-trigger'),panel=wrap.querySelector('.rtyg-account-panel');
 
  const style=document.createElement('style');style.textContent=`
+ /* Keep the label left and the two small controls together on the right. */
+ main.app>header .rtyg-header-eyebrow{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:nowrap!important;width:100%!important;box-sizing:border-box!important}
+ main.app>header .rtyg-header-eyebrow>.rtyg-nav{display:block!important;position:relative!important;order:1!important;margin:0 0 0 auto!important;padding:0!important;width:34px!important;min-width:34px!important;max-width:34px!important;flex:0 0 34px!important;grid-template-columns:none!important;background:transparent!important;border:0!important;overflow:visible!important;z-index:60!important}
+ main.app>header .rtyg-header-eyebrow>.rtyg-nav>[data-page=more]{display:flex!important;align-items:center!important;justify-content:center!important;width:34px!important;min-width:34px!important;height:34px!important;padding:0!important;border-radius:50%!important;font-size:0!important;background:#fff!important;color:#12354c!important;border:1px solid #d7e5e9!important}
+ main.app>header .rtyg-header-eyebrow>.rtyg-nav>[data-page=more]::after{content:'☰';font-size:17px!important;line-height:1!important}
+ main.app>header .rtyg-header-eyebrow>#rtyg-account{order:2!important;position:relative!important;inset:auto!important;margin:0!important;flex:0 0 auto!important}
+ main.app>header .rtyg-header-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:8px!important}
+ main.app>header .rtyg-header-actions>.rtyg-nav{margin-left:auto!important}
+ main.app>header .rtyg-nav .rtyg-more[hidden]{display:none!important}
+
  #rtyg-account .rtyg-account-trigger{width:36px!important;min-width:36px!important;max-width:36px!important;height:34px!important;display:inline-flex!important;justify-content:center!important;align-items:center!important;padding:0!important;font-size:18px!important;white-space:nowrap!important}
  #rtyg-account .rtyg-account-name{display:none!important}
  .rtyg-password-overlay{position:fixed;inset:0;background:rgba(9,25,42,.55);z-index:20000;display:flex;align-items:center;justify-content:center;padding:16px}
