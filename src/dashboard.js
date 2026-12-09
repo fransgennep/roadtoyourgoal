@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const DAYS=['Ma','Di','Wo','Do','Vr','Za','Zo'];
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let page='today';
+let page='week';let selectedDay=(new Date().getDay()+6)%7;
 let selectedWeek=0;
 function week(){return selectedWeek||Number(document.querySelector('.weekSelect')?.value)||1}
 function todayIndex(){return (new Date().getDay()+6)%7}
@@ -37,7 +37,7 @@ function renderToday(){const host=document.getElementById('rtyg-today');if(!host
    return;
  }
 
- const w=week(),currentWeek=weekForToday(),d=todayIndex(),schedule=plan(w),current=(plan(currentWeek)[d]||[]);
+ const w=week(),currentWeek=weekForToday(),d=selectedDay,schedule=plan(w),current=(schedule[d]||[]);
  const activity=current.find(x=>x&&!/^(rust|geen activiteit)/i.test(x))||'';
  let total=0,done=0;schedule.forEach((a,i)=>{if(!a?.length||/^(rust|geen activiteit)/i.test(a[0]))return;total++;if(dayDone(w,i))done++});
  const rewards=window.RTYGRewards?.tally?.()||{xp:0};const cfg=window.RTYGRewards?.config?.();const levels=[...(cfg?.levels||[])].sort((a,b)=>a.xp-b.xp);let level=levels[0],levelNo=1,next=null;
@@ -47,10 +47,10 @@ function renderToday(){const host=document.getElementById('rtyg-today');if(!host
  <article class="rtyg-focus"><span class="rtyg-eyebrow">GEPLANDE WORKOUT · ${safe(DAYS[d])} ${safe(dayLabel(weekForToday(),d))}</span><h3>${activity?safe(activity):'Geen activiteit gepland'}</h3><p>${activity?(dayDone(currentWeek,d)?'✅ Afgerond. Goed gedaan!':'Bekijk je training en registreer je resultaat.'):'Een dag zonder geplande training hoort er ook bij.'}</p><button class="rtyg-primary" id="rtyg-open-training">▶ Bekijk mijn training</button></article>
  <article class="rtyg-compact-rewards"><div><span class="rtyg-eyebrow">JOUW VOORTGANG</span><h3>${safe(level?.icon||'🌱')} Level ${levelNo}: ${safe(level?.name||'Beginner')}</h3><p>⭐ ${rewards.xp} XP ${next?'· Nog '+(next.xp-rewards.xp)+' XP tot '+safe(next.name):'· Hoogste level!'}</p></div><button id="rtyg-open-rewards">🏆 Mijn prestaties</button><div class="rtyg-mini-progress"><span style="width:${progress}%"></span></div></article>
  <article class="rtyg-week"><div class="rtyg-week-heading"><div><span class="rtyg-eyebrow">MIJN WEEK · WEEK ${w}</span><h3>${done} van ${total} activiteiten afgerond</h3></div><div class="rtyg-week-controls"><button id="rtyg-prev-week" ${w<=1?'disabled':''}>‹ Vorige week</button><button id="rtyg-next-week" ${w>=Math.max(1,Number(profile().weeks)||12)?'disabled':''}>Volgende week ›</button></div></div>
- <div class="rtyg-week-grid">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const empty=!acts.length;const rest=!empty&&/^(rust|geen activiteit)/i.test(acts[0]);return `<button class="${i===d&&w===weekForToday()?'current':''}" data-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}, ${empty?'geen activiteit':rest?'rust':safe(acts[0])}"><b>${name}</b><small class="rtyg-day-date">${safe(dayLabel(w,i))}</small><span>${categoryIcon(w,i,acts)}</span><small>${empty?'Geen activiteit':rest?'Rust':dayDone(w,i)?'Klaar':'Gepland'}</small></button>`}).join('')}</div><button id="rtyg-add-activity" class="rtyg-add-activity">＋ Activiteit toevoegen</button></article> <article class="rtyg-nutrition"><div><span class="rtyg-eyebrow">VOEDING</span><h3>🥗 Nutrition</h3><p>Bekijk je maaltijd suggestie en geef je resultaten van vandaag door.</p></div><button type="button" id="rtyg-open-nutrition">Bekijk voeding ›</button></article>
+ <div class="rtyg-week-grid">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const empty=!acts.length;const rest=!empty&&/^(rust|geen activiteit)/i.test(acts[0]);return `<button class="${i===d?'current':''}" data-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}, ${empty?'geen activiteit':rest?'rust':safe(acts[0])}"><b>${name}</b><small class="rtyg-day-date">${safe(dayLabel(w,i))}</small><span>${categoryIcon(w,i,acts)}</span><small>${empty?'Geen activiteit':rest?'Rust':dayDone(w,i)?'Klaar':'Gepland'}</small></button>`}).join('')}</div><button id="rtyg-add-activity" class="rtyg-add-activity">＋ Activiteit toevoegen</button></article> <article class="rtyg-nutrition"><div><span class="rtyg-eyebrow">VOEDING</span><h3>🥗 Nutrition</h3><p>Bekijk je maaltijd suggestie en geef je resultaten van vandaag door.</p></div><button type="button" id="rtyg-open-nutrition">Bekijk voeding ›</button></article>
 `;
- host.querySelector('#rtyg-open-nutrition')?.addEventListener('click',()=>{const now=new Date();const day=(now.getDay()+6)%7;const week=weekForToday();foodWeek.value=week;foodDay.value=day;renderFood();switchPage('food');document.getElementById('rtyg-food-back')?.remove();const back=document.createElement('button');back.id='rtyg-food-back';back.type='button';back.textContent='‹ Terug naar Dagoverzicht';back.onclick=()=>switchPage('today');document.getElementById('food')?.prepend(back)});
- host.querySelector('#rtyg-open-training')?.addEventListener('click',()=>{openDetails(d,currentWeek)});
+ host.querySelector('#rtyg-open-nutrition')?.addEventListener('click',()=>{const day=selectedDay;const week=w;foodWeek.value=week;foodDay.value=day;renderFood();switchPage('food');document.getElementById('rtyg-food-back')?.remove();const back=document.createElement('button');back.id='rtyg-food-back';back.type='button';back.textContent='‹ Terug naar Mijn Week';back.onclick=()=>switchPage('week');document.getElementById('food')?.prepend(back)});
+ host.querySelector('#rtyg-open-training')?.addEventListener('click',()=>{openDetails(d,w)});
  host.querySelector('#rtyg-open-rewards')?.addEventListener('click',()=>switchPage('rewards'));
  host.querySelector('#rtyg-prev-week')?.addEventListener('click',()=>changeWeek(-1));
  host.querySelector('#rtyg-next-week')?.addEventListener('click',()=>changeWeek(1));
@@ -60,10 +60,10 @@ function renderToday(){const host=document.getElementById('rtyg-today');if(!host
    const nutrition=host.querySelector('.rtyg-nutrition');const progressCard=host.querySelector('.rtyg-compact-rewards');if(nutrition&&progressCard)nutrition.after(progressCard);
 }
 function init(){const main=document.querySelector('main.app');const tabs=main?.querySelector('.tabs');const training=main?.querySelector('#training');if(!main||!tabs||!training||document.querySelector('#rtyg-today'))return;
- const nav=document.createElement('nav');nav.className='rtyg-nav';nav.setAttribute('aria-label','Hoofdnavigatie');nav.innerHTML=[['today','🏠 Dagoverzicht'],['week','📅 Weekoverzicht'],['more','☰ Menu']].map(([id,text])=>`<button type="button" data-page="${id}">${text}</button>`).join('')+'<div class="rtyg-more" hidden><button data-go="rewards">🏆 Prestaties</button><button data-action="profile">Mijn profiel</button><button data-go="tests">Meetmomenten</button><button data-go="progress">RoadToYourGoal Adventures</button><button data-action="config">Configuratie</button><button data-action="logout">Uitloggen</button></div>';
- tabs.before(nav);
- const back=document.createElement('button');back.type='button';back.className='rtyg-detail-back';back.textContent='‹ Terug naar Dagoverzicht';back.addEventListener('click',()=>switchPage('today'));training.prepend(back);
- const today=document.createElement('section');today.id='rtyg-today';today.className='rtyg-page';nav.after(today);
+ const nav=document.createElement('nav');nav.className='rtyg-nav';nav.setAttribute('aria-label','Hoofdnavigatie');nav.innerHTML='<button type="button" data-page="more">☰ Menu</button><div class="rtyg-more" hidden><button data-go="rewards">🏆 Prestaties</button><button data-action="profile">Mijn profiel</button><button data-go="tests">Meetmomenten</button><button data-go="progress">RoadToYourGoal Adventures</button><button data-action="config">Configuratie</button><button data-action="logout">Uitloggen</button></div>' ;
+ const eyebrow=main.querySelector('header .green');if(eyebrow)eyebrow.append(nav);else tabs.before(nav);
+ const back=document.createElement('button');back.type='button';back.className='rtyg-detail-back';back.textContent='‹ Terug naar Mijn Week';back.addEventListener('click',()=>switchPage('week'));training.prepend(back);
+ const today=document.createElement('section');today.id='rtyg-today';today.className='rtyg-page';tabs.before(today);
  const weekPage=document.createElement('section');weekPage.id='rtyg-week-page';weekPage.className='rtyg-page';today.after(weekPage);
    const achievements=document.createElement('section');achievements.id='rtyg-achievements';achievements.className='rtyg-page';achievements.innerHTML='<div class="rtyg-section-heading"><span class="rtyg-eyebrow">JOUW REIS</span><h2>🏆 Mijn prestaties</h2><p>Elke afgeronde activiteit brengt je dichter bij Goal Master.</p></div>';weekPage.after(achievements);
  const rewards=document.querySelector('#rtyg-rewards');if(rewards){achievements.append(rewards);rewards.querySelector('#rtyg-level-roadmap')?.removeAttribute('hidden')}
@@ -93,7 +93,7 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
  // Existing app tab handlers remain intact; external tab switches also update the navigation.
  tabs.querySelectorAll('button[data-tab]').forEach(b=>b.addEventListener('click',()=>{const mapped=({training:'detail',food:'food',tests:'tests',progress:'progress'})[b.dataset.tab];if(page!==mapped){page=mapped;document.body.dataset.rtygPage=page}}));
  const observer=new MutationObserver(()=>{if(page==='today'||page==='week')renderToday()});observer.observe(document.querySelector('#trainingDays'),{childList:true});
- selectedWeek=weekForToday();document.body.dataset.rtygPage='today';switchPage('today');
+ selectedWeek=weekForToday();document.body.dataset.rtygPage='week';switchPage('week');
  window.addEventListener('rts40:state-changed',()=>{if(page==='today'||page==='week')queueMicrotask(renderToday)});
  window.addEventListener('rtyg:sync-ready',()=>{if(!selectedWeek)selectedWeek=weekForToday();if(page==='today'||page==='week')renderToday()});
  window.addEventListener('rtyg:sync-error',()=>{if(page==='today'||page==='week')renderToday()});
