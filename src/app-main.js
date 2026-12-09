@@ -215,7 +215,7 @@ function extraLibraryItems(type){
  const pictures=type==='kracht'?[...(catalog['leg-core']||[]),...(catalog['chest-arm']||[]),...(catalog.core||[])]:catalog[type]||[];
  const custom=(window.RTYGCustomExercises||[]).filter(x=>x.category===type&&x.active!==false);
  const allowed=window.RTYGExerciseSettings?.allowed(type,[...pictures,...custom])||[...pictures,...custom];
- const videos=(window.RTYGVideoLibrary?.selected(type)||[]).map(x=>({name:x.title,note:'▶ Video',kind:'video',id:x.id}));
+ const videos=(window.RTYGVideoLibrary?.selected(type)||[]).map(x=>({name:x.title,note:'▶ Video',kind:'video',id:x.id,youtube_url:x.youtube_url||''}));
  return [...allowed.map(x=>({name:x.name,note:x.desc||x.description||'',kind:'exercise'})),...videos];
 }
 async function addExtraFromLibrary(w,d){
@@ -229,12 +229,27 @@ async function addExtraFromLibrary(w,d){
   const advice=window.RTYGPlanEngine?.advice?.(selected.name,w,selected.key)||{};
   note=[advice.schemaText&&'Schematempo: '+advice.schemaText,advice.text&&'Persoonlijk richttempo: '+advice.text,selected.item.recovery&&'Herstel: '+selected.item.recovery+' min',note].filter(Boolean).join(' · ');
  }
- existing.push({name:category,note:selected.name+(note?' · '+note:''),libraryType:type,libraryItem:selected.name,libraryKind:selected.kind});
+ existing.push({name:category,note:selected.name+(note?' · '+note:''),libraryType:type,libraryItem:selected.name,libraryKind:selected.kind,videoId:selected.kind==='video'?selected.id:null,videoUrl:selected.kind==='video'?selected.youtube_url||'':''});
  set(k,existing);window.RTS40Sync?.uploadNow?.().catch(console.error);renderTraining();
 }
 function extraCategory(x){
  const label=String(x.libraryType||x.category||x.name||'').toLowerCase();
  return ({'intervaltraining':'interval','tempoloop':'tempoloop','duurloop':'duurloop','wandelen':'wandelen','fietsen':'fietsen','hardlopen':'duurloop','krachttraining':'kracht','plyometrisch':'plyometrisch'})[label]||label;
+}
+function extraVideoUrl(x){
+ if(x.libraryKind!=='video'&&x.libraryType!=='thuisvideo')return '';
+ let url=x.videoUrl||'';
+ if(!url){
+  const videos=window.RTYGVideoLibrary?.selected('thuisvideo')||[];
+  const video=videos.find(v=>(x.videoId!=null&&String(v.id)===String(x.videoId))||v.title===x.libraryItem);
+  url=video?.youtube_url||'';
+ }
+ try{
+  const u=new URL(url);
+  const host=u.hostname.toLowerCase();
+  if(u.protocol!=='https:'||!['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtu.be'].includes(host))return '';
+  return u.href;
+ }catch{return ''}
 }
 function renderExtraTrainingCard(w,d,i,x){
  const category=extraCategory(x);
@@ -243,9 +258,12 @@ function renderExtraTrainingCard(w,d,i,x){
  const title=esc(x.name||'Training'),note=esc(x.note||'');
  const checkbox=`<label class="activity rtyg-extra-activity"><input type="checkbox" ${completed?'checked':''} onchange="setExtraCompleted(${w},${d},${i},this.checked)"><span><strong>${title}</strong>${note?`<small>${note}</small>`:''}</span></label>`;
  const distanceField=distance?window.RTYGAdventures?.extra(w,d,i,category)||'':'';
+ const videoUrl=extraVideoUrl(x);
+ const videoLink=videoUrl?`<a class="rtyg-extra-video-link" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">▶ Bekijk video</a>`:'';
  return `<section class="rtyg-extra-training" aria-label="Extra training ${title}">
  <div class="rtyg-extra-training-top"><strong>${title}</strong><details class="rtyg-extra-actions"><summary aria-label="Acties voor ${title}" title="Trainingacties">⋯</summary><div class="rtyg-extra-action-menu"><button type="button" onclick="removeExtraTraining(${w},${d},${i})">Training verwijderen</button></div></details></div>
  ${checkbox}
+ ${videoLink}
  ${distanceField}
  </section>`;
 }
@@ -412,3 +430,5 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .extraCard .rtyg-extra-distance-field button{grid-column:1/-1;justify-self:start;background:#08a77c;color:white;border:0;border-radius:9px;padding:10px 13px;font-weight:700;cursor:pointer}
 @media(max-width:430px){.extraCard .rtyg-extra-distance-field{grid-template-columns:1fr!important}.extraCard .rtyg-extra-distance-field input{grid-column:1}}
 `;document.head.append(style)})();
+
+(()=>{if(document.getElementById('rtyg-extra-video-link-style'))return;const el=document.createElement('style');el.id='rtyg-extra-video-link-style';el.textContent='.rtyg-extra-video-link{display:inline-flex;align-items:center;gap:6px;margin:10px 0;padding:10px 14px;border-radius:10px;background:#e4f5ed;color:#075d48;font-weight:750;text-decoration:none}.rtyg-extra-video-link:hover{text-decoration:underline}';document.head.append(el)})();
