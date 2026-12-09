@@ -38,6 +38,21 @@ async function loadExerciseConfig(){
   return false;
  }
 }
+let variantHydrationPromise=null;
+async function ensureActivityVariantsReady(){
+ if(variantHydrationPromise)return variantHydrationPromise;
+ variantHydrationPromise=(async()=>{
+  const loaded=await loadExerciseConfig();
+  if(!loaded)throw new Error(exerciseSettingsLoadError||'Persoonlijke instellingen konden niet worden geladen.');
+  await loadCustomExercises();
+  for(const category of ['wandelen','fietsen']){
+   window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled);
+  }
+  return true;
+ })();
+ try{return await variantHydrationPromise}
+ catch(error){variantHydrationPromise=null;throw error}
+}
 async function saveExerciseSelection(category,chosen,n){
  const uid=await currentUserId();
  const {error}=await client().from('user_exercise_preferences').upsert({
@@ -92,7 +107,7 @@ group.append(save,status);cards.append(group)}const heading=document.createEleme
  count.max=String(Math.max(choices.length,Number(count.value)||1));
  countLabel.append(count);fieldset.append(countLabel);const save=button('Settings opslaan',async()=>{const chosen=[...fieldset.querySelectorAll('input:checked')].map(x=>x.value);const n=Number(count.value);if(!Number.isInteger(n)||n<0||(chosen.length>0&&n>chosen.length)||(chosen.length===0&&n!==0)){alert('Kies een aantal van 0 tot het aantal geselecteerde oefeningen. Bij geen selectie moet het aantal 0 zijn.');return}if(exerciseSettingsLoadError){alert('Instellingen zijn niet geladen. Ververs de pagina en probeer opnieuw.');return}save.disabled=true;
  try{
-  const stored=await saveExerciseSelection(category,chosen,n);
+  const stored=await saveExerciseSelection(category,chosen,n);variantHydrationPromise=null;
     exerciseConfig[category]={enabled:[...stored.enabled],suggestion_count:stored.suggestion_count,video_count:stored.video_count};
   if(category==='wandelen'||category==='fietsen')window.RTYGActivityVariants?.configure(category,customExercises,stored.enabled);
   adminChanged();
@@ -137,7 +152,8 @@ buildVariationDashboard(exerciseSection,running);showAdminModule('variations');i
  else {const anchor=[...fieldset.children].find(el=>el!==host && el.tagName!=='LEGEND');if(anchor)fieldset.insertBefore(host,anchor);}
 }
 function buildVariationDashboard(exerciseSection,running){const chooser=document.createElement('div');chooser.className='rtyg-variation-chooser';const targets=[...exerciseSection.children].filter(el=>el.tagName==='FIELDSET');targets.forEach(fs=>{fs.dataset.variation=fs.dataset.category||''});window.RTYGCategories.all().forEach(({id,label})=>{const b=button(label,()=>showVariation(id,chooser,targets));b.dataset.variationButton=id;chooser.append(b)});exerciseSection.prepend(chooser);showVariation(window.RTYGCategories.all()[0]?.id,chooser,targets)}function showVariation(id,chooser,targets){targets.forEach(x=>x.hidden=x.dataset.variation!==id);chooser.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.variationButton===id))}function selectVariation(id){const section=dialog?.querySelector('[data-admin-module="variations"]');if(!section)return;const chooser=section.querySelector('.rtyg-variation-chooser');const targets=[...section.querySelectorAll('fieldset[data-variation]')];if(chooser)showVariation(id,chooser,targets)}function showAdminModule(id){if(!dialog)return;dialog.querySelectorAll('.rtyg-admin-body > [data-admin-module]').forEach(x=>x.hidden=x.dataset.adminModule!==id);dialog.querySelectorAll('.rtyg-admin-nav button').forEach(x=>x.classList.toggle('active',x.dataset.module===id))}
-async function init(){const b=document.getElementById('adminBtn');if(!b)return;try{const {data}=await client().auth.getUser();isAdmin=ADMINS.has(data?.user?.email?.trim().toLowerCase());b.hidden=!isAdmin;if(isAdmin){b.style.setProperty('display','block','important');b.addEventListener('click',async()=>{try{const loaded=await loadExerciseConfig();if(!loaded)throw Error(exerciseSettingsLoadError||'Instellingen niet geladen');await loadCustomExercises();for(const category of ['wandelen','fietsen'])window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled);renderAdmin()}catch(e){console.error(e);alert('Oefeningen konden niet volledig worden geladen: '+e.message)}})}}catch(e){console.warn(e)}await Promise.all([load(),loadRequirements(),loadExerciseConfig(),loadCustomExercises()]);for(const category of ['wandelen','fietsen'])window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled)}
+async function init(){const b=document.getElementById('adminBtn');if(!b)return;try{const {data}=await client().auth.getUser();isAdmin=ADMINS.has(data?.user?.email?.trim().toLowerCase());b.hidden=!isAdmin;if(isAdmin){b.style.setProperty('display','block','important');b.addEventListener('click',async()=>{try{const loaded=await loadExerciseConfig();if(!loaded)throw Error(exerciseSettingsLoadError||'Instellingen niet geladen');await loadCustomExercises();for(const category of ['wandelen','fietsen'])window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled);renderAdmin()}catch(e){console.error(e);alert('Oefeningen konden niet volledig worden geladen: '+e.message)}})}}catch(e){console.warn(e)}await Promise.all([load(),loadRequirements(),ensureActivityVariantsReady()])}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rtyg-video]');if(!b)return;const row=rows.find(r=>String(r.id)===b.dataset.rtygVideo&&r.active);if(row)player(row)});
+window.RTYGActivityPreferences={ensureReady:ensureActivityVariantsReady};
 window.RTYGVideoLibrary={renderSection,renderExercises,selected:category=>videosFor(category),hasVideos:category=>videosFor(category).length>0,videoCount:category=>videosFor(category).length,load};window.addEventListener('load',init);
 })();
