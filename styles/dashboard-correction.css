@@ -1,0 +1,17 @@
+/* Dashboard correction: one compact menu and day cards */
+main.app>header .rtyg-header-eyebrow{display:flex!important;align-items:center!important;gap:8px!important;justify-content:flex-start!important}
+main.app>header .rtyg-header-eyebrow .rtyg-nav{display:block!important;position:relative!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;margin:0 0 0 auto!important;padding:0!important;border:0!important;background:transparent!important;overflow:visible!important;z-index:45!important;grid-template-columns:none!important}
+main.app>header .rtyg-nav>button[data-page]:not([data-page="more"]){display:none!important}
+main.app>header .rtyg-nav>button[data-page="more"]{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:30px!important;min-width:30px!important;max-width:30px!important;height:28px!important;padding:0!important;font-size:18px!important;line-height:1!important;border:1px solid #d7e5e9!important;border-radius:20px!important;background:#fff!important;color:#12354c!important}
+main.app>header .rtyg-header-eyebrow .rtyg-account{order:2!important;position:relative!important;top:auto!important;right:auto!important;margin:0!important}
+main.app>header .rtyg-nav .rtyg-more{position:absolute!important;top:calc(100% + 6px)!important;right:0!important;left:auto!important;min-width:230px!important;grid-column:auto!important;z-index:100!important;background:white!important;border:1px solid #d7e5e9!important;border-radius:12px!important;box-shadow:0 8px 25px #16364c2e!important;padding:8px!important}
+main.app>header .rtyg-nav .rtyg-more[hidden]{display:none!important}
+#rtyg-week-page #rtyg-add-activity{display:none!important}
+#rtyg-merged-day{background:#fff;border:1px solid #d7e5ec;border-radius:18px;padding:20px;margin:16px 0;color:#12324b}
+#rtyg-merged-day .rtyg-day-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+#rtyg-merged-day .rtyg-day-tile{border:1px solid #d8e8e4;background:#eff9f4;border-radius:14px;padding:18px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+#rtyg-merged-day .rtyg-day-food{background:#f6f9fb}
+#rtyg-merged-day h3{margin:0;font-size:18px}
+#rtyg-merged-day p{margin:0 0 auto;font-size:14px;color:#526c7d}
+#rtyg-merged-day button{border:0;border-radius:10px;background:#e0f3e9;color:#075d48;padding:11px 14px;font-weight:750;cursor:pointer}
+@media(max-width:600px){#rtyg-merged-day .rtyg-day-summary-grid{grid-template-columns:1fr}#rtyg-merged-day{padding:15px}}
