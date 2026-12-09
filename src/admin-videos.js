@@ -17,18 +17,40 @@ function renderExercises(category,w,d,count){const pool=videosFor(category);cons
 function renderSection(){return ''}
 async function loadCustomExercises(){const {data,error}=await client().from('custom_exercises').select('category,name,description,active');if(error){console.warn('Eigen oefeningen:',error.message);throw new Error('Eigen oefeningen ophalen mislukt: '+error.message)}customExercises=data||[];window.RTYGCustomExercises=customExercises.filter(x=>x.active).map(x=>({category:x.category,name:x.name,desc:x.description,how:x.description,focus:x.description,dose:'Eigen oefening',sets:'Zelf bepalen',type:'Eigen oefening',tips:[]}))}
 let exerciseSettingsLoadError=null;
-async function loadExerciseConfig(){
- const {data,error}=await client().from('exercise_settings').select('category,enabled,suggestion_count,video_count');
- if(error){exerciseSettingsLoadError=error.message;console.error('Oefeninginstellingen ophalen mislukt:',error);return false}
- const next={};for(const r of data||[]){if(r.category==='media')continue;next[r.category]={enabled:r.enabled,suggestion_count:r.suggestion_count,video_count:r.video_count}}
- exerciseConfig=next;exerciseSettingsLoadError=null;return true;
+// Preferences are per authenticated account, not shared global exercise_settings.
+async function currentUserId(){
+ const {data,error}=await client().auth.getUser();
+ if(error||!data?.user?.id)throw new Error('Log opnieuw in om je oefeningen te beheren.');
+ return data.user.id;
 }
-async function verifyExerciseSelection(category,chosen){
- const {data,error}=await client().from('exercise_settings').select('enabled,suggestion_count,video_count').eq('category',category).maybeSingle();
- if(error)throw new Error('Controleren mislukt: '+error.message);
- if(!data||!Array.isArray(data.enabled))throw new Error('Geen opgeslagen selectie teruggevonden.');
- const same=data.enabled.length===chosen.length&&chosen.every(x=>data.enabled.includes(x));
- if(!same)throw new Error('De opgeslagen selectie wijkt af van je keuzes.');
+async function loadExerciseConfig(){
+ try{
+  const uid=await currentUserId();
+  const {data,error}=await client().from('user_exercise_preferences')
+    .select('category,enabled,suggestion_count,video_count').eq('user_id',uid);
+  if(error)throw error;
+  const next={};
+  for(const row of data||[]){next[row.category]={enabled:row.enabled,suggestion_count:row.suggestion_count,video_count:row.video_count}}
+  exerciseConfig=next;exerciseSettingsLoadError=null;return true;
+ }catch(error){
+  exerciseSettingsLoadError=error.message;
+  console.error('Persoonlijke oefeninginstellingen laden mislukt:',error);
+  return false;
+ }
+}
+async function saveExerciseSelection(category,chosen,n){
+ const uid=await currentUserId();
+ const {error}=await client().from('user_exercise_preferences').upsert({
+  user_id:uid,category,enabled:chosen,suggestion_count:n,video_count:0,updated_at:new Date().toISOString()
+ },{onConflict:'user_id,category'});
+ if(error)throw new Error('Opslaan mislukt: '+error.message);
+ const {data, error:readError}=await client().from('user_exercise_preferences')
+  .select('enabled,suggestion_count,video_count').eq('user_id',uid).eq('category',category).maybeSingle();
+ if(readError)throw new Error('Controleren mislukt: '+readError.message);
+ if(!data||!Array.isArray(data.enabled)||data.suggestion_count!==n||
+    data.enabled.length!==chosen.length||!chosen.every(x=>data.enabled.includes(x))){
+  throw new Error('De opgeslagen selectie wijkt af van je keuzes.');
+ }
  return data;
 }
 function refreshViews(){if(typeof window.renderTraining==='function')window.renderTraining()}
@@ -58,7 +80,7 @@ group.append(save,status);cards.append(group)}const heading=document.createEleme
    const previous=exerciseConfig[category]?.enabled;
    if(Array.isArray(previous)){
     const enabled=previous.filter(name=>name!==custom.name);
-    const {error:settingsError}=await client().from('exercise_settings').update({enabled}).eq('category',category);
+    const {error:settingsError}=await client().from('user_exercise_preferences').update({enabled}).eq('user_id',await currentUserId()).eq('category',category);
     if(settingsError)throw settingsError;
     exerciseConfig[category]={...exerciseConfig[category],enabled};
    }
@@ -66,15 +88,15 @@ group.append(save,status);cards.append(group)}const heading=document.createEleme
    renderAdmin('variations',category);
   }catch(e){console.error(e);alert('Verwijderen of bijwerken mislukt: '+e.message);del.disabled=false}
  });del.type='button';del.classList.add('rtyg-exercise-delete');del.addEventListener('click',e=>e.stopPropagation());const row=document.createElement('div');row.className='rtyg-exercise-row';labelEl.classList.add('rtyg-exercise-row-label');row.append(labelEl,del);fieldset.append(row)}
- if(!custom)fieldset.append(labelEl)}const countLabel=document.createElement('label');countLabel.className='rtyg-admin-field';countLabel.textContent='Aantal voorgestelde oefeningen per training';const count=document.createElement('input');count.type='number';count.min='0';count.max=String(choices.length);count.value=String(category==='wandelen'||category==='fietsen'?1:Math.min(choices.filter(x=>!Array.isArray(enabled)||enabled.includes(x.key||x.name)).length,exerciseConfig[category]?.suggestion_count??({kracht:4,core:1,plyometrisch:4,thuis:5}[category]||3)));if(category==='wandelen'||category==='fietsen'){count.value='1';count.disabled=true;countLabel.title='Wandelen en fietsen gebruiken één complete activiteit per training.'}countLabel.append(count);fieldset.append(countLabel);const save=button('Oefeningen opslaan',async()=>{const chosen=[...fieldset.querySelectorAll('input:checked')].map(x=>x.value);if(!chosen.length){alert('Selecteer minimaal één oefening of video.');return}const n=Number(count.value);if(!Number.isInteger(n)||n<1||n>chosen.length){alert('Aantal moet tussen 1 en het aantal geselecteerde items liggen.');return}if(exerciseSettingsLoadError){alert('Instellingen zijn niet geladen. Ververs de pagina en probeer opnieuw.');return}save.disabled=true;
+ if(!custom)fieldset.append(labelEl)}const countLabel=document.createElement('label');countLabel.className='rtyg-admin-field';countLabel.textContent='Aantal voorgestelde oefeningen per training';const count=document.createElement('input');count.type='number';count.min='0';count.max=String(choices.length);count.value=String(exerciseConfig[category]?.suggestion_count??1);
+ count.max=String(Math.max(choices.length,Number(count.value)||1));
+ countLabel.append(count);fieldset.append(countLabel);const save=button('Oefeningen opslaan',async()=>{const chosen=[...fieldset.querySelectorAll('input:checked')].map(x=>x.value);const n=Number(count.value);if(!Number.isInteger(n)||n<0||(chosen.length>0&&n>chosen.length)||(chosen.length===0&&n!==0)){alert('Kies een aantal van 0 tot het aantal geselecteerde oefeningen. Bij geen selectie moet het aantal 0 zijn.');return}if(exerciseSettingsLoadError){alert('Instellingen zijn niet geladen. Ververs de pagina en probeer opnieuw.');return}save.disabled=true;
  try{
-  const {error}=await client().from('exercise_settings').upsert({category,enabled:chosen,suggestion_count:n,video_count:0},{onConflict:'category'});
-  if(error)throw new Error('Opslaan mislukt: '+error.message);
-  const stored=await verifyExerciseSelection(category,chosen);
-  exerciseConfig[category]={enabled:[...stored.enabled],suggestion_count:stored.suggestion_count,video_count:stored.video_count};
+  const stored=await saveExerciseSelection(category,chosen,n);
+    exerciseConfig[category]={enabled:[...stored.enabled],suggestion_count:stored.suggestion_count,video_count:stored.video_count};
   if(category==='wandelen'||category==='fietsen')window.RTYGActivityVariants?.configure(category,customExercises,stored.enabled);
   adminChanged();
- }catch(e){console.error('Oefeningselectie:',e);alert('De selectie is niet bevestigd: '+e.message)}finally{save.disabled=false}});const countLegend=fieldset.querySelector('legend');const base=legend?.textContent?.replace(/\s*\(\d+\)$/,'')||'';const updateLocalCount=()=>{if(countLegend)countLegend.textContent=base+' ('+[...fieldset.querySelectorAll('.rtyg-admin-checkbox input[type="checkbox"]')].filter(cb=>cb.checked).length+')'};fieldset.addEventListener('change',updateLocalCount);updateLocalCount();fieldset.append(save);fieldset.append(button('＋ Oefening toevoegen',()=>{const form=document.createElement('form');form.className='rtyg-admin-form';const name=document.createElement('input');name.placeholder='Naam oefening';name.required=true;name.maxLength=160;const desc=document.createElement('textarea');desc.placeholder='Uitleg oefening';desc.required=true;desc.maxLength=2000;const submit=document.createElement('button');submit.type='submit';submit.textContent='Toevoegen';form.append(name,desc,submit);form.onsubmit=async e=>{e.preventDefault();const title=name.value.trim(),description=desc.value.trim();if(!title||!description)return;const {error}=await client().from('custom_exercises').insert({category,name:title,description});if(error){alert(error.message);return}await loadCustomExercises();const enabled=[...new Set([...(exerciseConfig[category]?.enabled||items.map(x=>x.name)),title])];const {error:settingsError}=await client().from('exercise_settings').upsert({category,enabled},{onConflict:'category'});if(settingsError){alert(settingsError.message);return}exerciseConfig[category]={...exerciseConfig[category],enabled};window.RTYGActivityVariants?.configure(category,customExercises,enabled);renderAdmin('variations',category)};fieldset.append(form)}));if(['interval','tempoloop','duurloop'].includes(category)){const host=document.createElement('div');host.className='rtyg-running-category';fieldset.append(host);window.RTYGRunningLibrary?.render(host,category==='tempoloop'?'tempo':category);mergeRunningVariation(fieldset,host)}exerciseSection.append(fieldset)}body.append(exerciseSection);const running=null;rules.dataset.adminModule='requirements';exerciseSection.dataset.adminModule='variations';if(running)running.dataset.adminModule='variations';const videoSection=document.createElement('section');videoSection.className='rtyg-admin-videos-section';videoSection.dataset.adminModule='videos';const addVideo=[...body.querySelectorAll('button')].find(x=>x.textContent.includes('Video toevoegen'));if(addVideo)videoSection.append(addVideo);if(intro)videoSection.append(intro);if(heading)videoSection.append(heading);[...body.querySelectorAll('.rtyg-admin-row')].forEach(x=>videoSection.append(x));body.insertBefore(videoSection,rules);buildVariationDashboard(exerciseSection,running);showAdminModule(activeModule);if(activeModule==='variations')selectVariation(activeCategory)}function mergeRunningVariation(fieldset,host){
+ }catch(e){console.error('Oefeningselectie:',e);alert('De selectie is niet bevestigd: '+e.message)}finally{save.disabled=false}});const countLegend=fieldset.querySelector('legend');const base=legend?.textContent?.replace(/\s*\(\d+\)$/,'')||'';const updateLocalCount=()=>{if(countLegend)countLegend.textContent=base+' ('+[...fieldset.querySelectorAll('.rtyg-admin-checkbox input[type="checkbox"]')].filter(cb=>cb.checked).length+')'};fieldset.addEventListener('change',updateLocalCount);updateLocalCount();fieldset.append(save);fieldset.append(button('＋ Oefening toevoegen',()=>{const form=document.createElement('form');form.className='rtyg-admin-form';const name=document.createElement('input');name.placeholder='Naam oefening';name.required=true;name.maxLength=160;const desc=document.createElement('textarea');desc.placeholder='Uitleg oefening';desc.required=true;desc.maxLength=2000;const submit=document.createElement('button');submit.type='submit';submit.textContent='Toevoegen';form.append(name,desc,submit);form.onsubmit=async e=>{e.preventDefault();const title=name.value.trim(),description=desc.value.trim();if(!title||!description)return;const {error}=await client().from('custom_exercises').insert({category,name:title,description});if(error){alert(error.message);return}await loadCustomExercises();const enabled=[...new Set([...(exerciseConfig[category]?.enabled||items.map(x=>x.name)),title])];const {error:settingsError}=await client().from('user_exercise_preferences').upsert({user_id:await currentUserId(),category,enabled,suggestion_count:exerciseConfig[category]?.suggestion_count??1,video_count:0},{onConflict:'user_id,category'});if(settingsError){alert(settingsError.message);return}exerciseConfig[category]={...exerciseConfig[category],enabled};window.RTYGActivityVariants?.configure(category,customExercises,enabled);renderAdmin('variations',category)};fieldset.append(form)}));if(['interval','tempoloop','duurloop'].includes(category)){const host=document.createElement('div');host.className='rtyg-running-category';fieldset.append(host);window.RTYGRunningLibrary?.render(host,category==='tempoloop'?'tempo':category);mergeRunningVariation(fieldset,host)}exerciseSection.append(fieldset)}body.append(exerciseSection);const running=null;rules.dataset.adminModule='requirements';exerciseSection.dataset.adminModule='variations';if(running)running.dataset.adminModule='variations';const videoSection=document.createElement('section');videoSection.className='rtyg-admin-videos-section';videoSection.dataset.adminModule='videos';const addVideo=[...body.querySelectorAll('button')].find(x=>x.textContent.includes('Video toevoegen'));if(addVideo)videoSection.append(addVideo);if(intro)videoSection.append(intro);if(heading)videoSection.append(heading);[...body.querySelectorAll('.rtyg-admin-row')].forEach(x=>videoSection.append(x));body.insertBefore(videoSection,rules);buildVariationDashboard(exerciseSection,running);showAdminModule(activeModule);if(activeModule==='variations')selectVariation(activeCategory)}function mergeRunningVariation(fieldset,host){
  // Running workouts remain owned by RTYGRunningLibrary. Only their DOM is
  // presented inside the same category card as custom exercises.
  const group=host.querySelector('.rtyg-running-group');
@@ -103,7 +125,7 @@ group.append(save,status);cards.append(group)}const heading=document.createEleme
  else {const anchor=[...fieldset.children].find(el=>el!==host && el.tagName!=='LEGEND');if(anchor)fieldset.insertBefore(host,anchor);}
 }
 function buildVariationDashboard(exerciseSection,running){const chooser=document.createElement('div');chooser.className='rtyg-variation-chooser';const targets=[...exerciseSection.children].filter(el=>el.tagName==='FIELDSET');targets.forEach(fs=>{fs.dataset.variation=fs.dataset.category||''});window.RTYGCategories.all().forEach(({id,label})=>{const b=button(label,()=>showVariation(id,chooser,targets));b.dataset.variationButton=id;chooser.append(b)});exerciseSection.prepend(chooser);showVariation(window.RTYGCategories.all()[0]?.id,chooser,targets)}function showVariation(id,chooser,targets){targets.forEach(x=>x.hidden=x.dataset.variation!==id);chooser.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.variationButton===id))}function selectVariation(id){const section=dialog?.querySelector('[data-admin-module="variations"]');if(!section)return;const chooser=section.querySelector('.rtyg-variation-chooser');const targets=[...section.querySelectorAll('fieldset[data-variation]')];if(chooser)showVariation(id,chooser,targets)}function showAdminModule(id){if(!dialog)return;dialog.querySelectorAll('.rtyg-admin-body > [data-admin-module]').forEach(x=>x.hidden=x.dataset.adminModule!==id);dialog.querySelectorAll('.rtyg-admin-nav button').forEach(x=>x.classList.toggle('active',x.dataset.module===id))}
-async function init(){const b=document.getElementById('adminBtn');if(!b)return;try{const {data}=await client().auth.getUser();isAdmin=ADMINS.has(data?.user?.email?.trim().toLowerCase());b.hidden=!isAdmin;if(isAdmin){b.style.setProperty('display','block','important');b.addEventListener('click',async()=>{try{await Promise.all([loadExerciseConfig(),loadCustomExercises()]);for(const category of ['wandelen','fietsen'])window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled);renderAdmin()}catch(e){console.error(e);alert('Oefeningen konden niet volledig worden geladen: '+e.message)}})}}catch(e){console.warn(e)}await Promise.all([load(),loadRequirements(),loadExerciseConfig(),loadCustomExercises()]);for(const category of ['wandelen','fietsen'])window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled)}
+async function init(){const b=document.getElementById('adminBtn');if(!b)return;try{const {data}=await client().auth.getUser();isAdmin=ADMINS.has(data?.user?.email?.trim().toLowerCase());b.hidden=!isAdmin;if(isAdmin){b.style.setProperty('display','block','important');b.addEventListener('click',async()=>{try{const loaded=await loadExerciseConfig();if(!loaded)throw Error(exerciseSettingsLoadError||'Instellingen niet geladen');await loadCustomExercises();for(const category of ['wandelen','fietsen'])window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled);renderAdmin()}catch(e){console.error(e);alert('Oefeningen konden niet volledig worden geladen: '+e.message)}})}}catch(e){console.warn(e)}await Promise.all([load(),loadRequirements(),loadExerciseConfig(),loadCustomExercises()]);for(const category of ['wandelen','fietsen'])window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rtyg-video]');if(!b)return;const row=rows.find(r=>String(r.id)===b.dataset.rtygVideo&&r.active);if(row)player(row)});
 window.RTYGVideoLibrary={renderSection,renderExercises,selected:category=>videosFor(category),hasVideos:category=>videosFor(category).length>0,videoCount:category=>videosFor(category).length,load};window.addEventListener('load',init);
 })();
