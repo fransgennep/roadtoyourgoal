@@ -1,0 +1,14 @@
+/* Shared training controls; native tempo-focus functionality remains intact. */
+#trainingDays .rtyg-unified-actions{display:flex!important;gap:7px;justify-content:flex-end;padding:8px 12px;margin:0 0 12px;background:#f6faf9;border:1px solid #dce8e8;border-radius:11px}
+#trainingDays .rtyg-unified-actions button{width:35px;height:34px;border:1px solid #cfdee3;border-radius:9px;background:#fff;cursor:pointer;font-size:16px;padding:0}
+#trainingDays .rtyg-unified-panel[hidden],#trainingDays .rtyg-unified-panel .tf-sub[hidden],#trainingDays .rtyg-unified-back[hidden]{display:none!important}
+#trainingDays .rtyg-unified-panel{margin:12px 0;padding:14px;border:1px solid #d5e3eb;border-radius:15px;background:white}
+#trainingDays .rtyg-unified-panel .tf-sections{display:block}
+#trainingDays .rtyg-unified-back{border:0;background:#e8f5ed;color:#075d48;border-radius:10px;padding:10px 13px;font-weight:700;cursor:pointer;margin-bottom:12px}
+#trainingDays .rtyg-native-actions{display:none!important}
+/* Both header controls must share one row. */
+main.app>header .rtyg-header-eyebrow{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:nowrap!important;width:100%!important}
+main.app>header .rtyg-header-eyebrow>.rtyg-nav{display:block!important;position:relative!important;order:1!important;margin:0 0 0 auto!important;width:34px!important;min-width:34px!important;max-width:34px!important;flex:0 0 34px!important;grid-template-columns:none!important;background:transparent!important;border:0!important;overflow:visible!important}
+main.app>header .rtyg-header-eyebrow>.rtyg-nav>[data-page="more"]{width:34px!important;min-width:34px!important;height:34px!important;padding:0!important;border-radius:50%!important}
+main.app>header .rtyg-header-eyebrow>#rtyg-account{order:2!important;position:relative!important;inset:auto!important;margin:0!important;flex:0 0 auto!important}
+main.app>header .rtyg-nav .rtyg-more[hidden]{display:none!important}
