@@ -22,20 +22,24 @@ function decorateTraining(){
  const first=card.querySelector('.activity');if(first)first.after(el);else card.append(el);
 }
 const sections=[
- ['Jouw keuzes','Jij bepaalt op welke dagen je traint en welke trainingscategorie je op die dagen wilt doen. RoadToYourGoal bepaalt de inhoud van de hoofdactiviteit. De app verandert je gekozen dagen en categorieën niet automatisch.'],
- ['Doel en huidige niveau','Voor een snelheidsdoel en een afstandsdoel is de opbouw anders. De app gebruikt je doelafstand, doeltijd (indien van toepassing), huidige loopomvang, langste recente duurloop en bekende prestaties. Ontbrekende gegevens worden niet voorgesteld als gemeten prestaties.'],
- ['Rustige en lange duurlopen','Duurlopen worden in kilometers voorgeschreven, bijvoorbeeld 6 km rustig. De berekening kijkt naar je doel, je huidige kilometers per week, je langste recente duurloop, de trainingsweek en herstelweken. Er zijn geen handmatig te kiezen minuten-duurlopen nodig.'],
- ['Interval en tempoloop','De hoofdtraining en het persoonlijke richttempo worden automatisch voorgeschreven. De bibliotheek is bedoeld voor alternatieve interval- en tempotrainingen. Je kiest zelf of je een alternatief wilt gebruiken; de app toont beschikbare actieve varianten.'],
- ['Hoe leert de coach?','Na een interval- of tempotraining geef je groen, oranje of rood door. Meerdere groene resultaten kunnen toekomstige kwaliteitstrainingen iets versnellen. Rode resultaten kunnen aanleiding geven om voorzichtig te verlichten. Feedback voor interval en tempo wordt afzonderlijk beoordeeld.'],
- ['Wat blijft behouden?','Eerder vastgelegde weken en resultaten blijven bewaard. Je dag- en weekoverzicht gebruiken dezelfde geplande hoofdtraining. XP, Adventures en overige registraties blijven onderdeel van je app.'],
- ['Waarom deze training?','Bij een voorgeschreven hardlooptraining vind je de knop “Waarom deze training?”. Daar lees je welke profielgegevens en trainingsprincipes bij de keuze zijn gebruikt.']
+ ["Begin met je profiel","Open Profiel en vul je doel in: wat wil je bereiken, hoeveel train je nu, wat kun je al en op welke dagen wil je welke soorten trainingen doen? Je kiest zelf je trainingsdagen en categorieën."],
+ ["Laat een schema maken","Ga daarna naar Schema genereren en laat RoadToYourGoal op basis van jouw profiel een persoonlijke planning maken. Bekijk je weekoverzicht en open een dag om de training te zien."],
+ ["Je schema later aanpassen","Veranderen je doel, beschikbare dagen of mogelijkheden? Pas je profiel aan en kies opnieuw Schema genereren of Schema vernieuwen. Controleer het nieuwe voorstel; eerder afgeronde trainingen en registraties horen behouden te blijven."],
+ ["Extra training toevoegen","Wil je naast je geplande training iets extra doen? Open de betreffende dag, kies Extra training en haal een activiteit uit de bibliotheek of voer er zelf een in. Een extra training staat los van de hoofdtraining."],
+ ["Hoe wordt het hardlooptempo bepaald?","Bij interval- en tempotrainingen gebruikt de app je doelafstand en doeltijd, je bekende prestaties en de soort training om een richttempo te berekenen. Intervalblokken zijn doorgaans sneller dan tempoblokken. De trainingsfase en je feedback kunnen het advies beïnvloeden. Een richttempo is een trainingsadvies, geen garantie of gemeten prestatie."],
+ ["Video’s kiezen in Instellingen","Ga naar Instellingen en open de videobibliotheek. Selecteer de video’s die je wilt gebruiken voor bijvoorbeeld Thuis Video Training. De app kan bij het plannen kiezen uit de beschikbare, door jou geselecteerde video’s. Via de thumbnail open je de video."],
+ ["Je eigen kracht- en plyometrische oefeningen","In Instellingen kun je de bestaande oefenbibliotheek aanvullen met losse kracht- en plyometrische oefeningen. Je kunt aangeven hoeveel oefeningen je in een training wilt opnemen; de planning gebruikt de beschikbare oefeningen en deze instellingen."],
+ ["XP-punten verdienen","Door activiteiten uit te voeren en te registreren kun je XP-punten verzamelen. Daarmee zie je je voortgang en beloningen in de app. XP is een motivatie-element en geen medische of sportwetenschappelijke maat voor fitheid."],
+ ["Mijn avonturen","Bij Mijn avonturen kun je je activiteiten en afgelegde afstanden laten meetellen voor virtuele uitdagingen. Zo zie je hoeveel voortgang je hebt geboekt op een avontuur."],
+ ["Meetmomenten","Gebruik Meetmomenten om je ontwikkeling op vaste momenten vast te leggen en te vergelijken. Zo kun je naast je trainingen ook veranderingen in je resultaten volgen."],
+ ["Waarom deze training?","Bij ondersteunde trainingen kun je Waarom deze training? openen. Daar lees je welke profielgegevens en trainingsprincipes bij het voorstel zijn gebruikt."]
 ];
 function openGuide(){
  document.querySelector('.rtyg-nav .rtyg-more')?.setAttribute('hidden','');
  document.getElementById('rtyg-coach-guide')?.remove();
  const overlay=document.createElement('div');overlay.id='rtyg-coach-guide';overlay.className='rtyg-coach-guide-overlay';
  overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Zo werkt jouw coach');
- overlay.innerHTML=`<article class="rtyg-coach-guide-card"><header><div><small>ROADTOYOURGOAL</small><h2>📖 Zo werkt jouw coach</h2><p>Jouw weekindeling. Een persoonlijk voorgeschreven training.</p></div><button type="button" class="rtyg-coach-close" aria-label="Sluiten">✕</button></header>${sections.map(([h,t])=>`<section><h3>${safe(h)}</h3><p>${safe(t)}</p></section>`).join('')}<button type="button" class="rtyg-coach-done">Terug naar mijn schema</button></article>`;
+ overlay.innerHTML=`<article class="rtyg-coach-guide-card"><header><div><small>ROADTOYOURGOAL</small><h2>📖 Zo werkt jouw coach</h2><p>Van je eerste profiel tot je eigen trainingen, voortgang en avonturen.</p></div><button type="button" class="rtyg-coach-close" aria-label="Sluiten">✕</button></header>${sections.map(([h,t])=>`<section><h3>${safe(h)}</h3><p>${safe(t)}</p></section>`).join('')}<button type="button" class="rtyg-coach-done">Terug naar mijn schema</button></article>`;
  document.body.append(overlay);overlay.querySelector('.rtyg-coach-close').focus();
  const close=()=>overlay.remove();overlay.querySelector('.rtyg-coach-close').onclick=close;overlay.querySelector('.rtyg-coach-done').onclick=close;
  overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
