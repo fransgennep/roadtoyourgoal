@@ -70,8 +70,14 @@ let selectedDay=0;
 // Native training subview. Kept in the same renderer so saving/rerendering retains the selected tool.
 let rtygTrainingSubview=null;
 function rtygShowTrainingSubview(view){rtygTrainingSubview=view;renderTraining()}
-function rtygTrainingToolButton(view,icon,title){return `<button type="button" class="rtyg-native-action" title="${title}" aria-label="${title}" onclick="rtygShowTrainingSubview('${view}')">${icon}</button>`}
-function rtygTrainingToolPanel(view,content){return `<section class="rtyg-native-panel"><div class="rtyg-native-panel-head"><button type="button" class="rtyg-native-back" onclick="rtygShowTrainingSubview(null)">‹ Terug naar Mijn Training</button><h3>${({swap:'Andere training',move:'Verplaatsen',result:'Evaluatie'})[view]}</h3></div>${content}</section>`}
+function rtygTrainingToolButton(view,icon,title){return `<button type="button" class="rtyg-native-action" title="${title}" aria-label="${title}" data-rtyg-subview="${view}">${icon}</button>`}
+function rtygTrainingToolPanel(view,content){return `<section class="rtyg-native-panel"><div class="rtyg-native-panel-head"><button type="button" class="rtyg-native-back" data-rtyg-subview="">‹ Terug naar Mijn Training</button><h3>${({swap:'Andere training',move:'Verplaatsen',result:'Evaluatie'})[view]}</h3></div>${content}</section>`}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-rtyg-subview]');
+ if(!button)return;
+ event.preventDefault();event.stopPropagation();
+ rtygShowTrainingSubview(button.dataset.rtygSubview||null);
+},true);
 
 const LEG_CORE_EXERCISES=[
 {name:'Squat',sets:'3 × 6–8',type:'Kracht leg-core',focus:'Benen, bilspieren en rompstabiliteit',img:'exercise-squat.jpg',how:'Zak gecontroleerd met de heupen naar achteren en kom beheerst omhoog.',tips:['Houd je rug neutraal','Knieën volgen je tenen','Stop voordat je techniek afneemt']},
@@ -184,7 +190,9 @@ let d=selectedDay,acts=p[d],html=`<article class="card dayDetail"><div class="da
  const resultAvailable=isTempoDay(w,d);
  const buttons=[swapAvailable?rtygTrainingToolButton('swap','🔄','Andere training'):'',moveAvailable?rtygTrainingToolButton('move','📅','Verplaatsen'):'',resultAvailable?rtygTrainingToolButton('result','✅','Evaluatie'):''].join('');
  // Buttons sit inside the first activity card, not in a separate full-width navigation block.
- html=html.replace('</div></label>',`<span class="rtyg-native-actions">${buttons}</span></div></label>`);
+ // Place actions after the activity label, inside a dedicated card wrapper.
+ html=html.replace('<label class="activity">','<div class="rtyg-activity-shell"><label class="activity">');
+ html=html.replace('</div></label>',`</div></label><div class="rtyg-native-actions">${buttons}</div></div>`);
 }
 if(!rtygTrainingSubview&&acts.includes('Thuis training'))html+=homeTrainingBox(w,d);if(!rtygTrainingSubview&&acts.includes('Plyometrisch'))html+=plyoTrainingBox(w,d);if(rtygTrainingSubview==='move')html+=rtygTrainingToolPanel('move',tempoMoveBox(w,d));let rp=get(replanKey(w,2),null);if(!rtygTrainingSubview&&rp&&rp.target===d&&d!==2){let tempo=selectedRun(w,2,plan(w)[2][0]);html+=`<div class="activity replannedActivity"><div><b>${esc(tempo)}</b><div class="details">Herpland vanaf woensdag · deze tempoloop moet nog worden uitgevoerd</div></div></div>`;}if(isTempoDay(w,d)){if(rtygTrainingSubview==='swap')html+=rtygTrainingToolPanel('swap',alternativeBox(w,d));if(rtygTrainingSubview==='result')html+=rtygTrainingToolPanel('result',trainingResultBox(w,d));}if(!rtygTrainingSubview&&acts.some(a=>/^Kracht(?: |$)/i.test(String(a)))){let kind='kracht',suggestions=strengthSuggestions(kind,w,d);html+=`<div class="hint">Kracht · ${suggestions.length} voorgestelde oefeningen</div><div class="strengthSuggestions">${selectedWorkoutMode('kracht',w,d)==='videos'?'':suggestions.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${x.img?`<img src="${x.img}" alt="Illustratie van ${x.name}" loading="lazy">`:''}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><span class="setsBadge">${x.sets}</span></div><span class="exerciseType">${x.type}</span><p class="exerciseFocus">${x.focus}</p><p>${x.how}</p><details><summary>Techniektips</summary><ul>${x.tips.map(t=>`<li>${t}</li>`).join('')}</ul></details></div></article>`).join('')}${selectedWorkoutMode('kracht',w,d)==='videos'?exerciseVideos('kracht',w,d):''}</div>`;let strength=get(`str-${w}-${d}`,[]);strength.forEach((x,i)=>html+=strengthNote(x,w,d,i));html+=strengthForm(w,d)}html+=`</article>`;
 let extras=get(`weekly-extra-${w}`,[]);html+=`<article class="card extraCard"><div class="dayhead"><h3>＋ Extra activiteiten</h3><span class="pill">week ${w}</span></div>${extras.map((x,i)=>`<div class="log"><div class="logtop"><b>${esc(x.name)}</b><button class="danger" onclick="removeItem('weekly-extra-${w}',${i});renderTraining()">×</button></div><div class="details">${esc(x.note)}</div>${window.RTYGAdventures?.extra(w,i,x.libraryType||x.category||({wandelen:'wandelen',fietsen:'fietsen',duurloop:'duurloop',tempoloop:'tempoloop',intervaltraining:'interval'}[String(x.name||'').toLowerCase()]||''))||`<label class="rtyg-extra-completed"><input type="checkbox" ${x.completed===true?'checked':''} onchange="setExtraCompleted(${w},${i},this.checked)"> Activiteit afgerond</label>`}</div>`).join('')}<div class="extraChoice"><button class="linkbtn" onclick="showExtraLibrary(${w})">＋ Ophalen uit bibliotheek</button><button class="linkbtn" onclick="toggle('weekly-extra-form')">＋ Zelf invoeren</button></div><div id="weekly-extra-library"></div><div class="form" id="weekly-extra-form"><input id="weekly-extra-name" placeholder="Bijv. Padel"><div class="field"><textarea id="weekly-extra-note" placeholder="Dag, duur, afstand of notitie"></textarea></div><button class="primary" onclick="saveWeeklyExtra(${w})">Opslaan</button></div></article>`;trainingDays.innerHTML=overview+html;window.RTYGCoachGuide?.decorateTraining?.()}
@@ -283,7 +291,10 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.que
 
 
 (()=>{if(document.getElementById('rtyg-native-training-style'))return;const style=document.createElement('style');style.id='rtyg-native-training-style';style.textContent=`
-#trainingDays .rtyg-native-actions{display:inline-flex;gap:6px;margin:10px 0 0 0;align-items:center;flex-wrap:wrap}
+#trainingDays .rtyg-activity-shell{position:relative;margin:0 0 12px}
+#trainingDays .rtyg-activity-shell>.activity{margin-bottom:0}
+#trainingDays .rtyg-activity-shell>.rtyg-native-actions{display:flex!important;justify-content:flex-end;gap:7px;padding:6px 12px 10px;background:#f8fbfa;border-radius:0 0 12px 12px}
+#trainingDays .rtyg-native-actions{display:flex!important;gap:6px;align-items:center;flex-wrap:wrap}
 #trainingDays .rtyg-native-action{border:1px solid #d6e4e9;background:#f7fafb;border-radius:9px;width:34px;height:32px;padding:0;cursor:pointer;font-size:16px}
 #trainingDays .rtyg-native-panel{background:#fff;border:1px solid #d7e5ec;border-radius:14px;padding:16px;margin:14px 0}
 #trainingDays .rtyg-native-panel-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
