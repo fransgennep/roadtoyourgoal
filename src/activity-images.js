@@ -28,12 +28,4 @@
   const fallback={kracht:'🏋️',thuis:'🏠',plyometrisch:'🤸',wandelen:'🚶',fietsen:'🚴',anders:'🏅',rust:'🛏️',tempoloop:'🏃💨',duurloop:'🏃'};
   return fallback[category]||'📅';
 };
-  function installWalkingVariation(){
-    const engine=window.RTS40ProfilePlan;
-    if(!engine||engine.__walkingV20||typeof engine.plan!=='function')return false;
-    const original=engine.plan.bind(engine),variants=['20 min snel wandelen','30 min wandelen','40 min wandelen','60 min wandelen'];
-    engine.plan=week=>original(week).map(day=>day.map(activity=>/\bwandelen\b|\bhiking\b/i.test(String(activity))?variants[(Math.max(1,Number(week)||1)-1)%4]:activity));
-    engine.__walkingV20=true;return true;
-  }
-  if(!installWalkingVariation())document.addEventListener('DOMContentLoaded',()=>{installWalkingVariation();if(typeof window.renderTraining==='function')window.renderTraining()},{once:true});
 })();
