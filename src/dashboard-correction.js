@@ -2,7 +2,7 @@
 let chosen=(new Date().getDay()+6)%7,allowDetail=false;
 const weekHost=()=>document.getElementById('rtyg-week-page');
 const label=()=>{const card=weekHost()?.querySelectorAll('[data-day]')[chosen];return card?.querySelector('.rtyg-day-date')?.textContent?.trim()||''};
-function trainingName(){const card=weekHost()?.querySelectorAll('[data-day]')[chosen];const week=Number(document.querySelector('.weekSelect')?.value)||1;const acts=window.RTYGGetDisplayedPlan?.(week)?.[chosen]||window.RTS40ProfilePlan?.plan?.(week)?.[chosen]||[];return acts.find(x=>x&&!/^(rust|geen activiteit)/i.test(x))|| (card?.textContent?.includes('Rust')?'Rust':'Geen activiteit gepland')}
+function trainingName(){const card=weekHost()?.querySelectorAll('[data-day]')[chosen];const heading=weekHost()?.querySelector('.rtyg-week-heading .rtyg-eyebrow')?.textContent||'';const week=Number(heading.match(/week\s*(\d+)/i)?.[1])||Number(document.querySelector('.weekSelect')?.value)||1;const acts=window.RTYGGetDisplayedPlan?.(week)?.[chosen]||window.RTS40ProfilePlan?.plan?.(week)?.[chosen]||[];return acts.find(x=>x&&!/^(rust|geen activiteit)/i.test(x))|| (card?.textContent?.includes('Rust')?'Rust':'Geen activiteit gepland')}
 function decorate(){const host=weekHost(),week=host?.querySelector('.rtyg-week');if(!week)return;
  week.querySelector('#rtyg-add-activity')?.remove();
  const cards=[...week.querySelectorAll('[data-day]')];if(chosen>=cards.length)chosen=0;
@@ -18,7 +18,7 @@ function placeMenu(){const nav=document.querySelector('.rtyg-nav'),eyebrow=docum
 }
 document.addEventListener('click',e=>{const card=e.target.closest('#rtyg-week-page [data-day]');if(card&&!allowDetail){e.preventDefault();e.stopImmediatePropagation();chosen=[...card.parentElement.querySelectorAll('[data-day]')].indexOf(card);decorate();return}
  const button=e.target.closest('#rtyg-merged-day [data-open]');if(!button)return;
- if(button.dataset.open==='training'){const selected=weekHost()?.querySelectorAll('[data-day]')[chosen];if(selected){allowDetail=true;selected.click();allowDetail=false}}
+ if(button.dataset.open==='training'){const selected=weekHost()?.querySelectorAll('[data-day]')[chosen];if(selected){const heading=weekHost()?.querySelector('.rtyg-week-heading .rtyg-eyebrow')?.textContent||'';const w=Number(heading.match(/week\s*(\d+)/i)?.[1]);const selector=document.querySelector('.weekSelect');if(w&&selector&&Number(selector.value)!==w){selector.value=String(w);selector.dispatchEvent(new Event('change',{bubbles:true}))}allowDetail=true;try{(weekHost()?.querySelectorAll('[data-day]')[chosen]||selected).click()}finally{allowDetail=false}}}
  else {const foodButton=document.querySelector('#rtyg-today #rtyg-open-nutrition');foodButton?.click();setTimeout(()=>{const w=document.querySelector('.weekSelect')?.value;const weekSelect=document.getElementById('foodWeek'),daySelect=document.getElementById('foodDay');if(weekSelect&&w){weekSelect.value=w;weekSelect.dispatchEvent(new Event('change',{bubbles:true}))}if(daySelect){daySelect.value=String(chosen);daySelect.dispatchEvent(new Event('change',{bubbles:true}))}},0)}
 },true);
 let pending=false;function update(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;placeMenu();decorate()})}
