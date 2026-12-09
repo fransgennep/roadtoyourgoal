@@ -42,7 +42,41 @@
   }
   return d<first.length?first[d]:second[(d-first.length)%second.length];
 }
-function startDayIndex(p){if(!p.startDate)return 0;var date=new Date(p.startDate+'T12:00:00');if(isNaN(date))return 0;return (date.getDay()+6)%7;}function generatedPlan(w,p){var last=-1;p.schedule.forEach(function(a,d){if(a.indexOf('duurloop')>=0)last=d});return p.schedule.map(function(a,d){if(w===1&&d<startDayIndex(p))return[];return a.filter(Boolean).slice(0,1).map(function(t){return (t==='wandelen'||t==='fietsen')?variedActivity(t,w,d,p):label(t,p,w,d===last)})});}function plan(w){if(!load().startDate||!load().goalType)return DAYS.map(function(){return []});var f=frozen();if(f[w])return f[w];return generatedPlan(w,load());}
+function startDayIndex(p){if(!p.startDate)return 0;var date=new Date(p.startDate+'T12:00:00');if(isNaN(date))return 0;return (date.getDay()+6)%7;}function generatedPlan(w,p){var last=-1;p.schedule.forEach(function(a,d){if(a.indexOf('duurloop')>=0)last=d});return p.schedule.map(function(a,d){if(w===1&&d<startDayIndex(p))return[];return a.filter(Boolean).slice(0,1).map(function(t){return (t==='wandelen'||t==='fietsen')?variedActivity(t,w,d,p):label(t,p,w,d===last)})});}function repairRepeatedDays(w,days,p){
+ if(!Array.isArray(days)||days.length!==7)return days;
+ const copy=days.map(day=>Array.isArray(day)?day.slice():[]);
+ let changed=false;
+ for(const category of ['wandelen','fietsen']){
+  const indices=[];
+  for(let d=0;d<7;d++){
+   if(p.schedule?.[d]?.[0]===category&&copy[d]?.length===1)indices.push(d);
+  }
+  if(indices.length<2)continue;
+  const existing=indices.map(d=>copy[d][0]);
+  if(new Set(existing).size!==1)continue;
+  const available=window.RTYGActivityVariants?.enabled?.(category)||[];
+  if(available.length<2)continue;
+  // Only repair an entire repeated category run from an older generated plan.
+  // Do not alter finished or explicitly modified days.
+  for(const d of indices){
+   const completed=localStorage.getItem(`act-${w}-${d}`);
+   if(completed==='true'||completed==='1')continue;
+   const replacement=variedActivity(category,w,d,p);
+   if(replacement!==copy[d][0]){copy[d]=[replacement];changed=true}
+  }
+ }
+ return changed?copy:days;
+}
+function plan(w){
+ const p=load();if(!p.startDate||!p.goalType)return DAYS.map(function(){return []});
+ const f=frozen();
+ if(f[w]){
+  const repaired=repairRepeatedDays(w,f[w],p);
+  if(repaired!==f[w]){setFrozen({...f,[w]:repaired});return repaired}
+  return f[w];
+ }
+ return generatedPlan(w,p);
+}
   window.RTS40ProfilePlan={isActive:function(){return !!load().startDate&&!!load().goalType},weeks:function(){return load().weeks||12},plan:plan,categoriesForDay:function(day){var p=load();return (p.schedule[day]||[]).filter(Boolean).slice(0,1)},schedule:function(){return load().schedule.map(function(day){return day.filter(Boolean).slice(0,1)})},profile:function(){return load()}};
 
   var first=window.RTYGCategories.options().map(function(c){return '<option value="'+c.id+'">'+c.label+'</option>'}).join('');
