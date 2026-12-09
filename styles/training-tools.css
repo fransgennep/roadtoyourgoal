@@ -16,3 +16,13 @@ main.app>header .rtyg-header-eyebrow{display:flex!important;align-items:center!i
 main.app>header .rtyg-header-eyebrow>.rtyg-nav{margin-left:auto!important;margin-right:0!important;order:1!important;flex:0 0 auto!important}
 main.app>header .rtyg-header-eyebrow>#rtyg-account{order:2!important;flex:0 0 auto!important;margin:0!important;position:relative!important;right:auto!important;top:auto!important}
 main.app>header .rtyg-nav>button[data-page="more"]{width:30px!important;min-width:30px!important;height:29px!important;padding:0!important}
+/* Corrective layout, overriding earlier dashboard styles */
+main.app>header .rtyg-header-actions{display:flex!important;align-items:center!important;gap:8px!important}
+main.app>header .rtyg-header-actions>.rtyg-nav{position:relative!important;display:block!important;order:1!important;margin:0 0 0 auto!important;padding:0!important;width:30px!important;min-width:30px!important;max-width:30px!important;flex:0 0 30px!important;grid-template-columns:none!important;background:transparent!important;border:0!important;overflow:visible!important}
+main.app>header .rtyg-header-actions>#rtyg-account{order:2!important;position:relative!important;inset:auto!important;margin:0!important;flex:0 0 auto!important}
+main.app>header .rtyg-header-actions .rtyg-nav>[data-page="more"]{display:flex!important;width:30px!important;height:30px!important;min-width:30px!important;padding:0!important;align-items:center!important;justify-content:center!important}
+#trainingDays .dayDetail .rtyg-training-actions{display:flex!important;justify-content:flex-end!important;gap:7px!important;margin:8px 0!important}
+#trainingDays .dayDetail .rtyg-training-actions button{display:inline-flex!important;align-items:center;justify-content:center;width:34px!important;height:32px!important;border:1px solid #d6e4e9!important;border-radius:9px!important;background:#f7fafb!important;padding:0!important;font-size:16px!important}
+#trainingDays .dayDetail>.rtyg-training-tool{display:none!important}
+#trainingDays .dayDetail>.rtyg-training-screen>.rtyg-training-tool{display:block!important}
+#trainingDays .dayDetail.rtyg-tool-active>.activity,#trainingDays .dayDetail.rtyg-tool-active>.rtyg-training-actions,#trainingDays .dayDetail.rtyg-tool-active>.rtyg-training-title{display:none!important}
