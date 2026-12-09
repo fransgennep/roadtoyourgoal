@@ -20,16 +20,24 @@
   function pace(s){s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
   function label(t,p,w,last){var recovery=w%4===0,scale=recovery?.82:1;if(t==='kracht'||t==='kracht_leg_core'||t==='kracht_chest_arm')return'Kracht';if(t==='thuis')return'Thuis training';if(t==='plyometrisch')return'Plyometrisch';if(t==='rust')return'Geen activiteit';if(t==='wandelen')return Math.round((35+Math.min(70,w*5))*scale)+' min wandelen';if(t==='fietsen')return Math.round((45+Math.min(75,w*5))*scale)+' min rustig fietsen';if(t==='anders')return Math.round(45*scale)+' min andere sport';if(t==='interval'){var ips=p.goalType==='time'?seconds(p.targetTime)/(p.distanceKm||10):0;return ips?(recovery?6:8+Math.min(4,Math.floor(w/3)))+' × 2 min @ '+pace(ips-5)+'/km':(recovery?6:8+Math.min(4,Math.floor(w/3)))+' × 2 min stevig / 1 min rustig';}if(t==='tempoloop'){var ps=p.goalType==='time'?seconds(p.targetTime)/(p.distanceKm||10):0;return ps?(recovery?3:4+Math.min(2,Math.floor(w/4)))+' × 5 min @ '+pace(ps+(w<4?20:10))+'/km':(recovery?3:4+Math.min(2,Math.floor(w/4)))+' × 5 min stevig / 2 min rustig';}if(t==='duurloop'){var km=!last?Math.max(3,(Number(p.currentKm)>0?Number(p.currentKm):0)*(.16+w*.004)):p.goalType==='fitness'?Math.max(5,(p.longestKm||5)+w*.4):Math.max(p.longestKm||5,(p.distanceKm||10)*Math.min(.68,.28+w*.035));if(p.goalType!=='fitness'&&w>p.weeks-2)km*=w===p.weeks?.58:.75;return Math.round(km*scale*2)/2+' km '+(p.terrain==='trail'?'trail ':'')+'rustig';}return'Rust / herstel';}
   function variedActivity(category,w,d,p){
-  // Use the same enabled activity library as Training laden, not a fixed 30-minute label.
   const source=window.RTYGActivityVariants?.enabled?.(category);
   if(!Array.isArray(source)||!source.length)return label(category,p,w,false);
   const names=[...new Set(source.map(x=>String(x?.name||'').trim()).filter(Boolean))];
   if(!names.length)return label(category,p,w,false);
-  // Stable within a generated plan and across F5. Day offsets prevent identical daily suggestions.
-  const generated=window.RTS40State?.get?.().trainingPlan?.generatedAt||'';
-  let hash=0;for(let i=0;i<generated.length;i++)hash=(Math.imul(hash,31)+generated.charCodeAt(i))|0;
-  const index=((w-1)*7+d+(hash>>>0))%names.length;
-  return names[index];
+  if(names.length===1)return names[0];
+  // Independent pseudo-random daily selection, stable after refresh.
+  // A week uses a seeded shuffled pool, then reshuffles when exhausted.
+  const generated=window.RTS40State?.get?.().trainingPlan?.generatedAt||p.startDate||'';
+  let seed=2166136261;
+  for(const ch of `${generated}|${category}|${w}`){seed=Math.imul(seed^ch.charCodeAt(0),16777619)>>>0}
+  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+  function shuffled(){const a=names.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+  const first=shuffled(),second=shuffled();
+  if(second[0]===first[first.length-1]){
+    const swap=second.findIndex(x=>x!==first[first.length-1]);
+    [second[0],second[swap]]=[second[swap],second[0]];
+  }
+  return d<first.length?first[d]:second[(d-first.length)%second.length];
 }
 function startDayIndex(p){if(!p.startDate)return 0;var date=new Date(p.startDate+'T12:00:00');if(isNaN(date))return 0;return (date.getDay()+6)%7;}function generatedPlan(w,p){var last=-1;p.schedule.forEach(function(a,d){if(a.indexOf('duurloop')>=0)last=d});return p.schedule.map(function(a,d){if(w===1&&d<startDayIndex(p))return[];return a.filter(Boolean).slice(0,1).map(function(t){return (t==='wandelen'||t==='fietsen')?variedActivity(t,w,d,p):label(t,p,w,d===last)})});}function plan(w){if(!load().startDate||!load().goalType)return DAYS.map(function(){return []});var f=frozen();if(f[w])return f[w];return generatedPlan(w,load());}
   window.RTS40ProfilePlan={isActive:function(){return !!load().startDate&&!!load().goalType},weeks:function(){return load().weeks||12},plan:plan,categoriesForDay:function(day){var p=load();return (p.schedule[day]||[]).filter(Boolean).slice(0,1)},schedule:function(){return load().schedule.map(function(day){return day.filter(Boolean).slice(0,1)})},profile:function(){return load()}};
