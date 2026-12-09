@@ -67,11 +67,25 @@ function startDayIndex(p){if(!p.startDate)return 0;var date=new Date(p.startDate
  }
  return changed?copy:days;
 }
-function plan(w){
+function repairVideoDays(w,days,p){
+   if(!Array.isArray(days)||days.length!==7)return days;
+   let changed=false;
+   const repaired=days.map((day,d)=>{
+     if(p.schedule?.[d]?.[0]!=='thuisvideo'||!Array.isArray(day)||day.length!==1)return day;
+     if(!/^(rust|geen activiteit)(?:\s*\/.*)?$/i.test(String(day[0]).trim()))return day;
+     // Respect a completed activity, even when the profile has since changed.
+     if(localStorage.getItem(`act-${w}-${d}-0`)==='true')return day;
+     changed=true;
+     return ['Thuis Video Training'];
+   });
+   return changed?repaired:days;
+  }
+  function plan(w){
  const p=load();if(!p.startDate||!p.goalType)return DAYS.map(function(){return []});
  const f=frozen();
  if(f[w]){
-  const repaired=repairRepeatedDays(w,f[w],p);
+    const repeated=repairRepeatedDays(w,f[w],p);
+    const repaired=repairVideoDays(w,repeated,p);
   if(repaired!==f[w]){setFrozen({...f,[w]:repaired});return repaired}
   return f[w];
  }
