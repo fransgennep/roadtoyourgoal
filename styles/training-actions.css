@@ -1,0 +1,8 @@
+/* Compact training actions: existing panels open as separate views. */
+#trainingDays .rtyg-native-actions{display:flex;justify-content:flex-start;gap:8px;align-items:center;margin:12px 0 6px;flex-wrap:wrap}
+#trainingDays .rtyg-native-action{display:inline-flex;align-items:center;justify-content:center;width:38px;height:36px;padding:0;border:1px solid #cfe0e9;border-radius:10px;background:#f5fafb;color:#15334b;font-size:18px;cursor:pointer}
+#trainingDays .rtyg-native-action:hover,#trainingDays .rtyg-native-action:focus-visible{background:#e7f7ef;outline:2px solid #0aa77e;outline-offset:1px}
+#trainingDays .rtyg-native-panel{margin-top:12px;padding:16px;border:1px solid #d7e5ec;border-radius:15px;background:#fff}
+#trainingDays .rtyg-native-panel-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+#trainingDays .rtyg-native-panel-head h3{margin:0;font-size:1.1rem}
+#trainingDays .rtyg-native-back{padding:9px 12px;border-radius:10px;border:1px solid #cbdce5;background:#eef8f3;color:#0b6553;font-weight:700;cursor:pointer}
