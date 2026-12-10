@@ -79,10 +79,10 @@ function plotSeries(wrap,points){
   // Stable running-pace axis, expanded only when actual valid observations require it.
   let axisLo,axisHi;if(fixed){axisLo=180;axisHi=480;}else{const pad=Math.max((max-min)*.12,5);axisLo=Math.max(0,min-pad);axisHi=max+pad}
   ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;ctx.fillStyle='#475569';ctx.textAlign='right';
-  for(let i=0;i<=4;i++){const y=top+ph*i/4,v=axisHi-(axisHi-axisLo)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(format(v),left-8,y)}
+  for(let i=0;i<=4;i++){const y=top+ph*i/4,v=fixed?axisLo+(axisHi-axisLo)*i/4:axisHi-(axisHi-axisLo)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(format(v),left-8,y)}
   ctx.textAlign='center';ctx.textBaseline='top';for(let i=0;i<=4;i++)ctx.fillText(sec(duration*i/4),left+pw*i/4,h-bottom+8);
   ctx.save();ctx.beginPath();ctx.rect(left,top,pw,ph);ctx.clip();ctx.beginPath();let previous=null;
-  for(const r of rows){const x=left+pw*((r.time-origin)/unit)/duration,y=top+ph*(axisHi-getValue(r))/(axisHi-axisLo);if(!Number.isFinite(x+y))continue;if(!previous||(r.time-previous.time)/unit>10)ctx.moveTo(x,y);else ctx.lineTo(x,y);previous=r}
+  for(const r of rows){const x=left+pw*((r.time-origin)/unit)/duration,y=top+ph*(fixed?(getValue(r)-axisLo):(axisHi-getValue(r)))/(axisHi-axisLo);if(!Number.isFinite(x+y))continue;if(!previous||(r.time-previous.time)/unit>10)ctx.moveTo(x,y);else ctx.lineTo(x,y);previous=r}
   ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();ctx.restore();
   const show=e=>{const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*w/rect.width,target=origin+Math.max(0,Math.min(1,(x-left)/pw))*duration*unit;let best=usable[0];for(const r of usable)if(Math.abs(r.time-target)<Math.abs(best.time-target))best=r;let near=paceRows[0];for(const r of paceRows)if(Math.abs(r.time-target)<Math.abs((near?.time??0)-target))near=r;const pace=near&&Math.abs(near.time-target)/unit<=5?sec(near.pace)+'/km':'–';$(wrap,'[data-chart-cursor]').textContent='Tijd '+sec((best.time-origin)/unit)+' · Tempo '+pace+' · Hartslag '+(best.hr??'–')+' bpm'};
   canvas.onclick=show;canvas.onpointermove=e=>{if(e.pointerType==='mouse')show(e)};
