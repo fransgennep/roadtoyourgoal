@@ -59,27 +59,37 @@ function reorganize(wrap){
 }
 function plotSeries(wrap,points){
  const usable=points.filter(p=>Number.isFinite(p.time)).sort((a,b)=>a.time-b.time);
- const tempo=usable.filter(p=>Number.isFinite(p.speed)&&p.speed>0.5&&p.speed<12);
- const hr=usable.filter(p=>Number.isFinite(p.hr)&&p.hr>30&&p.hr<240);
  const origin=usable[0]?.time??0,unit=Math.abs(origin)>1e11?1000:1;
  const duration=usable.length?(usable[usable.length-1].time-origin)/unit:0;
- const chart=(selector,rows,getValue,color,format)=>{
-  const canvas=$(wrap,selector),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-  const left=58,right=14,top=16,bottom=32,plotW=w-left-right,plotH=h-top-bottom;
-  ctx.clearRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
-  ctx.font='12px system-ui, sans-serif';ctx.textBaseline='middle';
-  if(rows.length<2||duration<=0){ctx.fillStyle='#64748b';ctx.fillText('Geen bruikbare metingen beschikbaar',left,Math.round(h/2));return}
-  const values=rows.map(getValue),min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.12,1),lo=Math.max(0,min-pad),hi=max+pad;
+ const raw=usable.filter(p=>Number.isFinite(p.speed)&&p.speed>0);
+ // Median pace in a five-second window rejects short GPS spikes without erasing two-minute intervals.
+ const paceRows=[];let loIndex=0,hiIndex=0;
+ for(let i=0;i<raw.length;i++){
+  const t=raw[i].time;while(loIndex<i&&(t-raw[loIndex].time)/unit>2.5)loIndex++;
+  while(hiIndex<raw.length&&(raw[hiIndex].time-t)/unit<=2.5)hiIndex++;
+  const samples=[];for(let k=loIndex;k<hiIndex;k++){const speed=raw[k].speed,pace=1000/speed;if(pace>=170&&pace<=900)samples.push(pace)}
+  if(samples.length){samples.sort((a,b)=>a-b);const med=samples[Math.floor(samples.length/2)];paceRows.push({...raw[i],pace:med})}
+ }
+ const hr=usable.filter(p=>Number.isFinite(p.hr)&&p.hr>30&&p.hr<240);
+ const chart=(selector,rows,getValue,color,format,fixed)=>{
+  const canvas=$(wrap,selector),ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height,left=58,right=14,top=16,bottom=32,pw=w-left-right,ph=h-top-bottom;
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.font='12px system-ui, sans-serif';ctx.textBaseline='middle';
+  if(rows.length<2||duration<=0){ctx.fillStyle='#64748b';ctx.fillText('Geen bruikbare metingen beschikbaar',left,h/2);return}
+  const vals=rows.map(getValue);let min=Math.min(...vals),max=Math.max(...vals);
+  // Stable running-pace axis, expanded only when actual valid observations require it.
+  let axisLo,axisHi;if(fixed){axisLo=180;axisHi=480;}else{const pad=Math.max((max-min)*.12,5);axisLo=Math.max(0,min-pad);axisHi=max+pad}
   ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;ctx.fillStyle='#475569';ctx.textAlign='right';
-  for(let i=0;i<=4;i++){const y=top+plotH*i/4,v=hi-(hi-lo)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(format(v),left-8,y)}
-  ctx.textAlign='center';ctx.textBaseline='top';for(let i=0;i<=4;i++){const x=left+plotW*i/4;ctx.fillText(sec(duration*i/4),x,h-bottom+8)}
-  ctx.beginPath();let started=false;for(const r of rows){const x=left+plotW*((r.time-origin)/unit)/duration,y=top+plotH*(hi-getValue(r))/(hi-lo);if(!Number.isFinite(x+y))continue;if(!started){ctx.moveTo(x,y);started=true}else ctx.lineTo(x,y)}ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
-  const showPoint=event=>{const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)*w/rect.width;const t=origin+Math.max(0,Math.min(1,(x-left)/plotW))*duration*unit;let best=usable[0];for(const r of usable)if(Math.abs(r.time-t)<Math.abs(best.time-t))best=r;$(wrap,'[data-chart-cursor]').textContent='Tijd '+sec((best.time-origin)/unit)+' · Tempo '+(best.speed>0?sec(1000/best.speed)+'/km':'–')+' · Hartslag '+(best.hr??'–')+' bpm'};
-  canvas.onclick=showPoint;canvas.onpointermove=e=>{if(e.pointerType==='mouse')showPoint(e)};
+  for(let i=0;i<=4;i++){const y=top+ph*i/4,v=axisHi-(axisHi-axisLo)*i/4;ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(w-right,y);ctx.stroke();ctx.fillText(format(v),left-8,y)}
+  ctx.textAlign='center';ctx.textBaseline='top';for(let i=0;i<=4;i++)ctx.fillText(sec(duration*i/4),left+pw*i/4,h-bottom+8);
+  ctx.save();ctx.beginPath();ctx.rect(left,top,pw,ph);ctx.clip();ctx.beginPath();let previous=null;
+  for(const r of rows){const x=left+pw*((r.time-origin)/unit)/duration,y=top+ph*(axisHi-getValue(r))/(axisHi-axisLo);if(!Number.isFinite(x+y))continue;if(!previous||(r.time-previous.time)/unit>10)ctx.moveTo(x,y);else ctx.lineTo(x,y);previous=r}
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  const show=e=>{const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*w/rect.width,target=origin+Math.max(0,Math.min(1,(x-left)/pw))*duration*unit;let best=usable[0];for(const r of usable)if(Math.abs(r.time-target)<Math.abs(best.time-target))best=r;let near=paceRows[0];for(const r of paceRows)if(Math.abs(r.time-target)<Math.abs((near?.time??0)-target))near=r;const pace=near&&Math.abs(near.time-target)/unit<=5?sec(near.pace)+'/km':'–';$(wrap,'[data-chart-cursor]').textContent='Tijd '+sec((best.time-origin)/unit)+' · Tempo '+pace+' · Hartslag '+(best.hr??'–')+' bpm'};
+  canvas.onclick=show;canvas.onpointermove=e=>{if(e.pointerType==='mouse')show(e)};
  };
- chart('[data-tempo-chart]',tempo,r=>1000/r.speed,'#008e72',v=>sec(v));
- chart('[data-hr-chart]',hr,r=>r.hr,'#df5c7d',v=>String(Math.round(v)));
- $(wrap,'[data-chart-cursor]').textContent=tempo.length+' tempometingen · '+hr.length+' hartslagmetingen · tijd in minuten:seconden.';
+ chart('[data-tempo-chart]',paceRows,r=>r.pace,'#008e72',sec,true);
+ chart('[data-hr-chart]',hr,r=>r.hr,'#df5c7d',v=>String(Math.round(v)),false);
+ $(wrap,'[data-chart-cursor]').textContent=paceRows.length+' gefilterde tempopunten · '+hr.length+' hartslagpunten. Tempo: mediaan over circa 5 seconden.';
 }
 function setup(box){if($(box,'[data-garmin-extended]'))return;const wrap=document.createElement('section');wrap.className='rtyg-garmin-extended';wrap.dataset.garminExtended='';wrap.innerHTML='<h4>📊 Garmin trainingsanalyse</h4><nav class="garmin-tabs" aria-label="Garmin onderdelen"><button type="button" data-tab-target="overview" aria-pressed="true">Overzicht</button><button type="button" data-tab-target="route" aria-pressed="false">Route</button><button type="button" data-tab-target="charts" aria-pressed="false">Grafieken</button><button type="button" data-tab-target="splits" aria-pressed="false">Splits</button></nav><h5>Opgeslagen gegevens</h5><p>Laad je eerdere route rechtstreeks uit Supabase, zonder Garmin opnieuw aan te roepen.</p><button type="button" data-stored-refresh>Opgeslagen routes bekijken</button><select data-stored-picker hidden aria-label="Opgeslagen Garmin-activiteit"></select><button type="button" data-stored-open hidden>Opgeslagen route openen</button><p data-stored-status role="status"></p><p>Haal uitgebreide Garmin-gegevens op voor de geselecteerde activiteit.</p><button type="button" data-extra-load>Uitgebreide gegevens ophalen</button><p data-extra-status role="status" aria-live="polite"></p><div data-extra-results hidden><h5>GPS-route</h5><div data-route-map class="rtyg-garmin-map" hidden></div><canvas width="480" height="260" aria-label="Schematische GPS-route" hidden></canvas><p data-route-status></p><h5>Hartslagzones</h5><div data-zones></div><h5>Splits</h5><div data-splits></div><h5>Intervalanalyse</h5><p data-analysis></p><label>Gekoppelde geplande trainingsdatum <input type="date" data-link-date></label><p>De koppeling is alleen een verwijzing. Je schema, XP en handmatige afstand veranderen niet.</p><button type="button" data-extra-save>Uitgebreide gegevens opslaan</button></div>';box.append(wrap);reorganize(wrap);let structured=null,currentId=null;$(wrap,'[data-stored-refresh]').addEventListener('click',()=>loadStored(wrap).catch(e=>{$(wrap,'[data-stored-status]').textContent='⚠ '+e.message}));loadStored(wrap).catch(e=>{$(wrap,'[data-stored-status]').textContent='⚠ '+e.message});const fetchExtended=async()=>{const id=$(box,'[data-garmin-select]')?.value;if(!id){$(wrap,'[data-extra-status]').textContent='Selecteer eerst een Garmin-activiteit.';return}const btn=$(wrap,'[data-extra-load]');btn.disabled=true;try{const data=await getExtra(id);structured=render(wrap,data);currentId=id;$(wrap,'[data-extra-results]').hidden=false;$(wrap,'[data-extra-status]').textContent='Uitgebreide gegevens opgehaald.'}catch(e){$(wrap,'[data-extra-status]').textContent='⚠ '+e.message}finally{btn.disabled=false}};$(wrap,'[data-extra-load]').addEventListener('click',fetchExtended);box.querySelector('[data-garmin-show]')?.addEventListener('click',()=>{setTimeout(()=>{if(box.querySelector('[data-garmin-select]')?.value)fetchExtended()},200)});$(wrap,'[data-extra-save]').addEventListener('click',async()=>{if(!structured||!currentId)return;try{await saveExtra(wrap,currentId,structured);$(wrap,'[data-extra-status]').textContent='✅ Uitgebreide gegevens en datumkoppeling opgeslagen.';await loadStored(wrap)}catch(e){$(wrap,'[data-extra-status]').textContent='⚠ '+e.message}})}
 function init(){const root=document.getElementById('trainingDays');if(!root)return;const attach=()=>root.querySelectorAll('[data-garmin-root]').forEach(setup);new MutationObserver(attach).observe(root,{childList:true,subtree:true});attach()}
