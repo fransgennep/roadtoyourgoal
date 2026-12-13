@@ -102,7 +102,7 @@ function mixedExercises(category,images,w,d,count){const videos=(window.RTYGVide
 function videoExerciseCard(x){const url=String(x.youtube_url||'');let id='';try{const u=new URL(url);id=u.hostname.includes('youtu.be')?u.pathname.slice(1):u.pathname.includes('/shorts/')?u.pathname.split('/')[2]:u.searchParams.get('v')||''}catch{}return `<article class="exerciseGuide rtyg-video-exercise"><button type="button" class="rtyg-video-play" data-rtyg-video="${esc(x.id)}"><img class="rtyg-video-thumb" src="https://img.youtube.com/vi/${esc(id)}/hqdefault.jpg" alt="${esc(x.name)}"><span>▶</span></button><div class="exerciseGuideBody"><h4>${esc(x.name)}</h4><p>▶ Video</p></div></article>`}
 function selectedWorkoutMode(){return 'images'}
 function exerciseVideos(){return ''}
-function strengthSuggestions(kind,w,d){const source=enabledExercises('kracht',[...LEG_CORE_EXERCISES,...CHEST_ARM_EXERCISES,...CORE_EXERCISES]);return mixedExercises('kracht',source,w,d,4)}
+function strengthSuggestions(kind,w,d){const source=enabledExercises('kracht',[...LEG_CORE_EXERCISES,...CHEST_ARM_EXERCISES,...CORE_EXERCISES]);return mixedExercises('kracht',source,w+rtygExerciseVariant('kracht',w,d)*997,d,4)}
         const RUN_ALTERNATIVES={
     1:[
       {name:'Rustige duurloop op tijd',detail:'50 minuten ontspannen in plaats van 8 km. Houd hetzelfde rustige praattempo.',effort:'Zelfde rustige aerobe belasting'},
@@ -164,7 +164,7 @@ const PLYO_EXERCISES=[
 {name:'Squat jumps',dose:'3 × 8–10',img:'plyo-squat-jump.png',desc:'Zak in een squat, spring explosief omhoog en land gecontroleerd.'},
 {name:'Low hurdle hops',dose:'4 × 5 sprongen',img:'plyo-hurdle-hops.png',desc:'Spring kort en ritmisch over lage obstakels met minimale grondcontacttijd.'}
 ];
-function plyoSuggestions(w,d){return mixedExercises('plyometrisch',enabledExercises('plyometrisch',PLYO_EXERCISES),w,d,4)}
+function plyoSuggestions(w,d){return mixedExercises('plyometrisch',enabledExercises('plyometrisch',PLYO_EXERCISES),w+rtygExerciseVariant('plyometrisch',w,d)*997,d,4)}
 function plyoTrainingBox(w,d){let list=plyoSuggestions(w,d);return `<div class="hint">Plyometrisch · 4 oefeningen · variatie per week</div><div class="strengthSuggestions">${selectedWorkoutMode('plyometrisch',w,d)==='videos'?'':list.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${window.RTYGExerciseSettings?.mode()==='video'?'':`<img src="${x.img}" alt="${x.name}" loading="lazy">`}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><b>${x.dose}</b></div><p>${x.desc}</p></div></article>`).join('')}${selectedWorkoutMode('plyometrisch',w,d)==='videos'?exerciseVideos('plyometrisch',w,d):''}</div>`}
 const HOME_EXERCISES=[
 {name:'Dribbelen op de plaats',dose:'3 × 60 seconden',img:'home-dribble.png',desc:'Loop licht op de plaats, houd de passen kort en beweeg de armen ontspannen mee.'},
@@ -175,7 +175,7 @@ const HOME_EXERCISES=[
 {name:'Standing calf raises',dose:'3 × 15–20',img:'home-calfraise.png',desc:'Kom langzaam op de voorvoeten, houd bovenaan kort vast en zak gecontroleerd.'}
 ];
 window.RTYGExerciseCatalog={'leg-core':LEG_CORE_EXERCISES,'chest-arm':CHEST_ARM_EXERCISES,core:CORE_EXERCISES,plyometrisch:PLYO_EXERCISES,thuis:HOME_EXERCISES};
-function homeSuggestions(w,d){return chooseExercises('thuis',enabledExercises('thuis',HOME_EXERCISES),w,d,5)}
+function homeSuggestions(w,d){return chooseExercises('thuis',enabledExercises('thuis',HOME_EXERCISES),w+rtygExerciseVariant('thuis',w,d)*997,d,5)}
 function homeTrainingBox(w,d){let list=homeSuggestions(w,d);return `<div class="hint">Thuis training · 5 oefeningen van deze week</div><div class="strengthSuggestions">${selectedWorkoutMode('thuis',w,d)==='videos'?'':list.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${window.RTYGExerciseSettings?.mode()==='video'?'':`<img src="${x.img}" alt="${x.name}" loading="lazy">`}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><b>${x.dose}</b></div><p>${x.desc}</p></div></article>`).join('')}${selectedWorkoutMode('thuis',w,d)==='videos'?exerciseVideos('thuis',w,d):''}</div>`}
 function extraDate(w,d){
  const start=scheduleStart();
@@ -187,7 +187,8 @@ function extraDate(w,d){
 }
 function extraDayKey(w,d){return `extra-activity-${extraDate(w,d)}`}
 function renderTraining(){let w=+document.querySelector('.weekSelect').value,p=plan(w);let overview=`<div class="weekOverview">${p.map((acts,d)=>{let ok=get(`act-${w}-${d}-0`,false);return `<button type="button" aria-pressed="${selectedDay===d}" class="weekDay ${selectedDay===d?'active':''} ${ok?'doneDay':''}" onclick="selectedDay=${d};rtygTrainingSubview=null;renderTraining()"><span class="dow">${D[d].slice(0,2).toUpperCase()}</span><span class="dayDate">${dateLabel(w,d)||'--/--'}</span><span class="ico weekIcons">${(()=>{const cats=acts.length?((window.RTS40ProfilePlan&&RTS40ProfilePlan.categoriesForDay)?RTS40ProfilePlan.categoriesForDay(d):profileTypesForDay(d)):[];return cats.slice(0,acts.length).map(cat=>`<span>${trainingIcon('',cat)}</span>`).join('')})()}</span></button>`}).join('')}</div>`;
-let d=selectedDay,acts=p[d],html=`<article class="card dayDetail"><div class="dayhead"><h3>${acts.length?(/Kracht/i.test(acts[0])?'🏋️':/Thuis/i.test(acts[0])?'🏠':/Plyometrisch/i.test(acts[0])?'⚡':/Rust/i.test(acts[0])?'🌿':'🏃'):''} ${D[d]} <small>${fullDateLabel(w,d)}</small></h3><span class="pill">week ${w}</span></div><h2 class="rtyg-training-title">Mijn Training</h2>${acts.length?'':'<div class="details noTraining">Geen training gepland. Het schema is op deze datum nog niet gestart.</div>'}`;if(!acts.length){rtygTrainingSubview=null;html+=`</article>`;trainingDays.innerHTML=overview+html;return}if(!rtygTrainingSubview)acts.forEach((a,i)=>{
+let d=selectedDay,acts=p[d],html=`<article class="card dayDetail"><div class="dayhead"><h3>${acts.length?(/Kracht/i.test(acts[0])?'🏋️':/Thuis/i.test(acts[0])?'🏠':/Plyometrisch/i.test(acts[0])?'⚡':/Rust/i.test(acts[0])?'🌿':'🏃'):''} ${D[d]} <small>${fullDateLabel(w,d)}</small></h3><span class="pill">week ${w}</span></div><h2 class="rtyg-training-title">Mijn Training</h2>${acts.length?'':'<div class="details noTraining">Geen training gepland. Het schema is op deze datum nog niet gestart.</div>'}`;if(!acts.length){rtygTrainingSubview=null;html+=`</article>`;trainingDays.innerHTML=overview+html;return}if(!rtygTrainingSubview)html+=rtygEnduranceAlternativeNotice(w,d,acts);
+ if(!rtygTrainingSubview)acts.forEach((a,i)=>{
  const generalMove=rtygGeneralMoveFor(w,d,i);
  if(generalMove && generalMove.target!==d){html+=`<div class="activity" style="padding:12px;border:1px solid #cbdde7;border-radius:10px;color:#496477">↪ ${esc(a)} verplaatst naar ${D[generalMove.target]}</div>`;return;}
  let k=`act-${w}-${d}-${i}`,ok=get(k,false),shown=i===0?selectedRun(w,d,a):a;const category=window.RTS40ProfilePlan?.categoriesForDay(d)?.[0];const simple=category==='wandelen'||category==='fietsen';const variant=simple?window.RTYGActivityVariants?.pick(category,w,d):null;const title=simple?window.RTYGCategories?.label(category)||category:shown;const details=simple?a:null;html+=`<label class="activity"><input type="checkbox" ${ok?'checked':''} ${get('rtyg.skip.'+w+'-'+d,false)?'disabled':''} data-adventure-key="planned-${w}-${d}-${i}" onchange="RTYGAdventures.complete(this,${w},${d},${i},'${category||''}')"><div class="${ok?'done':''}"><b>${esc(title)}</b>${simple?(details?`<div class="details">${esc(details)}</div>`:''):(d===2?'<div class="details">10–15 min inlopen + kern + uitlopen · max. 60 min</div>':'')}</div></label>`});if(!rtygTrainingSubview){for(const moved of rtygGeneralMovesArriving(w,d)){
@@ -202,7 +203,7 @@ let d=selectedDay,acts=p[d],html=`<article class="card dayDetail"><div class="da
 <button type="button" title="Hoe is mijn tempo berekend?" aria-label="Hoe is mijn tempo berekend?" onclick="rtygToggleTool('info')">ⓘ</button>
 <button type="button" title="Garmin Connect" aria-label="Garmin Connect" onclick="rtygToggleTool('garmin')">⌚</button>
 <button type="button" class="rtyg-skip-icon" title="Training overslaan" aria-label="Training overslaan" onclick="rtygSkipTraining(${w},${d})">❌</button>
-</nav>`;if(!rtygTrainingSubview&&acts.includes('Thuis training'))html+=homeTrainingBox(w,d);if(!rtygTrainingSubview&&acts.includes('Thuis Video Training')){const videos=window.RTYGVideoLibrary?.selected('thuisvideo')||[];if(videos.length){const chosen=videos[((w-1)*7+d)%videos.length];html+='<div class="strengthSuggestions">'+videoExerciseCard({...chosen,name:chosen.title,kind:'video'})+'</div>';}else{html+='<p class="hint">Geen goedgekeurde videotraining beschikbaar in de bibliotheek.</p>';}}if(!rtygTrainingSubview&&acts.includes('Plyometrisch'))html+=plyoTrainingBox(w,d);if(rtygTrainingSubview==='move')html+=rtygTrainingToolPanel('move',isTempoDay(w,d)?tempoMoveBox(w,d):rtygGeneralMoveBox(w,d));let rp=get(replanKey(w,2),null);if(!rtygTrainingSubview&&rp&&rp.target===d&&d!==2){let tempo=selectedRun(w,2,plan(w)[2][0]);html+=`<div class="activity replannedActivity"><div><b>${esc(tempo)}</b><div class="details">Herpland vanaf woensdag · deze tempoloop moet nog worden uitgevoerd</div></div></div>`;}if(isTempoDay(w,d)&&rtygTrainingSubview==='swap')html+=rtygTrainingToolPanel('swap',alternativeBox(w,d));if(rtygTrainingSubview==='result')html+=rtygTrainingToolPanel('result',rtygDistanceResultFields(w,d)+`<div class="rtyg-eval-garmin"><button type="button" class="secondary" aria-expanded="false" onclick="rtygToggleEvaluationGarmin(this)">⌚ Garmin Connect openen</button><div data-rtyg-garmin-slot hidden></div></div>`+(isTempoDay(w,d)?trainingResultBox(w,d):''));if(!rtygTrainingSubview&&acts.some(a=>/^Kracht(?: |$)/i.test(String(a)))){let kind='kracht',suggestions=strengthSuggestions(kind,w,d);html+=`<div class="hint">Kracht · ${suggestions.length} voorgestelde oefeningen</div><div class="strengthSuggestions">${selectedWorkoutMode('kracht',w,d)==='videos'?'':suggestions.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${x.img?`<img src="${x.img}" alt="Illustratie van ${x.name}" loading="lazy">`:''}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><span class="setsBadge">${x.sets}</span></div><span class="exerciseType">${x.type}</span><p class="exerciseFocus">${x.focus}</p><p>${x.how}</p><details><summary>Techniektips</summary><ul>${x.tips.map(t=>`<li>${t}</li>`).join('')}</ul></details></div></article>`).join('')}${selectedWorkoutMode('kracht',w,d)==='videos'?exerciseVideos('kracht',w,d):''}</div>`;let strength=get(`str-${w}-${d}`,[]);strength.forEach((x,i)=>html+=strengthNote(x,w,d,i));html+=strengthForm(w,d)}html+=`</article>`;
+</nav>`;if(!rtygTrainingSubview&&acts.includes('Thuis training'))html+=rtygExerciseVariantNotice('thuis',w,d)+homeTrainingBox(w,d);if(!rtygTrainingSubview&&acts.includes('Thuis Video Training')){html+=rtygExerciseVariantNotice('thuisvideo',w,d);const videos=window.RTYGVideoLibrary?.selected('thuisvideo')||[];if(videos.length){const chosen=videos[(((w-1)*7+d)+rtygExerciseVariant('thuisvideo',w,d))%videos.length];html+='<div class="strengthSuggestions">'+videoExerciseCard({...chosen,name:chosen.title,kind:'video'})+'</div>';}else{html+='<p class="hint">Geen goedgekeurde videotraining beschikbaar in de bibliotheek.</p>';}}if(!rtygTrainingSubview&&acts.includes('Plyometrisch'))html+=rtygExerciseVariantNotice('plyometrisch',w,d)+plyoTrainingBox(w,d);if(rtygTrainingSubview==='move')html+=rtygTrainingToolPanel('move',isTempoDay(w,d)?tempoMoveBox(w,d):rtygGeneralMoveBox(w,d));let rp=get(replanKey(w,2),null);if(!rtygTrainingSubview&&rp&&rp.target===d&&d!==2){let tempo=selectedRun(w,2,plan(w)[2][0]);html+=`<div class="activity replannedActivity"><div><b>${esc(tempo)}</b><div class="details">Herpland vanaf woensdag · deze tempoloop moet nog worden uitgevoerd</div></div></div>`;}if(rtygTrainingSubview==='swap')html+=rtygTrainingToolPanel('swap',isTempoDay(w,d)?alternativeBox(w,d):rtygExerciseAlternativeBox(w,d,acts));if(rtygTrainingSubview==='result')html+=rtygTrainingToolPanel('result',rtygDistanceResultFields(w,d)+`<div class="rtyg-eval-garmin"><button type="button" class="secondary" aria-expanded="false" onclick="rtygToggleEvaluationGarmin(this)">⌚ Garmin Connect openen</button><div data-rtyg-garmin-slot hidden></div></div>`+(isTempoDay(w,d)?trainingResultBox(w,d):''));if(!rtygTrainingSubview&&acts.some(a=>/^Kracht(?: |$)/i.test(String(a)))){let kind='kracht',suggestions=strengthSuggestions(kind,w,d);html+=rtygExerciseVariantNotice('kracht',w,d);html+=`<div class="hint">Kracht · ${suggestions.length} voorgestelde oefeningen</div><div class="strengthSuggestions">${selectedWorkoutMode('kracht',w,d)==='videos'?'':suggestions.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${x.img?`<img src="${x.img}" alt="Illustratie van ${x.name}" loading="lazy">`:''}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><span class="setsBadge">${x.sets}</span></div><span class="exerciseType">${x.type}</span><p class="exerciseFocus">${x.focus}</p><p>${x.how}</p><details><summary>Techniektips</summary><ul>${x.tips.map(t=>`<li>${t}</li>`).join('')}</ul></details></div></article>`).join('')}${selectedWorkoutMode('kracht',w,d)==='videos'?exerciseVideos('kracht',w,d):''}</div>`;let strength=get(`str-${w}-${d}`,[]);strength.forEach((x,i)=>html+=strengthNote(x,w,d,i));html+=strengthForm(w,d)}html+=`</article>`;
 if(rtygTrainingSubview){trainingDays.innerHTML=overview+html;return;}
 let extras=get(extraDayKey(w,d),[]);
 html+=`<article class="card extraCard"><div class="dayhead"><h3>＋ Extra activiteiten</h3><span class="pill">week ${w}</span></div>
@@ -543,3 +544,75 @@ function rtygToggleEvaluationGarmin(button){
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
+
+// Exercise-only alternatives. Tempo/interval alternatives are deliberately untouched.
+function rtygExerciseAlternativeKind(acts){
+ const joined=(acts||[]).join(' ').toLowerCase();
+ if(joined.includes('plyometrisch'))return 'plyometrisch';
+ if(joined.includes('thuis video training'))return 'thuisvideo';
+ if(joined.includes('thuis training'))return 'thuis';
+ if(/kracht/.test(joined))return 'kracht';
+ if(/wandelen|wandeling/.test(joined))return 'wandelen';
+ if(/fietsen|fiets|wielrennen/.test(joined))return 'fietsen';
+ return null;
+}
+function rtygExerciseVariantKey(kind,w,d){return 'rtyg.exercise.alt.'+kind+'.'+w+'.'+d}
+function rtygExerciseVariant(kind,w,d){
+ const v=get(rtygExerciseVariantKey(kind,w,d),0);const n=Number(v);
+ return Number.isInteger(n)&&n>=0&&n<=20?n:0;
+}
+function rtygExerciseVariantNotice(kind,w,d){return rtygExerciseVariant(kind,w,d)>0?'<p class="hint">✅ Gekozen alternatief: andere oefeningen uit je trainingsbibliotheek.</p>':''}
+function rtygExerciseAlternativeBox(w,d,acts){
+ const kind=rtygExerciseAlternativeKind(acts);
+ if(!kind)return '<p>Voor deze training zijn nog geen oefenalternatieven beschikbaar.</p>';
+ const variant=rtygExerciseVariant(kind,w,d);
+ if(kind==='wandelen'||kind==='fietsen')return rtygEnduranceAlternativeBox(kind,w,d,acts);
+ const poolSize=kind==='thuisvideo'?(window.RTYGVideoLibrary?.selected('thuisvideo')||[]).length:
+ kind==='plyometrisch'?enabledExercises('plyometrisch',PLYO_EXERCISES).length:
+ kind==='thuis'?enabledExercises('thuis',HOME_EXERCISES).length:
+ enabledExercises('kracht',[...LEG_CORE_EXERCISES,...CHEST_ARM_EXERCISES,...CORE_EXERCISES]).length;
+ if(poolSize<2)return '<p>Er zijn onvoldoende goedgekeurde oefeningen om een alternatief samen te stellen. Voeg eerst meer oefeningen toe aan de bibliotheek.</p>';
+ const label=kind==='plyometrisch'?'plyometrische oefeningen':kind==='kracht'?'krachtoefeningen':kind==='thuisvideo'?'thuisvideo’s':'thuisoefeningen';
+ return `<div class="tempoCoachInfo"><h4>Alternatieve training</h4><p>Kies een andere samenstelling van ${label}. De oorspronkelijke training en je planning blijven behouden. Alleen de voorgestelde oefeningen veranderen.</p><p>${variant?'Er is momenteel een alternatief geselecteerd.':'Je gebruikt momenteel de standaardtraining.'}</p><button type="button" class="primary" onclick="rtygChooseExerciseAlternative('${kind}',${w},${d})">🔄 Andere oefeningen plannen</button> ${variant?`<button type="button" class="secondary" onclick="rtygRestoreExerciseAlternative('${kind}',${w},${d})">Oorspronkelijke oefeningen herstellen</button>`:''}</div>`;
+}
+function rtygChooseExerciseAlternative(kind,w,d){
+ const current=rtygExerciseVariant(kind,w,d);
+ const next=current>=20?1:current+1;
+ set(rtygExerciseVariantKey(kind,w,d),next);
+ rtygTrainingSubview=null;renderTraining();
+ window.RTS40Sync?.uploadNow?.().catch(console.warn);
+}
+function rtygRestoreExerciseAlternative(kind,w,d){
+ set(rtygExerciseVariantKey(kind,w,d),0);
+ rtygTrainingSubview=null;renderTraining();
+ window.RTS40Sync?.uploadNow?.().catch(console.warn);
+}
+
+// Walking and cycling alternatives change the prescribed session, not the activity count.
+// Choices are advisory and retain the original distance/duration unless user explicitly chooses a variant.
+function rtygEnduranceAlternatives(kind){return kind==='wandelen'?
+ [
+  {name:'Rustige wandeling',detail:'Wandel in ontspannen praattempo op vlak terrein. Houd ongeveer de geplande tijd aan.'},
+  {name:'Natuurwandeling',detail:'Wandel op een afwisselende route, zonder hoge intensiteit. Houd ongeveer de geplande tijd aan.'},
+  {name:'Wandeling in twee blokken',detail:'Verdeel de geplande wandeltijd over twee rustige blokken met een korte pauze.'}
+ ]:[
+  {name:'Rustige fietstocht',detail:'Fiets in een comfortabel praattempo. Houd ongeveer de geplande tijd aan.'},
+  {name:'Fietsen op vlak terrein',detail:'Kies een vlakke route en houd de inspanning gelijkmatig en licht.'},
+  {name:'Fietstocht met korte pauze',detail:'Verdeel de geplande fietstijd in twee gelijkmatige blokken met een korte pauze.'}
+ ];}
+function rtygEnduranceAlternativeBox(kind,w,d,acts){
+ const options=rtygEnduranceAlternatives(kind);
+ const selected=rtygExerciseVariant(kind,w,d);
+ return `<div class="tempoCoachInfo"><h4>Alternatieve ${kind==='wandelen'?'wandeling':'fietstraining'}</h4><p>Een andere invulling met vergelijkbare rustige belasting. De geplande training en het aantal trainingen blijven gelijk.</p>${options.map((x,i)=>`<article class="activity" style="margin:8px 0;padding:12px"><b>${esc(x.name)}</b><p>${esc(x.detail)}</p><button type="button" class="secondary" onclick="rtygSelectEnduranceAlternative('${kind}',${w},${d},${i+1})">${selected===i+1?'✓ Geselecteerd':'Dit alternatief kiezen'}</button></article>`).join('')}${selected?`<button type="button" class="secondary" onclick="rtygRestoreExerciseAlternative('${kind}',${w},${d})">Oorspronkelijke training herstellen</button>`:''}</div>`;
+}
+function rtygSelectEnduranceAlternative(kind,w,d,variant){
+ if(!['wandelen','fietsen'].includes(kind)||!Number.isInteger(variant)||variant<1||variant>3)return;
+ set(rtygExerciseVariantKey(kind,w,d),variant);
+ rtygTrainingSubview=null;renderTraining();window.RTS40Sync?.uploadNow?.().catch(console.warn);
+}
+function rtygEnduranceAlternativeNotice(w,d,acts){
+ const kind=rtygExerciseAlternativeKind(acts);if(kind!=='wandelen'&&kind!=='fietsen')return '';
+ const selected=rtygExerciseVariant(kind,w,d);if(!selected)return '';
+ const option=rtygEnduranceAlternatives(kind)[selected-1];
+ return option?`<div class="hint" role="status"><b>✅ Gekozen alternatief: ${esc(option.name)}</b><p>${esc(option.detail)}</p></div>`:'';
+}
