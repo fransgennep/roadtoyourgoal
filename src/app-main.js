@@ -340,7 +340,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.que
 
 
 (()=>{if(document.getElementById('rtyg-native-training-style'))return;const style=document.createElement('style');style.id='rtyg-native-training-style';style.textContent=`
-#trainingDays .rtyg-native-actions{display:inline-flex;gap:6px;margin:10px 0 0 0;align-items:center;flex-wrap:wrap}
+#trainingDays .rtyg-native-actions{display:none!important}
 #trainingDays .rtyg-native-action{border:1px solid #d6e4e9;background:#f7fafb;border-radius:9px;width:34px;height:32px;padding:0;cursor:pointer;font-size:16px}
 #trainingDays .rtyg-native-panel{background:#fff;border:1px solid #d7e5ec;border-radius:14px;padding:16px;margin:14px 0}
 #trainingDays .rtyg-native-panel-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
