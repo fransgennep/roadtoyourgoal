@@ -4,7 +4,7 @@
  const protectedKey=k=>k.startsWith('sb-')||k===ACTIVE||k.startsWith(BACKUP);
  function clearLocal(){for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&!protectedKey(k))localStorage.removeItem(k)}}
  async function session(){const {data,error}=await roadToSub40Supabase.client.auth.getSession();if(error)throw error;return data.session}
- const isResultKey=k=>/^(act-|result-|test-|tempo-feedback-)/.test(k);
+ const isResultKey=k=>/^(act-|rtyg\.skip\.|result-|test-|tempo-feedback-)/.test(k);
  const isPrefKey=k=>/^(run-alt-|replan-|progress-weight-|rtyg\.tempo)/.test(k)||k==='rtyg.showTestsForAllGoals.v1'||k==='rtyg.adventures.v1'||k==='rtyg.frozenPlan.v1'||k==='rtyg.profileConfigured.v1';
  function collectState(){const state=RTS40State.get(),results={...(state.results||{})},preferences={...(state.preferences||{})};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k)continue;if(isResultKey(k))results[k]=localStorage.getItem(k);else if(isPrefKey(k))preferences[k]=localStorage.getItem(k)}return {...state,results,preferences}}
  function snapshot(){return JSON.stringify(collectState())}
@@ -83,7 +83,7 @@
   // Never upload this empty profile over any existing cloud record.
   if(!state?.profile?.startDate){
     const results=state?.results||{};
-    const hasActivity=Object.entries(results).some(([key,value])=>/^(act-|result-|test-|tempo-feedback-)/.test(key)&&value!==null&&value!==false&&value!=='false'&&value!=='null'&&value!=='');
+    const hasActivity=Object.entries(results).some(([key,value])=>/^(act-|rtyg\.skip\.|result-|test-|tempo-feedback-)/.test(key)&&value!==null&&value!==false&&value!=='false'&&value!=='null'&&value!=='');
     if(hasActivity)throw new Error('Er zijn lokale activiteiten zonder volledig profiel. Uitloggen is gestopt om gegevensverlies te voorkomen.');
     saveUserBackup(x.user.id);
     return true;
