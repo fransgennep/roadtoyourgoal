@@ -282,6 +282,7 @@ function setExtraCompleted(w,d,i,completed){
  if(!items[i])return;
  items[i].completed=!!completed;
  set(k,items);
+ window.dispatchEvent(new Event('rtyg:skip-changed'));
  window.RTYGRewards?.draw?.();
  window.RTS40Sync?.uploadNow?.().catch(console.error);
 }
