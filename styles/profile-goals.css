@@ -151,3 +151,5 @@
  .pg-actions{margin:8px 0 0!important;padding:8px 0!important}
 }
 @media(max-width:380px){.pg-basics .pg-grid,.pg-running-grid{grid-template-columns:1fr!important}}
+
+#pgModal input[name="pr10k"]::placeholder{color:#b6c0c9!important;opacity:.65!important}
