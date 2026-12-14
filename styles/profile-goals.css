@@ -121,3 +121,33 @@
  .pg-weekplanning p,.pg-running p{margin:3px 0 7px!important;font-size:11px!important;line-height:1.35!important}
  .pg-actions{margin-top:7px!important}
 }
+
+/* Compact profile V1: scoped to the profile modal, no behavior changes. */
+.pg-modal{padding:8px!important}
+.pg-card{max-width:1080px!important;margin:6px auto!important;padding:14px 18px!important;border-radius:14px!important}
+.pg-card>h2{font-size:21px!important;margin:0 42px 9px 0!important}
+.pg-section-card{padding:9px 12px!important;margin:6px 0!important;border-radius:11px!important;box-shadow:none!important}
+.pg-section-heading{margin-bottom:6px!important;gap:6px!important;align-items:center!important}
+.pg-section-heading h3,.pg-section-card h3{font-size:15px!important;margin:0 0 3px!important}
+.pg-section-heading p,.pg-running p,.pg-weekplanning p{font-size:11px!important;line-height:1.25!important;margin:2px 0 5px!important}
+.pg-basics .pg-grid,.pg-running-grid{gap:6px 10px!important}
+.pg-card .pg-grid>.field,.pg-card .pg-running-grid>.field{gap:3px!important}
+.pg-card label{font-size:12px!important;margin:0 0 2px!important}
+.pg-card input,.pg-card select{height:33px!important;min-height:33px!important;padding:4px 8px!important;font-size:13px!important}
+.pg-card .pg-grid>.field>input,.pg-card .pg-grid>.field>select,.pg-card .pg-running-grid>.field>input,.pg-card .pg-running-grid>.field>select{height:33px!important;min-height:33px!important}
+.pg-running-grid>.field{padding:7px 9px!important;border-radius:9px!important}
+.pg-card .pg-grid>.field>.fieldHelp,.pg-card .pg-running-grid>.field>.fieldHelp{min-height:0!important;margin:0!important;font-size:10px!important;line-height:1.25!important}
+.pg-running-grid>.field:not(:has(.fieldHelp))::after{display:none!important}
+.pg-weekplanning .pg-day{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr)!important;gap:6px!important;padding:3px 7px!important;margin:3px 0!important;min-height:34px!important;border-radius:8px!important}
+.pg-weekplanning .pg-day select{min-height:30px!important;height:30px!important}
+.pg-actions{margin-top:7px!important;gap:7px!important}
+.pg-actions button{padding:7px 12px!important;min-height:34px!important}
+@media(max-width:700px){
+ .pg-modal{padding:0!important}.pg-card{margin:0!important;min-height:100vh;padding:12px!important;border-radius:0!important}
+ .pg-basics .pg-grid,.pg-running-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+ .pg-weekplanning .pg-day{grid-template-columns:75px minmax(0,1fr) minmax(0,1fr)!important;gap:5px!important}
+ .pg-weekplanning .pg-day b{font-size:11px!important}
+ .pg-card input,.pg-card select{font-size:12px!important}
+ .pg-actions{margin:8px 0 0!important;padding:8px 0!important}
+}
+@media(max-width:380px){.pg-basics .pg-grid,.pg-running-grid{grid-template-columns:1fr!important}}

@@ -1,1 +1,8 @@
 #hr-profile-settings{margin:20px 0;padding:14px;border:1px solid #4c8090;border-radius:12px}#hr-profile-settings h3{margin:0 0 8px}#hr-profile-settings p{font-size:12px}#hr-profile-settings label{display:block;margin:9px 0 4px}#hr-profile-settings input{display:block;max-width:200px}#hr-profile-settings button{margin-top:12px;border-radius:8px;padding:9px;background:#fff;color:#123;border:1px solid #b4d3ca}.garmin-unified [data-hr-analysis]{background:#f4f8f6;border-radius:10px;padding:12px;margin:10px 0}.garmin-unified [data-hr-analysis] h4{margin:0 0 6px;font-size:14px}.garmin-unified [data-hr-analysis] p,.garmin-unified [data-hr-analysis] li{font-size:12px;line-height:1.5}.garmin-unified [data-hr-analysis] ol{padding-left:20px;margin:6px 0}
+/* Heart-rate settings fit into the compact profile grid. */
+.pg-card #hr-profile-settings{margin:6px 0!important;padding:9px 12px!important;border-radius:10px!important;background:#f5fafb!important}
+.pg-card #hr-profile-settings h3{font-size:15px!important;margin:0 0 3px!important}
+.pg-card #hr-profile-settings p{font-size:11px!important;line-height:1.3!important;margin:2px 0 6px!important}
+.pg-card #hr-profile-settings label{font-size:12px!important;margin:5px 0 2px!important}
+.pg-card #hr-profile-settings input{display:inline-block!important;width:145px!important;max-width:100%!important;height:33px!important;min-height:33px!important;padding:4px 8px!important}
+.pg-card #hr-profile-settings button{margin:7px 0 0!important;padding:6px 10px!important;min-height:32px!important;font-size:12px!important}
