@@ -62,7 +62,17 @@ function trainingDate(w,d){let start=scheduleStart();if(!start)return null;let x
 function dateLabel(w,d){let x=trainingDate(w,d);return x?x.toLocaleDateString('nl-NL',{day:'2-digit',month:'2-digit'}):''}function fullDateLabel(w,d){let x=trainingDate(w,d);return x?x.toLocaleDateString('nl-NL',{weekday:'short',day:'2-digit',month:'short'}):''}
 function isPastTrainingDay(w,d){let x=trainingDate(w,d);if(!x)return false;let today=new Date();today.setHours(0,0,0,0);x.setHours(0,0,0,0);return x<today}
 function activityForPref(type,w,isLong){if(type==='kracht')return 'Kracht';if(type==='tempoloop')return adaptiveQuality(w);if(type==='duurloop')return isLong?L[w-1]:'8 km rustig';if(type==='thuis')return 'Thuis training';if(type==='thuisvideo')return 'Thuis Video Training';if(type==='plyometrisch')return 'Plyometrisch';return 'Rust / herstel'}
-window.RTYGGetDisplayedPlan=function(w){return plan(w)};
+window.RTYGGetDisplayedPlan=function(w){
+ const original=plan(w);
+ return original.map((activities,d)=>activities.map((label,i)=>i===0?selectedRun(w,d,label):label));
+};
+window.RTYGWeekExerciseDetails=function(w,d){
+ const acts=plan(w)[d]||[];
+ if(acts.some(x=>/kracht/i.test(x)))return strengthSuggestions('kracht',w,d).map(x=>[x.name,x.sets||x.dose].filter(Boolean).join(' · '));
+ if(acts.some(x=>/plyometrisch/i.test(x)))return plyoSuggestions(w,d).map(x=>[x.name,x.dose].filter(Boolean).join(' · '));
+ if(acts.some(x=>/thuis training/i.test(x)))return homeSuggestions(w,d).map(x=>[x.name,x.dose].filter(Boolean).join(' · '));
+ return [];
+};
 function plan(w){if(window.RTS40ProfilePlan){if(!window.RTS40ProfilePlan.isActive())return Array.from({length:7},()=>[]);return window.RTS40ProfilePlan.plan(w);}let pref=get('dayPreferences',null),pref2=get('dayPreferences2',['','','','','','','']);if(!Array.isArray(pref)||pref.length!==7)return [['Kracht'],['8 km rustig'],[adaptiveQuality(w)],['Kracht'],['Rust of optioneel 5–7 km rustig'],[L[w-1]],['Rust / herstel']];if(!Array.isArray(pref2)||pref2.length!==7)pref2=['','','','','','',''];let endurance=[];for(let i=0;i<7;i++){if(pref[i]==='duurloop'||pref2[i]==='duurloop')endurance.push(i)}let lastEndurance=endurance.length?endurance[endurance.length-1]:-1;return pref.map((type,i)=>[activityForPref(type,w,i===lastEndurance)])}
 function fillWeeks(sel){for(let i=1;i<=12;i++)sel.add(new Option('Week '+i,i))}document.querySelectorAll('.weekSelect').forEach(fillWeeks);fillWeeks(foodWeek);D.forEach((x,i)=>{foodDay.add(new Option(x,i));});document.querySelector('.weekSelect').value=get('uiWeek',1);
 function stepWeek(n){let el=document.querySelector('.weekSelect');el.value=Math.max(1,Math.min((window.RTS40ProfilePlan?.weeks()||12),+el.value+n));set('uiWeek',+el.value);selectedDay=0;rtygTrainingSubview=null;renderTraining()}function stepFoodWeek(n){foodWeek.value=Math.max(1,Math.min(12,+foodWeek.value+n));renderFood()}
@@ -130,8 +140,8 @@ function strengthSuggestions(kind,w,d){const source=enabledExercises('kracht',[.
   function altKey(w,d){return `run-alt-${w}-${d}`}
   function originalRun(w,d){return plan(w)[d].find(a=>/tempo|interval|×|@/i.test(String(a||'')))||plan(w)[d][0]}
   function requestAlternative(w,d){let options=tempoAlternatives();if(!isTempoDay(w,d)||!options.length)return;let old=get(altKey(w,d),null),idx=old?((old.idx+1)%options.length):0;set(altKey(w,d),{idx,accepted:false});renderTraining()}
-  function acceptAlternative(w,d){let v=get(altKey(w,d),null);if(v){v.accepted=true;set(altKey(w,d),v);renderTraining()}}
-  function clearAlternative(w,d){localStorage.removeItem(altKey(w,d));renderTraining()}
+  function acceptAlternative(w,d){let v=get(altKey(w,d),null);if(v){v.accepted=true;set(altKey(w,d),v);window.dispatchEvent(new Event('rtyg:plan-updated'));window.RTS40Sync?.uploadNow?.().catch(console.error);renderTraining()}}
+  function clearAlternative(w,d){localStorage.removeItem(altKey(w,d));window.dispatchEvent(new Event('rtyg:plan-updated'));window.RTS40Sync?.uploadNow?.().catch(console.error);renderTraining()}
   function selectedRun(w,d,original){let v=get(altKey(w,d),null),options=tempoAlternatives();if(isTempoDay(w,d)&&v&&v.accepted&&options[v.idx]){let a=options[v.idx];return a.name+' · '+a.detail}return isTempoDay(w,d)?adjustedTempoLabel(original,w):original}
 function dayCategories(d){return (window.RTS40ProfilePlan&&RTS40ProfilePlan.categoriesForDay)?RTS40ProfilePlan.categoriesForDay(d):profileTypesForDay(d)}
 function isTempoDay(w,d){const cats=dayCategories(d);if(cats.includes('tempoloop'))return true;return plan(w)[d].some(a=>/tempo|interval|×|@/i.test(String(a||'')))}
