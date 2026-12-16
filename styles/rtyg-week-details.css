@@ -1,1 +1,12 @@
-.rtyg-week-details{margin-top:14px;padding:16px;border:1px solid #d5e5e9;border-radius:16px;background:var(--card,#fff)}.rtyg-week-detail-list{display:grid;gap:6px;margin-top:12px}.rtyg-week-detail-row{display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:12px;border:1px solid #dce7eb;border-radius:11px;background:transparent;color:inherit;cursor:pointer}.rtyg-detail-day{flex:0 0 46px;font-weight:750}.rtyg-detail-day small{display:block;font-weight:400;font-size:11px}.rtyg-detail-content{flex:1;min-width:0;overflow-wrap:anywhere}.rtyg-detail-content strong{display:block;font-size:14px}.rtyg-detail-content small{display:block;margin-top:5px;opacity:.78;font-size:12px}.rtyg-week-detail-row:focus-visible{outline:3px solid #159e81;outline-offset:2px}@media(max-width:430px){.rtyg-week-details{padding:10px}.rtyg-week-detail-row{padding:10px;gap:8px}}
+/* Same card, palette and spacing as the existing week overview. */
+.rtyg-week-details{background:#fff;color:#12324b;border:1px solid #dce9ef;border-radius:19px;padding:20px;margin:14px 0;box-shadow:none}
+.rtyg-week-details h3{font-size:1.15rem;margin:5px 0 0;color:#12324b}
+.rtyg-week-detail-list{display:grid;gap:0;margin-top:10px}
+.rtyg-week-detail-row{display:flex;align-items:center;text-align:left;gap:12px;width:100%;padding:13px 6px;border:0;border-bottom:1px solid #e4edf1;background:transparent;color:#12324b;cursor:pointer;font:inherit}
+.rtyg-week-detail-row:last-child{border-bottom:0}.rtyg-week-detail-row:hover,.rtyg-week-detail-row:focus-visible{background:#e8f6ee;border-radius:10px;outline:none}
+.rtyg-detail-day{flex:0 0 44px;color:#075d48;font-weight:750;font-size:14px}.rtyg-detail-day small{display:block;font-weight:400;font-size:11px;color:#557086}
+.rtyg-detail-content{flex:1;min-width:0;overflow-wrap:anywhere}.rtyg-detail-content strong{display:block;font-size:14px;font-weight:700}.rtyg-detail-content small{display:block;margin-top:5px;color:#557086;font-size:12px;line-height:1.45}
+.rtyg-week-detail-row>span:last-child{color:#087e60;font-size:22px}
+.rtyg-focus{cursor:pointer}.rtyg-focus-open{display:inline-block;margin-top:10px;color:#b9f5dc;font-weight:700}
+body[data-rtyg-page="week"] .rtyg-nutrition,body[data-rtyg-page="today"] .rtyg-nutrition{display:none!important}
+@media(max-width:560px){.rtyg-week-details{padding:14px}.rtyg-week-detail-row{padding:12px 3px;gap:8px}}
