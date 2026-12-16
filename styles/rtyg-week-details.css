@@ -35,3 +35,13 @@ body[data-rtyg-page="week"] #rtyg-week-page #rtyg-merged-day{display:none!import
 @media(max-width:560px){.rtyg-week-details .rtyg-week-controls{width:100%}.rtyg-week-details .rtyg-week-controls button{flex:1}.rtyg-detail-icon{flex-basis:28px;font-size:21px}}
 
 .rtyg-week-details .rtyg-today-label{display:none!important}
+
+/* Compact seven-day overview without duplicating completion icons. */
+.rtyg-week-details{padding:14px 18px;margin:8px 0}
+.rtyg-week-details .rtyg-week-detail-list{margin-top:5px}
+.rtyg-week-details .rtyg-week-detail-row{padding:8px 5px;gap:9px;min-height:56px}
+.rtyg-week-details .rtyg-week-detail-row .rtyg-detail-content small{margin-top:2px;line-height:1.25;font-size:12px}
+.rtyg-week-details .rtyg-detail-icon{flex-basis:28px;font-size:21px}
+.rtyg-week-details .rtyg-detail-day{flex-basis:37px}
+.rtyg-week-details .rtyg-detail-status{flex:0 0 22px;text-align:center}
+@media(max-width:560px){.rtyg-week-details{padding:10px}.rtyg-week-details .rtyg-week-detail-row{padding:7px 3px;gap:6px;min-height:52px}}
