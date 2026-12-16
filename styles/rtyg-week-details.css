@@ -20,3 +20,16 @@ body[data-rtyg-page="week"] #tests,
 body[data-rtyg-page="week"] #progress,
 body[data-rtyg-page="week"] #rtyg-today,
 body[data-rtyg-page="today"] .rtyg-focus{display:none!important}
+
+/* Single week card: no duplicated icon strip or separate daily card. */
+body[data-rtyg-page="week"] #rtyg-week-page .rtyg-week{display:none!important}
+body[data-rtyg-page="week"] #rtyg-week-page #rtyg-merged-day{display:none!important}
+.rtyg-week-details .rtyg-week-heading{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.rtyg-week-details .rtyg-week-controls{display:flex;gap:8px;flex-wrap:wrap}
+.rtyg-week-details .rtyg-week-controls button{border:1px solid #d7e5ec;background:#fff;color:#17334d;border-radius:11px;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer}
+.rtyg-week-details .rtyg-week-controls button:disabled{opacity:.4;cursor:default}
+.rtyg-detail-icon{flex:0 0 33px;text-align:center;font-size:24px}
+.rtyg-week-detail-row.rtyg-detail-today{background:#eaf7f0;border-radius:11px;border-left:3px solid #0eac79;padding-left:8px}
+.rtyg-today-label{display:inline-block;margin-top:4px;padding:2px 7px;border-radius:8px;background:#d4f1e1;color:#07654a;font-size:11px;font-weight:700}
+.rtyg-detail-status{font-size:22px;font-weight:800;color:#087e60}
+@media(max-width:560px){.rtyg-week-details .rtyg-week-controls{width:100%}.rtyg-week-details .rtyg-week-controls button{flex:1}.rtyg-detail-icon{flex-basis:28px;font-size:21px}}
