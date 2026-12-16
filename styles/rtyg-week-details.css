@@ -10,3 +10,13 @@
 .rtyg-focus{cursor:pointer}.rtyg-focus-open{display:inline-block;margin-top:10px;color:#b9f5dc;font-weight:700}
 body[data-rtyg-page="week"] .rtyg-nutrition,body[data-rtyg-page="today"] .rtyg-nutrition{display:none!important}
 @media(max-width:560px){.rtyg-week-details{padding:14px}.rtyg-week-detail-row{padding:12px 3px;gap:8px}}
+
+/* Keep the dashboard focused on the weekly overview and detailed planning.
+   Legacy Training and Food views remain accessible only via their dedicated routes. */
+body[data-rtyg-page="week"] #training,
+body[data-rtyg-page="week"] #food,
+body[data-rtyg-page="week"] #goalStats,
+body[data-rtyg-page="week"] #tests,
+body[data-rtyg-page="week"] #progress,
+body[data-rtyg-page="week"] #rtyg-today,
+body[data-rtyg-page="today"] .rtyg-focus{display:none!important}
