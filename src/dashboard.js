@@ -91,6 +91,18 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
    const achievements=document.createElement('section');achievements.id='rtyg-achievements';achievements.className='rtyg-page';achievements.innerHTML='<div class="rtyg-section-heading"><span class="rtyg-eyebrow">JOUW REIS</span><h2>🏆 Mijn prestaties</h2><p>Elke afgeronde activiteit brengt je dichter bij Goal Master.</p></div>';weekPage.after(achievements);
  const rewards=document.querySelector('#rtyg-rewards');if(rewards){achievements.append(rewards);rewards.querySelector('#rtyg-level-roadmap')?.removeAttribute('hidden')}
  nav.querySelectorAll('button[data-page]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.page==='more'){const menu=nav.querySelector('.rtyg-more');updateTestsMenu();menu.hidden=!menu.hidden;return}nav.querySelector('.rtyg-more').hidden=true;switchPage(b.dataset.page)}));
+  // Close the popup when clicking outside the menu or pressing Escape.
+  const moreMenu=nav.querySelector('.rtyg-more');
+  const menuToggle=nav.querySelector('[data-page="more"]');
+  document.addEventListener('pointerdown',event=>{
+    if(moreMenu.hidden)return;
+    if(moreMenu.contains(event.target)||menuToggle.contains(event.target))return;
+    moreMenu.hidden=true;
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||moreMenu.hidden)return;
+    moreMenu.hidden=true;menuToggle.focus();
+  });
  window.RTYGMenuFeedback=function(message){
   let notice=document.getElementById('rtyg-menu-feedback');
   if(!notice){notice=document.createElement('div');notice.id='rtyg-menu-feedback';notice.setAttribute('role','status');notice.style.cssText='position:fixed;z-index:20000;bottom:24px;left:50%;transform:translateX(-50%);background:#17334d;color:white;padding:12px 18px;border-radius:12px;box-shadow:0 8px 25px #0004;max-width:90vw';document.body.append(notice)}
