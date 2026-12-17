@@ -105,7 +105,6 @@ function plannedTrainingContext(){
  return {label,category,kind,distance};
 }
 function addAnalysisLine(parent,label,text){const p=document.createElement('p');const strong=document.createElement('strong');strong.textContent=label+' ';p.append(strong,document.createTextNode(text));parent.append(p)}
-const RTYG_CONTEXT_OPTIONS=[['snow','Sneeuw / gladheid'],['hills','Veel hoogtemeters'],['wind','Veel wind'],['heat','Warmte'],['fatigue','Vermoeidheid'],['pain','Lichamelijke klachten']];
 function rtygCoachEvaluate(plan,record,hr,splits,context){
  const km=Number(record.distance_m)/1000,seconds=Number(record.duration_s);
  const distanceOK=Number.isFinite(km)&&km>0;
@@ -141,8 +140,7 @@ async function renderRatingHint(root,record,points){
  const date=selectedTrainingDate()||String(record.started_at||'').slice(0,10);
  let userId='';let maxHr=null;
  try{const {c,user}=await db();userId=user.id;const {data,error}=await c.from('user_heart_rate_settings').select('max_hr').maybeSingle();if(!error&&Number(data?.max_hr)>0)maxHr=Number(data.max_hr)}catch(e){console.warn('Coachinstellingen niet beschikbaar',e)}
- const key='rtyg.coach.context.v1.'+(userId||'local')+'.'+date+'.'+String(record.garmin_activity_id||'');
- let context={tags:[],note:''};try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Array.isArray(saved.tags))context={tags:saved.tags.filter(t=>RTYG_CONTEXT_OPTIONS.some(o=>o[0]===t)),note:String(saved.note||'').slice(0,500)}}catch{}
+ const context={tags:[],note:''};
  const hr=maxHr?analyzeHeartRate(points,maxHr):null;
  if(maxHr)renderZoneTime(root,points,root._garminExtra,maxHr);
  const splits=Array.isArray(root._garminExtra?.split_data)?root._garminExtra.split_data:[];
@@ -156,14 +154,7 @@ async function renderRatingHint(root,record,points){
  const details=document.createElement('details');details.style.marginTop='12px';const summary=document.createElement('summary');summary.textContent='Waarom deze beoordeling?';summary.style.cursor='pointer';details.append(summary);
  const list=document.createElement('ul');evaluation.reasons.forEach(r=>{const li=document.createElement('li');li.textContent=r;list.append(li)});if(!evaluation.reasons.length){const li=document.createElement('li');li.textContent='Niet genoeg betrouwbare meetgegevens voor een onderbouwd intensiteitsoordeel.';list.append(li)}details.append(list);
  const caution=document.createElement('p');caution.textContent='Dit is een indicatie, geen medische beoordeling. HRmax-zones zijn benaderingen. Bij tempo en interval zijn afzonderlijke werk- en herstelblokken nog niet gevalideerd.';details.append(caution);section.append(details);
- const form=document.createElement('fieldset');form.style.cssText='margin-top:14px;border:1px solid #c9ded4;border-radius:12px;padding:12px';const legend=document.createElement('legend');legend.textContent='Omstandigheden (optioneel)';form.append(legend);
- const options=document.createElement('div');options.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
- for(const [id,label] of RTYG_CONTEXT_OPTIONS){const wrap=document.createElement('label');wrap.style.cssText='display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid #cbded5;border-radius:9px;font-size:13px';const input=document.createElement('input');input.type='checkbox';input.value=id;input.checked=context.tags.includes(id);wrap.append(input,document.createTextNode(label));options.append(wrap)}form.append(options);
- const note=document.createElement('textarea');note.value=context.note;note.maxLength=500;note.placeholder='Bijv. sneeuw, heuvelachtig parcours, voelde zwaarder dan normaal';note.setAttribute('aria-label','Toelichting omstandigheden');note.style.cssText='display:block;width:100%;box-sizing:border-box;min-height:65px;margin-top:10px';form.append(note);
- const save=document.createElement('button');save.type='button';save.textContent='Omstandigheden opslaan';save.className='secondary';save.style.marginTop='8px';form.append(save);
- const status=document.createElement('p');status.setAttribute('role','status');form.append(status);section.append(form);
- save.addEventListener('click',()=>{const tags=[...options.querySelectorAll('input:checked')].map(x=>x.value);context={tags,note:note.value.trim().slice(0,500)};try{localStorage.setItem(key,JSON.stringify(context));status.textContent='✓ Op dit apparaat opgeslagen.';advice.replaceChildren(ab,document.createTextNode(rtygCoachEvaluate(plan,record,hr,splits,context).advice))}catch(e){status.textContent='Opslaan mislukt: '+e.message}});
- const foot=document.createElement('p');foot.style.fontSize='12px';foot.textContent='Jouw ervaring blijft leidend. Deze analyse vult geen resultaat of XP automatisch in. Omstandigheden worden voorlopig alleen op dit apparaat bewaard.';section.append(foot);
+ const foot=document.createElement('p');foot.style.fontSize='12px';foot.textContent='Jouw ervaring blijft leidend. Deze analyse vult geen resultaat of XP automatisch in.';section.append(foot);
 }
 function renderSaved(root,record,extra){root._selected=record;const summary=$(root,'[data-unified-summary]');summary.hidden=false;summary.innerHTML='<strong>'+esc(record.activity_name)+'</strong><span>'+new Date(record.started_at).toLocaleDateString('nl-NL')+'</span><div class="gu-metrics"><div><b>'+(record.distance_m!=null?(record.distance_m/1000).toFixed(2)+' km':'–')+'</b><small>Afstand</small></div><div><b>'+sec(record.duration_s)+'</b><small>Tijd</small></div><div><b>'+sec(record.average_pace_s_per_km)+'/km</b><small>Tempo</small></div><div><b>'+(record.average_hr??'–')+' bpm</b><small>Gem. hartslag</small></div></div>';
 root._garminExtra=extra;const pts=Array.isArray(extra?.route_points)?extra.route_points:[];
