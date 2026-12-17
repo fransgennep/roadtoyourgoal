@@ -5,7 +5,7 @@
  function clearLocal(){for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&!protectedKey(k))localStorage.removeItem(k)}}
  async function session(){const {data,error}=await roadToSub40Supabase.client.auth.getSession();if(error)throw error;return data.session}
  const isResultKey=k=>/^(act-|rtyg\.skip\.|result-|test-|tempo-feedback-)/.test(k);
- const isPrefKey=k=>/^(run-alt-|replan-|progress-weight-|rtyg\.tempo)/.test(k)||k==='rtyg.showTestsForAllGoals.v1'||k==='rtyg.adventures.v1'||k==='rtyg.frozenPlan.v1'||k==='rtyg.profileConfigured.v1';
+ const isPrefKey=k=>/^(extra-activity-\d{4}-\d{2}-\d{2}$|run-alt-|replan-|progress-weight-|rtyg\.tempo)/.test(k)||k==='rtyg.showTestsForAllGoals.v1'||k==='rtyg.adventures.v1'||k==='rtyg.frozenPlan.v1'||k==='rtyg.profileConfigured.v1';
  function collectState(){const state=RTS40State.get(),results={...(state.results||{})},preferences={...(state.preferences||{})};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k)continue;if(isResultKey(k))results[k]=localStorage.getItem(k);else if(isPrefKey(k))preferences[k]=localStorage.getItem(k)}return {...state,results,preferences}}
  function snapshot(){return JSON.stringify(collectState())}
 
@@ -32,8 +32,12 @@
    const localTime=Date.parse(local.updatedAt||0)||0;
    // Cloud wins on account switch or when local data are older. Never upload on login over a newer cloud record.
    if(switched||!local?.profile?.startDate||cloudTime>=localTime){
+    const unsyncedExtras={};
+    if(!switched){for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(/^extra-activity-\d{4}-\d{2}-\d{2}$/.test(key) && !(key in (cloud.preferences||{})))unsyncedExtras[key]=localStorage.getItem(key)}}
     clearLocal();localStorage.setItem(ACTIVE,uid);
-    RTS40State.importState(cloud);saveUserBackup(uid);imported=true;
+    RTS40State.importState(cloud);
+    if(!switched&&Object.keys(unsyncedExtras).length){const preferences={...(RTS40State.get().preferences||{}),...unsyncedExtras};RTS40State.update('preferences',preferences);for(const [key,value] of Object.entries(unsyncedExtras))localStorage.setItem(key,value)}
+    saveUserBackup(uid);imported=true;
    }
   }
   ready=true;last=snapshot();window.RTYGPlanHydration='ready';window.dispatchEvent(new Event('rtyg:sync-ready'));
@@ -94,4 +98,49 @@
   return true;
  }};
  window.addEventListener('load',()=>setTimeout(()=>start().catch(error=>{console.error(error);window.RTYGPlanHydration='error';window.dispatchEvent(new CustomEvent('rtyg:sync-error',{detail:error?.message||'Onbekende fout'}));}),300));
+})();
+
+(()=>{'use strict';
+const isExtraKey=k=>/^extra-activity-\d{4}-\d{2}-\d{2}$/.test(k);
+const read=k=>{try{const v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[]}catch{return []}};
+const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function store(key,items){
+ localStorage.setItem(key,JSON.stringify(items));
+ if(window.RTS40State){const state=RTS40State.get();RTS40State.update('preferences',{...(state.preferences||{}),[key]:JSON.stringify(items)})}
+ window.dispatchEvent(new Event('rtyg:plan-updated'));
+ return window.RTS40Sync?.uploadNow?.()||Promise.resolve(false);
+}
+const originalAdd=window.addExtraFromLibrary;
+if(typeof originalAdd==='function')window.addExtraFromLibrary=async function(w,d){
+ const type=document.querySelector('#extraLibraryType')?.value;
+ if(type!=='kracht')return originalAdd(w,d);
+ const key=extraDayKey(w,d),existing=read(key);
+ const pool=extraLibraryItems('kracht').filter(x=>x.kind==='exercise'||x.kind==='video');
+ const requested=Number(window.RTYGExerciseSettings?.count?.('kracht',3));
+ const count=Number.isInteger(requested)?Math.max(1,Math.min(30,requested)):3;
+ if(!pool.length){alert('Geen goedgekeurde krachtoefeningen beschikbaar.');return}
+ // Stable deterministic selection, unique by name, saved as one workout with multiple exercises.
+ const unique=pool.filter((x,i)=>pool.findIndex(y=>y.name===x.name)===i);
+ let seed=((Number(w)*73856093)^(Number(d)*19349663)^(existing.length*83492791))>>>0;
+ const shuffled=unique.slice();for(let i=shuffled.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const j=seed%(i+1);[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}
+ const chosen=shuffled.slice(0,Math.min(count,shuffled.length));
+ const exercises=chosen.map(x=>({name:x.name,note:x.note||'',kind:x.kind,videoId:x.id||null,videoUrl:x.youtube_url||''}));
+ existing.push({name:'Kracht',note:exercises.map(x=>x.name).join(' · '),libraryType:'kracht',libraryKind:'exercise-group',exercises,completed:false});
+ const button=document.querySelector('#weekly-extra-library button');if(button)button.disabled=true;
+ try{await store(key,existing)}catch(error){console.error('Extra training synchroniseren mislukt',error);window.RTYGMenuFeedback?.('Training lokaal bewaard; synchronisatie mislukt. Controleer de verbinding.')}finally{if(button)button.disabled=false}
+ renderTraining();
+};
+const originalRender=window.renderExtraTrainingCard;
+if(typeof originalRender==='function')window.renderExtraTrainingCard=function(w,d,i,x){
+ const base=originalRender(w,d,i,x);
+ if(!Array.isArray(x.exercises)||!x.exercises.length)return base;
+ const summary=x.exercises.map((ex,n)=>`<li><strong>${n+1}. ${safe(ex.name)}</strong>${ex.note?`<small> ${safe(ex.note)}</small>`:''}</li>`).join('');
+ // Avoid duplicating the list in the saved note, while retaining original checkbox/removal behavior.
+ return base.replace(/<\/section>\s*$/,`<ol class="rtyg-extra-exercises">${summary}</ol></section>`);
+};
+// Keep the saved extra workout visible when reopening the day. The add controls stay collapsible.
+const host=document.getElementById('trainingDays');
+function reveal(){if(!host)return;const detail=host.querySelector('.extraCard.rtyg-new-training');if(!detail)return;const week=Number(document.querySelector('.weekSelect')?.value),day=[...host.querySelectorAll('.weekDay')].findIndex(x=>x.classList.contains('active'));if(day<0||!Number.isFinite(week))return;try{if(read(extraDayKey(week,day)).length)detail.open=true}catch{}}
+if(host){let pending=false;new MutationObserver(()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;reveal()})}).observe(host,{childList:true});reveal()}
+const style=document.createElement('style');style.textContent='.rtyg-extra-exercises{margin:10px 0 8px;padding-left:22px;color:#17364c;font-size:13px;line-height:1.6}.rtyg-extra-exercises li{margin:5px 0}.rtyg-extra-exercises small{display:block;color:#5e7788}';document.head.append(style);
 })();
