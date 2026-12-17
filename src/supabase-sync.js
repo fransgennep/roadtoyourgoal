@@ -5,7 +5,7 @@
  function clearLocal(){for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&!protectedKey(k))localStorage.removeItem(k)}}
  async function session(){const {data,error}=await roadToSub40Supabase.client.auth.getSession();if(error)throw error;return data.session}
  const isResultKey=k=>/^(act-|rtyg\.skip\.|result-|test-|tempo-feedback-)/.test(k);
- const isPrefKey=k=>/^(extra-activity-\d{4}-\d{2}-\d{2}$|run-alt-|replan-|progress-weight-|rtyg\.tempo)/.test(k)||k==='rtyg.showTestsForAllGoals.v1'||k==='rtyg.adventures.v1'||k==='rtyg.frozenPlan.v1'||k==='rtyg.profileConfigured.v1';
+ const isPrefKey=k=>/^(rtyg\.swap\.category\.|extra-activity-\d{4}-\d{2}-\d{2}$|run-alt-|replan-|progress-weight-|rtyg\.tempo)/.test(k)||k==='rtyg.showTestsForAllGoals.v1'||k==='rtyg.adventures.v1'||k==='rtyg.frozenPlan.v1'||k==='rtyg.profileConfigured.v1';
  function collectState(){const state=RTS40State.get(),results={...(state.results||{})},preferences={...(state.preferences||{})};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k)continue;if(isResultKey(k))results[k]=localStorage.getItem(k);else if(isPrefKey(k))preferences[k]=localStorage.getItem(k)}return {...state,results,preferences}}
  function snapshot(){return JSON.stringify(collectState())}
 
@@ -143,4 +143,45 @@ const host=document.getElementById('trainingDays');
 function reveal(){if(!host)return;const detail=host.querySelector('.extraCard.rtyg-new-training');if(!detail)return;const week=Number(document.querySelector('.weekSelect')?.value),day=[...host.querySelectorAll('.weekDay')].findIndex(x=>x.classList.contains('active'));if(day<0||!Number.isFinite(week))return;try{if(read(extraDayKey(week,day)).length)detail.open=true}catch{}}
 if(host){let pending=false;new MutationObserver(()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;reveal()})}).observe(host,{childList:true});reveal()}
 const style=document.createElement('style');style.textContent='.rtyg-extra-exercises{margin:10px 0 8px;padding-left:22px;color:#17364c;font-size:13px;line-height:1.6}.rtyg-extra-exercises li{margin:5px 0}.rtyg-extra-exercises small{display:block;color:#5e7788}';document.head.append(style);
+})();
+
+/* Cross-category workout substitutions. The original frozen plan is never overwritten. */
+(()=>{'use strict';
+const PREFIX='rtyg.swap.category.';
+const key=(w,d)=>PREFIX+w+'.'+d;
+const read=(w,d)=>{try{return JSON.parse(localStorage.getItem(key(w,d))||'null')}catch{return null}};
+const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const options=[['duurloop','Duurloop'],['interval','Intervaltraining'],['tempoloop','Tempoloop'],['kracht','Kracht'],['wandelen','Wandelen'],['fietsen','Fietsen'],['plyometrisch','Plyometrisch'],['thuisvideo','Thuis Video Training'],['rust','Rust / herstel']];
+const difficult=t=>/interval|tempoloop/.test(t);
+const easy=t=>/duurloop|wandelen|fietsen|rust|kracht|thuisvideo/.test(t);
+function weekDay(){const w=Number(document.querySelector('.weekSelect')?.value)||1;const buttons=[...document.querySelectorAll('#trainingDays .weekDay')];return {w,d:buttons.findIndex(x=>x.classList.contains('active'))}}
+function originalLabel(w,d){return window.RTS40ProfilePlan?.plan?.(w)?.[d]?.[0]||''}
+function persist(w,d,value){const k=key(w,d);if(value)localStorage.setItem(k,JSON.stringify(value));else localStorage.removeItem(k);const state=window.RTS40State?.get?.();if(state){const preferences={...(state.preferences||{})};if(value)preferences[k]=JSON.stringify(value);else delete preferences[k];RTS40State.update('preferences',preferences)}window.RTS40Sync?.uploadNow?.().catch(console.error);window.dispatchEvent(new Event('rtyg:plan-updated'));if(typeof window.renderTraining==='function')window.renderTraining()}
+function past(w,d){try{return typeof window.isPastTrainingDay==='function'&&window.isPastTrainingDay(w,d)}catch{return false}}
+const getDisplayed=window.RTYGGetDisplayedPlan;
+if(typeof getDisplayed==='function')window.RTYGGetDisplayedPlan=function(w){const days=getDisplayed(w);return days.map((day,d)=>{const v=read(w,d);return v&&day?.length?[v.label,...day.slice(1)]:day})};
+function show(){
+ const host=document.getElementById('trainingDays');if(!host)return;
+ const {w,d}=weekDay();if(d<0)return;
+ const card=host.querySelector('.dayDetail');if(!card)return;
+ const choice=read(w,d),original=originalLabel(w,d);
+ const swap=card.querySelector('.rtyg-native-panel');
+ if(swap&&swap.textContent.includes('Andere training')&&!swap.querySelector('.rtyg-category-swap')){
+  const box=document.createElement('section');box.className='rtyg-category-swap';
+  box.innerHTML=`<h4>Andere trainingssoort</h4><p>Vervang de hoofdactiviteit. De oorspronkelijke training blijft herstelbaar.</p><label for="rtyg-category-select">Trainingssoort</label><select id="rtyg-category-select">${options.map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select><label for="rtyg-category-workout">Training uit bibliotheek</label><select id="rtyg-category-workout"></select><button type="button" data-rtyg-category-apply>Deze training kiezen</button>${choice?'<button type="button" data-rtyg-category-restore>Oorspronkelijke training herstellen</button>':''}`;
+  swap.append(box);const select=box.querySelector('#rtyg-category-select'),workout=box.querySelector('#rtyg-category-workout');
+  function fill(){const t=select.value;let pool=[];try{pool=t==='rust'?[]:window.extraLibraryItems?.(t)||[]}catch{}const names=[...new Set(pool.map(x=>x.name).filter(Boolean))];workout.innerHTML=(t==='rust'?['Rust / herstel']:names.length?names:[options.find(x=>x[0]===t)?.[1]||t]).map((n,i)=>`<option value="${i}">${escape(n)}</option>`).join('');workout._names=t==='rust'?['Rust / herstel']:names.length?names:[options.find(x=>x[0]===t)?.[1]||t]}
+  select.addEventListener('change',fill);fill();
+  box.querySelector('[data-rtyg-category-apply]').addEventListener('click',()=>{if(past(w,d))return;const t=select.value,label=workout._names[Number(workout.value)]||workout._names[0];const currentCategory=window.RTS40ProfilePlan?.categoriesForDay?.(d)?.[0]||'';if(difficult(currentCategory)&&easy(t)&&!confirm('Je vervangt een belangrijke interval- of tempotraining door een lichtere training. Je trainingsprikkel verandert. Je kunt ook een vergelijkbare training kiezen of de training verplaatsen. Toch vervangen?'))return;persist(w,d,{type:t,label,original,chosenAt:new Date().toISOString()})});
+  box.querySelector('[data-rtyg-category-restore]')?.addEventListener('click',()=>{if(!past(w,d))persist(w,d,null)});
+ }
+ if(choice){
+  let notice=card.querySelector('.rtyg-swapped-notice');if(!notice){notice=document.createElement('div');notice.className='rtyg-swapped-notice';const activity=card.querySelector('.rtyg-planned-display');activity?.after(notice)}
+  if(notice){const content=`<strong>Gekozen training: ${escape(choice.label)}</strong><small>Oorspronkelijk: ${escape(choice.original)}</small>${past(w,d)?'':`<button type="button" data-rtyg-restore-main>Herstellen</button>`}`;if(notice.innerHTML!==content)notice.innerHTML=content;}
+  notice?.querySelector('[data-rtyg-restore-main]')?.addEventListener('click',()=>persist(w,d,null));
+  if(choice.type!=='kracht')card.querySelectorAll('.strengthSuggestions,.rtyg-exercise-variant-notice').forEach(x=>x.hidden=true);
+ }
+}
+const style=document.createElement('style');style.textContent='.rtyg-category-swap{margin:14px 0;padding:15px;border:1px solid #cbdfe7;border-radius:12px;background:#f5fafc;display:grid;gap:9px}.rtyg-category-swap select{width:100%;padding:9px}.rtyg-category-swap button,.rtyg-swapped-notice button{padding:9px;border-radius:8px;border:1px solid #a9cfc3;background:#e8f5ef;color:#075d48}.rtyg-swapped-notice{margin:10px 0;padding:12px;background:#eaf7f0;border-radius:10px;display:flex;flex-direction:column;gap:6px}.rtyg-swapped-notice small{color:#567080}';document.head.append(style);
+const host=document.getElementById('trainingDays');if(host){let pending=false;new MutationObserver(()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;show()})}).observe(host,{childList:true,subtree:true});show()}
 })();
