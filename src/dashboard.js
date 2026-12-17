@@ -14,7 +14,8 @@ function weekForToday(){
  return Math.max(1,Math.min(Number(profile().weeks)||12,Math.floor((now-first)/(7*86400000))+1));
 }
 function extraIcon(x){const t=String(x?.libraryType||x?.category||x?.name||'').toLowerCase();return /kracht/.test(t)?'🏋️':/plyometr/.test(t)?'⚡':/thuisvideo|video/.test(t)?'🎬':/thuis/.test(t)?'🏠':/wandel/.test(t)?'🚶':/fiets/.test(t)?'🚴':/interval/.test(t)?'🏃':/tempo|duurloop|hardlop/.test(t)?'🏃':'🏅'}
-function categoryIcon(w,d,acts){if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0])){const x=newActivities(w,d);return x.length?extraIcon(x[0]):'💤'}const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',thuisvideo:'🎬',thuis:'🏠'})[cat]||'🏅'}
+function selectedCategory(w,d){try{const saved=JSON.parse(localStorage.getItem('rtyg.swap.category.'+w+'.'+d)||'null');return saved?.type||null}catch{return null}}
+function categoryIcon(w,d,acts){const chosen=selectedCategory(w,d);if(chosen){return ({kracht:'🏋️',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',wandelen:'🚶',fietsen:'🚴',plyometrisch:'⚡',thuisvideo:'🎬',thuis:'🏠',rust:'💤'})[chosen]||'🏅'}if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0])){const x=newActivities(w,d);return x.length?extraIcon(x[0]):'💤'}const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',thuisvideo:'🎬',thuis:'🏠'})[cat]||'🏅'}
 function shortDetail(text){return String(text||'').replace(/\s*[·|]\s*/g,' · ').slice(0,105)}
 function missed(w,d,acts){const active=acts?.some(x=>x&&!/^(rust|geen activiteit)/i.test(x));if(!active)return false;if(dayDone(w,d))return false;if(daySkipped(w,d))return true;const date=dateFor(w,d);if(!date)return false;date.setHours(0,0,0,0);const now=new Date();now.setHours(0,0,0,0);return date<now}
 
@@ -28,7 +29,7 @@ function weekTrainingSummary(w,d,acts,extras){
  const first=String(acts?.[0]||'');
  if(beforeStart(w,d)||!first)return {title:'Geen activiteit',detail:''};if(/^(rust|geen activiteit)/i.test(first)){const added=newActivities(w,d);return added.length?{title:String(added[0].name||'Training'),detail:String(added[0].note||added[0].libraryItem||'')}: {title:'Rust / herstel',detail:''};}
  const cats=window.RTS40ProfilePlan?.categoriesForDay?.(d)||[];
- const category=String(cats[0]||'').toLowerCase();
+ const category=String(selectedCategory(w,d)||cats[0]||'').toLowerCase();
  const details=extras.length?extras.join(' · '):first;
  if(/kracht/i.test(first)||category.startsWith('kracht'))return {title:'Kracht',detail:details===first?'':details};
  if(/plyometr/i.test(first)||category==='plyometrisch')return {title:'Plyometrisch',detail:details===first?'':details};
