@@ -13,28 +13,11 @@ function weekForToday(){
  const now=new Date();now.setHours(12,0,0,0);
  return Math.max(1,Math.min(Number(profile().weeks)||12,Math.floor((now-first)/(7*86400000))+1));
 }
-function extraActivityIcon(item){
- const type=String(item?.libraryType||item?.category||item?.name||'').toLowerCase();
- if(/kracht/.test(type))return '🏋️';
- if(/plyometr/.test(type))return '⚡';
- if(/thuisvideo|video/.test(type))return '🎬';
- if(/thuis/.test(type))return '🏠';
- if(/wandel/.test(type))return '🚶';
- if(/fiets|wielren/.test(type))return '🚴';
- if(/interval/.test(type))return '🏃💨';
- if(/tempo/.test(type))return '🏃⏱️';
- if(/duurloop|hardlop|rennen/.test(type))return '🏃';
- return '🏅';
-}
-function categoryIcon(w,d,acts){
- if(!acts?.length)return '';
- if(/^(rust|geen activiteit)/i.test(acts[0])){
-  const added=newActivities(w,d);
-  return added.length?extraActivityIcon(added[0]):'💤';
- }
- const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';
- return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃💨',tempoloop:'🏃⏱️',duurloop:'🏃',thuisvideo:'🎬'})[cat]||'🏃';
-}
+function extraIcon(x){const t=String(x?.libraryType||x?.category||x?.name||'').toLowerCase();return /kracht/.test(t)?'🏋️':/plyometr/.test(t)?'⚡':/thuisvideo|video/.test(t)?'🎬':/thuis/.test(t)?'🏠':/wandel/.test(t)?'🚶':/fiets/.test(t)?'🚴':/interval/.test(t)?'🏃':/tempo|duurloop|hardlop/.test(t)?'🏃':'🏅'}
+function categoryIcon(w,d,acts){if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0])){const x=newActivities(w,d);return x.length?extraIcon(x[0]):'💤'}const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',thuisvideo:'🎬',thuis:'🏠'})[cat]||'🏅'}
+function shortDetail(text){return String(text||'').replace(/\s*[·|]\s*/g,' · ').slice(0,105)}
+function missed(w,d,acts){const date=dateFor(w,d);if(!date||!acts?.some(x=>x&&!/^(rust|geen activiteit)/i.test(x)))return false;date.setHours(0,0,0,0);const now=new Date();now.setHours(0,0,0,0);return date<now&&!dayDone(w,d)&&!daySkipped(w,d)}
+
 function changeWeek(delta){const max=Math.max(1,Number(profile().weeks)||12);selectedWeek=Math.min(max,Math.max(1,selectedWeek+delta));const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(selectedWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}renderToday()}
 function openDetails(day,targetWeek=week()){const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(targetWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}switchPage('detail');const days=document.querySelectorAll('#trainingDays .weekDay');days[day]?.click();}
 function profile(){return window.RTS40ProfilePlan?.profile?.()||{}}
@@ -43,7 +26,7 @@ function newActivities(w,d){const date=dateFor(w,d);if(!date)return [];const key
 function beforeStart(w,d){const date=dateFor(w,d),start=profile().startDate?new Date(profile().startDate+'T12:00:00'):null;return !!(date&&start&&date<start)}
 function weekTrainingSummary(w,d,acts,extras){
  const first=String(acts?.[0]||'');
- if(beforeStart(w,d)||!first)return {title:'Geen activiteit',detail:''};if(/^(rust|geen activiteit)/i.test(first)){const added=newActivities(w,d);if(added.length){const chosen=added[0];return {title:String(chosen.name||chosen.libraryItem||'Training'),detail:String(chosen.note||chosen.libraryItem||'')};}return {title:'Rust / herstel',detail:''};}
+ if(beforeStart(w,d)||!first)return {title:'Geen activiteit',detail:''};if(/^(rust|geen activiteit)/i.test(first)){const added=newActivities(w,d);return added.length?{title:String(added[0].name||'Training'),detail:String(added[0].note||added[0].libraryItem||'')}: {title:'Rust / herstel',detail:''};}
  const cats=window.RTS40ProfilePlan?.categoriesForDay?.(d)||[];
  const category=String(cats[0]||'').toLowerCase();
  const details=extras.length?extras.join(' · '):first;
@@ -58,7 +41,6 @@ function weekTrainingSummary(w,d,acts,extras){
  if(/\bkm\b|duurloop|rustig|hardlop/i.test(first)||category==='duurloop')return {title:'Duurloop',detail:first};
  return {title:first,detail:extras.join(' · ')};
 }
-function dayMissed(w,d){const date=dateFor(w,d),acts=plan(w)?.[d]||[];if(!date||!acts.some(a=>a&&!/^(rust|geen activiteit)/i.test(a)))return false;const now=new Date();now.setHours(0,0,0,0);date.setHours(0,0,0,0);if(date>=now)return false;return acts.some((a,i)=>a&&!/^(rust|geen activiteit)/i.test(a)&&!JSON.parse(localStorage.getItem(`act-${w}-${d}-${i}`)||'false')&&!localStorage.getItem('rtyg.general.move.'+w+'-'+d+'-'+i));}
 function daySkipped(w,d){const key='rtyg.skip.'+w+'-'+d;const v=window.RTS40State?.get()?.results?.[key];return v==='true'||v===true||localStorage.getItem(key)==='true'}
 function dayDone(w,d){try{return JSON.parse(localStorage.getItem(`act-${w}-${d}-0`)||'false')===true}catch{return false}}
 function goal(){return ({fitness:'Fitter worden',distance:'Hardloopafstand',finish:'Hardloopafstand',time:'Sneller worden'})[profile().goalType]||'Mijn doel'}
@@ -89,7 +71,7 @@ function renderToday(){const host=document.getElementById('rtyg-today');if(!host
  <article class="rtyg-focus"><span class="rtyg-eyebrow">GEPLANDE WORKOUT · ${safe(DAYS[d])} ${safe(dayLabel(weekForToday(),d))}</span><h3>${activity?safe(activity):'Geen activiteit gepland'}</h3><p>${activity?(dayDone(currentWeek,d)?'✅ Afgerond. Goed gedaan!':'Bekijk je training en registreer je resultaat.'):'Een dag zonder geplande training hoort er ook bij.'}</p>${activity?'<span class="rtyg-focus-open">Tik om training te bekijken ›</span>':''}</article>
  <article class="rtyg-compact-rewards"><div><span class="rtyg-eyebrow">JOUW VOORTGANG</span><h3>${safe(level?.icon||'🌱')} Level ${levelNo}: ${safe(level?.name||'Beginner')}</h3><p>⭐ ${rewards.xp} XP ${next?'· Nog '+(next.xp-rewards.xp)+' XP tot '+safe(next.name):'· Hoogste level!'}</p></div><button id="rtyg-open-rewards">🏆 Mijn prestaties</button><div class="rtyg-mini-progress"><span style="width:${progress}%"></span></div></article>
  <article class="rtyg-week"><div class="rtyg-week-heading"><div><span class="rtyg-eyebrow">MIJN WEEK · WEEK ${w}</span><h3>${done} van ${total} activiteiten afgerond</h3></div><div class="rtyg-week-controls"><button id="rtyg-prev-week" ${w<=1?'disabled':''}>‹ Vorige week</button><button id="rtyg-next-week" ${w>=Math.max(1,Number(profile().weeks)||12)?'disabled':''}>Volgende week ›</button></div></div>
- <div class="rtyg-week-grid">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const empty=!acts.length;const rest=!empty&&/^(rust|geen activiteit)/i.test(acts[0]);return `<button class="${i===d?'current':''}" data-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}, ${empty?'geen activiteit':rest?(newActivities(w,i).length?safe(newActivities(w,i)[0].name||'Training'):'rust'):safe(acts[0])}"><b>${name}</b><small class="rtyg-day-date">${safe(dayLabel(w,i))}</small><span>${categoryIcon(w,i,acts)}</span><small>${empty?'Geen activiteit':rest?(newActivities(w,i).length?'Gepland':'Rust'):dayDone(w,i)?'Klaar':dayMissed(w,i)?'❌':'Gepland'}</small></button>`}).join('')}</div><button id="rtyg-add-activity" class="rtyg-add-activity">＋ Activiteit toevoegen</button></article> <article class="rtyg-week-details"><div class="rtyg-week-heading"><div><span class="rtyg-eyebrow">DEZE WEEK</span><h3>Mijn weekplanning</h3></div><div class="rtyg-week-controls"><button type="button" data-plan-prev ${w<=1?'disabled':''}>‹ Vorige week</button><button type="button" data-plan-next ${w>=Math.max(1,Number(profile().weeks)||12)?'disabled':''}>Volgende week ›</button></div></div><div class="rtyg-week-detail-list">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const extras=window.RTYGWeekExerciseDetails?.(w,i)||[];const isToday=w===weekForToday()&&i===todayIndex();const rest=!acts.length||/^(rust|geen activiteit)/i.test(acts[0]);const added=newActivities(w,i);const promoted=rest&&added.length>0;const summary=weekTrainingSummary(w,i,acts,extras);const addedText=added.map(x=>[x.name,x.note].filter(Boolean).join(' · ')).join(' | ');return `<button type="button" class="rtyg-week-detail-row ${isToday?'rtyg-detail-today':''}" data-detail-day="${i}"><span class="rtyg-detail-day">${name}<small>${safe(dayLabel(w,i))}</small></span><span class="rtyg-detail-content"><strong>${safe(summary.title)}</strong>${isToday?'<span class="rtyg-today-label">Vandaag</span>':''}${summary.detail?`<small>${safe(summary.detail)}</small>`:''}${addedText&&!promoted?`<small>Nieuwe training: ${safe(addedText)}</small>`:''}</span><span class="rtyg-detail-icon" aria-hidden="true">${categoryIcon(w,i,acts)}</span><span class="rtyg-detail-status" aria-hidden="true">${promoted?'›':rest?'':dayDone(w,i)?'✓':dayMissed(w,i)?'❌':'›'}</span></button>`}).join('')}</div></article>
+ <div class="rtyg-week-grid">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const empty=!acts.length;const rest=!empty&&/^(rust|geen activiteit)/i.test(acts[0]);return `<button class="${i===d?'current':''}" data-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}, ${empty?'geen activiteit':rest?'rust':safe(acts[0])}"><b>${name}</b><small class="rtyg-day-date">${safe(dayLabel(w,i))}</small><span>${categoryIcon(w,i,acts)}</span><small>${empty?'Geen activiteit':rest?'Rust':dayDone(w,i)?'Klaar':daySkipped(w,i)?'SKIP':'Gepland'}</small></button>`}).join('')}</div><button id="rtyg-add-activity" class="rtyg-add-activity">＋ Activiteit toevoegen</button></article> <article class="rtyg-week-details"><div class="rtyg-week-heading"><div><span class="rtyg-eyebrow">DEZE WEEK</span><h3>Mijn weekplanning</h3></div><div class="rtyg-week-controls"><button type="button" data-plan-prev ${w<=1?'disabled':''}>‹ Vorige week</button><button type="button" data-plan-next ${w>=Math.max(1,Number(profile().weeks)||12)?'disabled':''}>Volgende week ›</button></div></div><div class="rtyg-week-detail-list rtyg-week-table" role="list">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const extras=window.RTYGWeekExerciseDetails?.(w,i)||[];const added=newActivities(w,i);const rest=!acts.length||/^(rust|geen activiteit)/i.test(acts[0]);const promoted=rest&&added.length>0;const summary=weekTrainingSummary(w,i,acts,extras);const isToday=w===weekForToday()&&i===todayIndex();const done=dayDone(w,i)||(promoted&&added.some(x=>x.completed===true));const status=done?'✓':missed(w,i,acts)?'✕':'';const description=shortDetail(summary.detail||'');return `<button type="button" role="listitem" class="rtyg-week-detail-row rtyg-clean-row ${isToday?'rtyg-detail-today':''}" data-detail-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}: ${safe(summary.title)}${status?' '+(done?'afgerond':'gemist'):''}"><span class="rtyg-clean-date"><b>${name}</b><small>${safe(dayLabel(w,i))}</small></span><span class="rtyg-clean-activity"><strong>${safe(summary.title)}</strong>${description?`<small title="${safe(summary.detail)}">${safe(description)}</small>`:''}</span><span class="rtyg-clean-type" aria-hidden="true">${categoryIcon(w,i,acts)}</span><span class="rtyg-clean-status ${done?'is-done':status?'is-missed':''}" aria-label="${done?'Afgerond':status?'Gemist':'Geen status'}">${status}</span></button>`}).join('')}</div></article>
 `;
  host.querySelector('#rtyg-open-nutrition')?.addEventListener('click',()=>{const day=selectedDay;const week=w;foodWeek.value=week;foodDay.value=day;renderFood();switchPage('food');document.getElementById('rtyg-food-back')?.remove();const back=document.createElement('button');back.id='rtyg-food-back';back.type='button';back.textContent='‹ Terug naar Mijn Week';back.onclick=()=>switchPage('week');document.getElementById('food')?.prepend(back)});
  host.querySelector('.rtyg-focus')?.addEventListener('click',()=>openDetails(d,w));
@@ -112,18 +94,7 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
    const achievements=document.createElement('section');achievements.id='rtyg-achievements';achievements.className='rtyg-page';achievements.innerHTML='<div class="rtyg-section-heading"><span class="rtyg-eyebrow">JOUW REIS</span><h2>🏆 Mijn prestaties</h2><p>Elke afgeronde activiteit brengt je dichter bij Goal Master.</p></div>';weekPage.after(achievements);
  const rewards=document.querySelector('#rtyg-rewards');if(rewards){achievements.append(rewards);rewards.querySelector('#rtyg-level-roadmap')?.removeAttribute('hidden')}
  nav.querySelectorAll('button[data-page]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.page==='more'){const menu=nav.querySelector('.rtyg-more');updateTestsMenu();menu.hidden=!menu.hidden;return}nav.querySelector('.rtyg-more').hidden=true;switchPage(b.dataset.page)}));
-  // Close the popup when clicking outside the menu or pressing Escape.
-  const moreMenu=nav.querySelector('.rtyg-more');
-  const menuToggle=nav.querySelector('[data-page="more"]');
-  document.addEventListener('pointerdown',event=>{
-    if(moreMenu.hidden)return;
-    if(moreMenu.contains(event.target)||menuToggle.contains(event.target))return;
-    moreMenu.hidden=true;
-  });
-  document.addEventListener('keydown',event=>{
-    if(event.key!=='Escape'||moreMenu.hidden)return;
-    moreMenu.hidden=true;menuToggle.focus();
-  });
+ document.addEventListener('pointerdown',e=>{const menu=nav.querySelector('.rtyg-more');if(!menu.hidden&&!menu.contains(e.target)&&!nav.querySelector('[data-page="more"]').contains(e.target))menu.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')nav.querySelector('.rtyg-more').hidden=true});
  window.RTYGMenuFeedback=function(message){
   let notice=document.getElementById('rtyg-menu-feedback');
   if(!notice){notice=document.createElement('div');notice.id='rtyg-menu-feedback';notice.setAttribute('role','status');notice.style.cssText='position:fixed;z-index:20000;bottom:24px;left:50%;transform:translateX(-50%);background:#17334d;color:white;padding:12px 18px;border-radius:12px;box-shadow:0 8px 25px #0004;max-width:90vw';document.body.append(notice)}
@@ -157,11 +128,20 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0));else setTimeout(init,0);
 })();
-// Uniform activity icons on the right of every week-planning row.
-(()=>{const style=document.createElement('style');style.id='rtyg-week-icons-right';style.textContent=`
-.rtyg-week-detail-row{display:grid!important;grid-template-columns:minmax(48px,auto) minmax(0,1fr) auto auto!important;align-items:center!important;gap:10px!important}
-.rtyg-week-detail-row .rtyg-detail-content{min-width:0!important}
-.rtyg-week-detail-row .rtyg-detail-icon{grid-column:3!important;justify-self:end!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:23px!important;line-height:1!important;min-width:28px!important}
-.rtyg-week-detail-row .rtyg-detail-status{grid-column:4!important;justify-self:end!important}
-@media(max-width:430px){.rtyg-week-detail-row{gap:6px!important;grid-template-columns:48px minmax(0,1fr) 28px 16px!important}}
+(()=>{const style=document.createElement('style');style.textContent=`
+.rtyg-week-table{display:flex!important;flex-direction:column!important;gap:0!important;border:1px solid #dbe7ed;border-radius:16px;overflow:hidden;background:#fff}
+.rtyg-week-table .rtyg-clean-row{display:grid!important;grid-template-columns:64px minmax(0,1fr) 28px 22px!important;gap:10px!important;align-items:center!important;width:100%!important;min-height:65px!important;padding:10px 12px!important;border:0!important;border-bottom:1px solid #e4edf1!important;border-radius:0!important;background:#fff!important;text-align:left!important;box-sizing:border-box!important}
+.rtyg-week-table .rtyg-clean-row:last-child{border-bottom:0!important}
+.rtyg-week-table .rtyg-clean-row.rtyg-detail-today{background:#eaf7f1!important}
+.rtyg-week-table .rtyg-clean-date{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0}
+.rtyg-week-table .rtyg-clean-date b{font-size:13px!important}
+.rtyg-week-table .rtyg-clean-date small{font-size:11px!important;color:#607b8e!important}
+.rtyg-week-table .rtyg-clean-activity{display:flex!important;flex-direction:column!important;min-width:0!important;gap:4px!important}
+.rtyg-week-table .rtyg-clean-activity strong{font-size:14px!important;color:#16364b!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtyg-week-table .rtyg-clean-activity small{font-size:11px!important;color:#668092!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block!important}
+.rtyg-week-table .rtyg-clean-type{font-size:19px!important;line-height:1!important;text-align:center!important}
+.rtyg-week-table .rtyg-clean-status{font-size:20px!important;font-weight:750!important;text-align:center!important;color:transparent!important}
+.rtyg-week-table .rtyg-clean-status.is-done{color:#07845b!important}
+.rtyg-week-table .rtyg-clean-status.is-missed{color:#c73939!important}
+@media(max-width:380px){.rtyg-week-table .rtyg-clean-row{grid-template-columns:53px minmax(0,1fr) 23px 19px!important;gap:6px!important;padding:9px 8px!important}}
 `;document.head.append(style)})();
