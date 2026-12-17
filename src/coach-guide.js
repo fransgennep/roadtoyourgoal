@@ -12,14 +12,20 @@ function why(category,week){
 function decorateTraining(){
  const card=document.querySelector('#trainingDays .dayDetail');if(!card)return;
  card.querySelectorAll('.rtyg-why-training').forEach(n=>n.remove());
+}
+function toggleTrainingInfo(card){
  const day=[...document.querySelectorAll('#trainingDays .weekDay')].findIndex(b=>b.classList.contains('active'));
- if(day<0)return;
  const category=window.RTS40ProfilePlan?.categoriesForDay?.(day)?.[0];
- if(category!=='duurloop')return;
+ if(category!=='duurloop')return false;
+ let panel=card.querySelector('.rtyg-inline-training-info');
+ if(panel){panel.remove();return true;}
  const week=Number(document.querySelector('.weekSelect')?.value)||1;
- const el=document.createElement('details');el.className='rtyg-why-training';
- el.innerHTML='<summary>Waarom deze training?</summary>'+why(category,week).map(t=>`<p>${safe(t)}</p>`).join('');
- const first=card.querySelector('.activity');if(first)first.after(el);else card.append(el);
+ panel=document.createElement('section');panel.className='rtyg-inline-training-info';
+ panel.style.cssText='margin:12px 0;padding:13px 15px;border:1px solid #cbdde7;border-radius:12px;background:#f5fafc;color:#17364c;line-height:1.5';
+ const heading=document.createElement('strong');heading.textContent='Waarom deze training?';panel.append(heading);
+ why(category,week).forEach(text=>{const p=document.createElement('p');p.textContent=text;panel.append(p)});
+ card.querySelector('.rtyg-six-toolbar')?.after(panel);
+ return true;
 }
 const sections=[
  ["Begin met je profiel","Open Profiel en vul je doel in: wat wil je bereiken, hoeveel train je nu, wat kun je al en op welke dagen wil je welke soorten trainingen doen? Je kiest zelf je trainingsdagen en categorieën."],
@@ -56,7 +62,7 @@ function decorateDashboard(){const host=document.getElementById('rtyg-today');if
  el.innerHTML='<summary>Waarom deze training?</summary>'+why(category,week).map(t=>`<p>${safe(t)}</p>`).join('');label.append(el);
 }
 const observer=new MutationObserver(records=>{if(pending)return;if(!records.some(r=>r.target.id==='rtyg-today'||r.target.closest?.('#rtyg-today')))return;pending=true;requestAnimationFrame(()=>{pending=false;decorateDashboard()})});
-function boot(){const host=document.getElementById('rtyg-today');if(host)observer.observe(host,{childList:true,subtree:true});decorateTraining();decorateDashboard()}
+function boot(){const host=document.getElementById('rtyg-today');if(host)observer.observe(host,{childList:true,subtree:true});decorateTraining()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
-window.RTYGCoachGuide={decorateTraining,open:openGuide};
+window.RTYGCoachGuide={decorateTraining,toggleTrainingInfo,open:openGuide};
 })();
