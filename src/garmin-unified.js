@@ -201,7 +201,7 @@ async function renderRatingHint(root,record,points){
  area.querySelector('[data-rating-hint]')?.remove();
  const section=document.createElement('section');section.dataset.ratingHint='';section.className='gu-rating-hint';
  section.style.cssText='padding:16px;border-radius:14px;background:#eef8f2;margin:16px 0;line-height:1.5';area.append(section);
- const heading=document.createElement('h4');heading.textContent='Jouw trainingsanalyse';section.append(heading);
+ const heading=document.createElement('h4');heading.textContent='Jouw trainingsanalyse';section.append(heading);const loading=document.createElement('p');loading.textContent='Analyse wordt opgebouwd…';section.append(loading);
  const plan=plannedTrainingContext();
  const date=selectedTrainingDate()||String(record.started_at||'').slice(0,10);
  let userId='';let maxHr=null;
@@ -212,8 +212,8 @@ async function renderRatingHint(root,record,points){
  if(maxHr)renderZoneTime(root,points,root._garminExtra,maxHr);
  const splits=Array.isArray(root._garminExtra?.split_data)?root._garminExtra.split_data:[];
  const evaluation=rtygCoachEvaluate(plan,record,hr,splits,context);
- const intervalAnalyzed=renderIntervalAssessment(section,plan,points,maxHr,extra);
- const headline=document.createElement('p');headline.className='gu-rating-label';headline.textContent=intervalAnalyzed?'Beoordeling op basis van gemeten snelle blokken en hartslagzones':evaluation.verdict;section.append(headline);
+ const intervalAnalyzed=renderIntervalAssessment(section,plan,points,maxHr,root._garminExtra);
+ loading.remove();const headline=document.createElement('p');headline.className='gu-rating-label';headline.textContent=intervalAnalyzed?'Beoordeling op basis van gemeten snelle blokken en hartslagzones':evaluation.verdict;section.append(headline);
  if(plan.label)rtygCoachLine(section,'Gepland:',plan.label);
  if(Number.isFinite(evaluation.km)&&evaluation.km>0)rtygCoachLine(section,'Uitgevoerd:',evaluation.km.toFixed(2)+' km'+(Number.isFinite(evaluation.pace)?' · '+sec(evaluation.pace)+'/km':'')+(evaluation.seconds>0?' · '+sec(evaluation.seconds):''));
  rtygCoachLine(section,'Afstand:',evaluation.distanceState==='met'?'✅ Minimaal 95% van de geplande afstand.':evaluation.distanceState==='short'?'⚠ Minder dan 95% van de geplande afstand.':'⚪ Geen eenduidige geplande afstand gevonden.');
@@ -231,7 +231,7 @@ renderOverview(root,record,pts);
 const bb=root._garminExtra?.bodyBattery??root._garminExtra?.body_battery;
 const before=Number(bb?.start??bb?.before),after=Number(bb?.end??bb?.after);
 if(Number.isFinite(before)&&Number.isFinite(after)&&before>=0&&before<=100&&after>=0&&after<=100){const area=$(root,'[data-overview-analysis]');const line=document.createElement('p');line.className='gu-body-battery';line.textContent='Body Battery: '+before+' → '+after+' ('+(after-before>0?'+':'')+(after-before)+' punten)';area?.append(line)}
-renderRatingHint(root,record,pts);$(root,'[data-unified-content]').hidden=false;
+renderRatingHint(root,record,pts).catch(e=>{console.error('Garmin assessment:',e);const area=$(root,'[data-overview-analysis]');const section=area?.querySelector('[data-rating-hint]');if(section){section.replaceChildren();const h=document.createElement('h4');h.textContent='Jouw trainingsanalyse';const msg=document.createElement('p');msg.textContent='Analyse tijdelijk niet beschikbaar. Trainingsgegevens en hartslagzones blijven zichtbaar.';section.append(h,msg)}});$(root,'[data-unified-content]').hidden=false;
 }
 function selectedTrainingDate(){const card=document.querySelector('#trainingDays .dayDetail');if(!card)return null;if(/^\d{4}-\d{2}-\d{2}$/.test(card.dataset.trainingDate||''))return card.dataset.trainingDate;const label=card.querySelector('.dayhead h3 small')?.textContent??'';const text=label+' '+(card.querySelector('.dayhead h3')?.textContent??'');const m=text.match(/\b(\d{1,2})\s+(jan|feb|mrt|mar|apr|mei|jun|jul|aug|sep|okt|oct|nov|dec)(?:\s+(20\d{2}))?/i);if(!m)return null;const months={jan:1,feb:2,mrt:3,mar:3,apr:4,mei:5,jun:6,jul:7,aug:8,sep:9,okt:10,oct:10,nov:11,dec:12};const year=m[3]??String(new Date().getFullYear());return year+'-'+String(months[m[2].toLowerCase()]).padStart(2,'0')+'-'+m[1].padStart(2,'0')}
 async function linkedId(c,date){if(!date)return null;const {data,error}=await c.from('garmin_training_links').select('garmin_activity_id').eq('training_date',date).maybeSingle();if(error)throw Error(error.message);return data?.garmin_activity_id??null}
