@@ -283,7 +283,7 @@ function renderExtraTrainingCard(w,d,i,x){
  const category=extraCategory(x);
  const distance=['wandelen','fietsen','duurloop','tempoloop','interval'].includes(category);
  const completed=x.completed===true;
- const title=esc(x.name||'Training'),note=esc(x.note||'');
+ const title=esc(x.name||'Training'),note=esc([x.note||'',Number(x.distanceKm)>0?Number(x.distanceKm).toFixed(2)+' km (Garmin)':''].filter(Boolean).join(' · '));
  const checkbox=`<label class="activity rtyg-extra-activity"><input type="checkbox" ${completed?'checked':''} onchange="setExtraCompleted(${w},${d},${i},this.checked)"><span><strong>${title}</strong>${note?`<small>${note}</small>`:''}</span></label>`;
  const distanceField=distance?window.RTYGAdventures?.extra(w,d,i,category)||'':'';
  const videoUrl=extraVideoUrl(x);
