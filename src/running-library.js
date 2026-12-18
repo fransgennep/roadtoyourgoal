@@ -5,7 +5,23 @@ const client=()=>window.roadToSub40Supabase?.client;
 function read(){try{const state=window.RTS40State?.get?.();const raw=state?.preferences?.[KEY]??localStorage.getItem(KEY);const v=typeof raw==='string'?JSON.parse(raw):raw;return v&&typeof v==='object'?v:{disabled:[],custom:[]}}catch{return {disabled:[],custom:[]}}}
 function list(type){const p=read();const disabled=new Set(p.disabled||[]);return [...defaults.filter(x=>x.type===type).map(x=>({...x,active:!disabled.has(x.id)})),...(p.custom||[]).filter(x=>x.type===type)];}
 function get(type,usage){return list(type).filter(x=>x.active!==false&&(usage!=='alternatives'||x.for_alternatives!==false))}
-function format(r,week){const advice=r.type==='duurloop'?null:window.RTYGPlanEngine?.advice?.(r.title,week,r.type==='interval'?'interval':'tempo');return {title:r.title,description:r.description||'',recovery:Number(r.recovery)||0,zone:r.zone,schemaPace:advice?.schemaText||'',personalPace:advice?.text||''}}
+function interpret(title,category,recovery=2,override=''){
+ const text=String(title||'').trim().toLowerCase().replace(/,/g,'.');
+ const hill=/heuvel|helling|bergop|uphill|hill/.test(text);
+ const tempo=/tempo|drempel|threshold/.test(text);
+ const flat=/vlak|interval|herhalingen|repeats/.test(text);
+ const kind=override|| (hill?'hill':tempo?'tempo':flat?'flat':category==='tempo'?'tempo':'');
+ const match=text.match(/(\d{1,3})\s*[x×]\s*(\d+(?:\.\d+)?)\s*(sec(?:onden)?|s\b|min(?:uten)?|m\b|km\b)/i);
+ const single=text.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*(sec(?:onden)?|min(?:uten)?|km\b|m\b)/i);
+ const n=match?Number(match[1]):1,amount=match?Number(match[2]):single?Number(single[1]):0,unit=(match?.[3]||single?.[2]||'').toLowerCase();
+ const seconds=unit.startsWith('sec')||unit==='s'?amount:unit.startsWith('min')?amount*60:0;
+ const metres=unit==='km'?amount*1000:unit==='m'?amount:0;
+ const valid=Boolean(kind&&(match||single)&&n>=1&&n<=100&&amount>0&&amount<=10000);
+ const zone=kind==='hill'?'EFFORT':kind==='tempo'?'T':seconds&&seconds<=90?'R':'I';
+ const instruction=kind==='hill'?`Loop ${seconds?seconds+' seconden':metres+' meter'} heuvelop met gecontroleerde techniek op RPE 7-8/10. Stuur op inspanning, niet op min/km. Herstel ${recovery} minuten rustig wandelend of joggend.`:kind==='tempo'?'Loop gecontroleerd stevig rond je persoonlijke drempeltempo.':kind==='flat'?'Gebruik het persoonlijke intervaltempo op basis van je 10 km-tijd.':'Trainingstype onbekend; kies eerst een type.';
+ return {recognized:valid,kind,repeats:n,amount,unit,seconds,metres,zone,recovery,instruction};
+}
+function format(r,week){const parsed=r.parsed||interpret(r.title,r.type,r.recovery,r.kind);const hill=parsed.kind==='hill';const advice=hill||r.type==='duurloop'?null:window.RTYGPlanEngine?.advice?.(r.title,week,r.type==='interval'?'interval':'tempo');return {title:r.title,description:hill?parsed.instruction:(r.description||parsed.instruction||''),recovery:Number(r.recovery)||0,zone:parsed.zone||r.zone,schemaPace:hill?'Op inspanning, geen vast min/km':advice?.schemaText||'',personalPace:hill?'RPE 7-8/10':advice?.text||''}}
 async function persist(p){const state=window.RTS40State?.get?.();if(!state)throw Error('Profiel nog niet geladen');const serialized=JSON.stringify(p);window.RTS40State.update('preferences',{...(state.preferences||{}),[KEY]:serialized});localStorage.setItem(KEY,serialized);const ok=await window.RTS40Sync?.uploadNow?.();if(!ok)throw Error('Cloudopslag niet bevestigd. Log in en controleer je profiel.');window.dispatchEvent(new Event('rtyg-running-library-loaded'));}
 async function load(){window.dispatchEvent(new Event('rtyg-running-library-loaded'))}
 function render(container,onlyType){
@@ -34,12 +50,17 @@ function render(container,onlyType){
   const feedback=document.createElement('p');feedback.setAttribute('role','status');
   const submit=document.createElement('button');submit.type='submit';submit.textContent='Oefening opslaan';
   const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annuleren';cancel.onclick=()=>form.remove();
-  form.append(titleLabel,recoveryLabel,feedback,submit,cancel);
+  const preview=document.createElement('p');preview.setAttribute('role','status');preview.style.cssText='padding:10px;background:#eaf5ef;border-radius:8px';
+  const choiceLabel=document.createElement('label');choiceLabel.textContent='Wat voor training is dit?';choiceLabel.className='rtyg-admin-field';const choice=document.createElement('select');for(const [value,label] of [['','Kies trainingstype'],['flat','Interval op vlak terrein'],['hill','Heuvelinterval'],['tempo','Tempoloop']]){const opt=document.createElement('option');opt.value=value;opt.textContent=label;choice.append(opt)}choiceLabel.append(choice);
+  function updatePreview(){const p=interpret(titleInput.value,type,Number(recoveryInput.value)||0,choice.value);choiceLabel.hidden=!!(p.recognized&&!choice.value);preview.textContent=p.recognized?`Herkend: ${p.repeats} herhaling(en), ${p.seconds?p.seconds+' sec':p.metres?p.metres+' m':'duur onbekend'} · ${p.kind==='hill'?'heuveltraining':p.kind==='tempo'?'tempoloop':'vlak interval'}. ${p.instruction}`:'Training nog niet herkend. Kies het trainingstype om een passend advies te krijgen.';return p}
+  titleInput.addEventListener('input',updatePreview);recoveryInput.addEventListener('input',updatePreview);choice.addEventListener('change',updatePreview);
+  form.append(titleLabel,recoveryLabel,choiceLabel,preview,feedback,submit,cancel);updatePreview();
   form.onsubmit=async e=>{e.preventDefault();const title=titleInput.value.trim(),recovery=Number(recoveryInput.value);
    if(!title||title.length>160||recoveryInput.value.trim()===''||!Number.isFinite(recovery)||recovery<0||recovery>120){feedback.textContent='Vul een trainingsnaam en een geldig herstel tussen 0 en 120 minuten in.';return}
+   const parsed=updatePreview();if(!parsed.recognized){feedback.textContent='Geef een herkenbare duur of afstand op (bijvoorbeeld 10 × 60 sec heuvelop) en kies zo nodig een trainingstype.';return}
    const p=read();p.custom=p.custom||[];
    // Keep the existing structured details when editing; only expose the two requested fields.
-   const row={...(existing||{}),id:existing?.id||'personal-'+crypto.randomUUID(),type,title,recovery,active:existing?.active!==false,for_alternatives:true,for_generation:false,builtin:false};
+   const row={...(existing||{}),id:existing?.id||'personal-'+crypto.randomUUID(),type,title,recovery,kind:parsed.kind,parsed,zone:parsed.zone,repeats:parsed.repeats,amount:parsed.amount,unit:parsed.unit,minutes:parsed.seconds/60,description:parsed.instruction,active:existing?.active!==false,for_alternatives:true,for_generation:false,builtin:false};
    p.custom=existing?p.custom.map(x=>x.id===existing.id?row:x):[...p.custom,row];
    submit.disabled=true;try{await persist(p);form.remove();draw();status.textContent='✓ Training opgeslagen.'}catch(err){feedback.textContent='⚠ '+err.message;submit.disabled=false}
   };
@@ -48,5 +69,5 @@ function render(container,onlyType){
   add.onclick=()=>formFor(null);fieldset.append(save,status,entries,add);draw();root.append(fieldset)
  }container.append(root)
 }
-window.RTYGRunningLibrary={get,format,render,load,all:list};window.addEventListener('rtyg:sync-ready',load);window.addEventListener('load',load);
+window.RTYGRunningLibrary={get,format,render,load,all:list,interpret};window.addEventListener('rtyg:sync-ready',load);window.addEventListener('load',load);
 })();
