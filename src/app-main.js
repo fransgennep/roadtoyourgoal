@@ -508,17 +508,17 @@ function rtygSetGeneralMove(w,origin,index,target){
 function rtygClearGeneralMove(w,origin,index){set(rtygGeneralMoveKey(w,origin,index),null);rtygTrainingSubview=null;renderTraining();window.RTS40Sync?.uploadNow?.().catch(console.warn)}
 
 function rtygDistanceResultFields(w,d){
- const activities=window.RTYGGetDisplayedPlan?.(w)?.[d]||plan(w)[d]||[];
+ const activities=window.RTYGGetDisplayedPlan?.(w)?.[d]||plan(w)[d]||[];const visibleTitle=document.querySelector('#trainingDays .rtyg-training-title')?.parentElement?.querySelector('.rtyg-chosen-training')?.textContent||'';
  return activities.map((a,i)=>{
  const originalCategory=window.RTS40ProfilePlan?.categoriesForDay(d)?.[i]||window.RTS40ProfilePlan?.categoriesForDay(d)?.[0]||'';
- const shown=String(a||'').toLowerCase();
+ const shown=String(a||'').toLowerCase()+' '+String(visibleTitle).toLowerCase();
  // A replacement run must use the displayed activity, not the original strength category.
  const replacementCategory=/interval/.test(shown)?'interval':/tempo/.test(shown)?'tempoloop':/wandelen/.test(shown)?'wandelen':/fiets/.test(shown)?'fietsen':/duurloop|hardlop|\bkm\b|rustig.*lopen|rennen/.test(shown)?'duurloop':null;
  const category=replacementCategory||originalCategory;
  const eligible=/wandelen|fietsen|duur|tempo|interval|hardlopen|lopen/i.test(category+' '+a);
- if(!eligible)return '';
+ if(!eligible&& !/heuvelloop|heuvelop|hardlop|duurloop|interval|tempo|rennen/i.test(document.querySelector('#trainingDays .dayDetail')?.textContent||''))return '';
  const done=get(`act-${w}-${d}-${i}`,false);
- return `<section class="rtyg-result-distance"><h4>${esc(a)}</h4>${window.RTYGAdventures?.plannedField(w,d,i,category,done)||'<p>Afstandsregistratie is niet beschikbaar voor deze activiteit.</p>'}</section>`;
+ return `<section class="rtyg-result-distance"><h4>${esc(a)}</h4>${window.RTYGAdventures?.plannedField(w,d,i,replacementCategory||'duurloop',done)||`<div class="rtyg-distance-field"><label for="rtyg-fallback-km-${w}-${d}-${i}">Afgelegde afstand (km)</label><input id="rtyg-fallback-km-${w}-${d}-${i}" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" placeholder="Bijv. 5,10"><button type="button" onclick="rtygSaveReplacementDistance(${w},${d},${i})">Afstand opslaan</button></div>`}</section>`;
  }).join('');
 }
 
@@ -635,3 +635,5 @@ function rtygEnduranceAlternativeNotice(w,d,acts){
 (()=>{const style=document.createElement('style');style.textContent=`#trainingDays .rtyg-planned-display{display:block!important;width:100%!important;box-sizing:border-box!important;min-height:0!important}#trainingDays .rtyg-planned-display>div,#trainingDays .rtyg-planned-display b{display:block!important;min-width:0!important;width:100%!important;white-space:normal!important;word-break:normal!important;overflow-wrap:normal!important}#trainingDays .rtyg-new-training{margin-top:12px;padding:12px 16px!important}#trainingDays .rtyg-new-training>summary{cursor:pointer;color:#075d48;font-weight:750;list-style:none}#trainingDays .rtyg-new-training>summary::-webkit-details-marker{display:none}#trainingDays .rtyg-new-training:not([open]){padding:10px 14px!important}`;document.head.append(style)})();
 
 function rtygSaveExtraManualDistance(w,d,i){const el=document.getElementById(`rtyg-extra-manual-${w}-${d}-${i}`);const km=Number(el?.value);if(!el||!Number.isFinite(km)||km<=0||km>1000){alert('Vul een geldige afstand in kilometers in.');return}const k=extraDayKey(w,d),items=get(k,[]);if(!items[i])return;items[i].distanceKm=km;items[i].distanceSource='manual';items[i].completed=true;set(k,items);window.dispatchEvent(new Event('rtyg:plan-updated'));window.RTS40Sync?.uploadNow?.().catch(console.warn);renderTraining()}
+
+function rtygSaveReplacementDistance(w,d,i){const input=document.getElementById(`rtyg-fallback-km-${w}-${d}-${i}`);const km=Number(input?.value);if(!input||!Number.isFinite(km)||km<=0||km>1000){alert('Vul een geldige afstand in kilometers in.');return}localStorage.setItem(`rtyg.manual.distance.${w}-${d}-${i}`,String(km));localStorage.setItem(`act-${w}-${d}-${i}`,'true');window.dispatchEvent(new Event('rtyg:plan-updated'));window.RTS40Sync?.uploadNow?.().catch(console.warn);renderTraining()}
