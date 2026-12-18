@@ -24,10 +24,27 @@ function render(container,onlyType){
   }}
   save.onclick=async()=>{const p=read();p.disabled=p.disabled||[];p.custom=p.custom||[];for(const [id,checked] of pending){if(String(id).startsWith('legacy-')){p.disabled=p.disabled.filter(x=>x!==id);if(!checked)p.disabled.push(id)}else{const r=p.custom.find(x=>x.id===id);if(r)r.active=checked}}if(!list(type).length){status.textContent='Geen trainingen beschikbaar.';return}save.disabled=true;status.textContent='Opslaan…';try{await persist(p);draw();status.textContent='✓ Persoonlijke instellingen opgeslagen.'}catch(e){save.disabled=false;status.textContent='⚠ '+e.message}};
   const add=document.createElement('button');add.type='button';add.textContent='＋ Oefening toevoegen';
-  function formFor(existing){fieldset.querySelector('.rtyg-admin-form')?.remove();const form=document.createElement('form');form.className='rtyg-admin-form';const fields={};function input(key,label,value,kind='text'){const wrap=document.createElement('label');wrap.className='rtyg-admin-field';wrap.textContent=label;const el=document.createElement('input');el.type=kind;el.value=value??'';wrap.append(el);form.append(wrap);fields[key]=el}
-   input('title','Naam training',existing?.title||'');input('repeats','Herhalingen',existing?.repeats??10,'number');input('unit','Eenheid: min of m',existing?.unit||'min');input('amount','Duur (min) of afstand (m) per herhaling',existing?.amount??1,'number');input('recovery','Herstel (minuten)',existing?.recovery??2,'number');input('zone','Tempozone (I, R, T of M)',existing?.zone||(type==='tempo'?'T':'I'));input('description','Omschrijving / intensiteit',existing?.description||'');
-   const feedback=document.createElement('p');feedback.setAttribute('role','status');form.append(feedback);const submit=document.createElement('button');submit.type='submit';submit.textContent='Oefening opslaan';const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annuleren';cancel.onclick=()=>form.remove();form.append(submit,cancel);
-   form.onsubmit=async e=>{e.preventDefault();const title=fields.title.value.trim(),repeats=Number(fields.repeats.value),unit=fields.unit.value.trim().toLowerCase(),amount=Number(fields.amount.value),recovery=Number(fields.recovery.value),zone=fields.zone.value.trim().toUpperCase();if(!title||title.length>160||!Number.isInteger(repeats)||repeats<1||repeats>100||!['min','m'].includes(unit)||!Number.isFinite(amount)||amount<=0||!Number.isFinite(recovery)||recovery<0||!['I','R','T','M'].includes(zone)){feedback.textContent='Controleer naam, herhalingen, eenheid (min/m), afstand of tijd, herstel en tempozone.';return}const p=read();p.custom=p.custom||[];const row={id:existing?.id||'personal-'+crypto.randomUUID(),type,title,repeats,unit,amount,minutes:unit==='min'?amount:0,recovery,zone,description:fields.description.value.trim(),active:existing?.active!==false,for_alternatives:true,for_generation:false,builtin:false};p.custom=existing?p.custom.map(x=>x.id===existing.id?row:x):[...p.custom,row];submit.disabled=true;try{await persist(p);form.remove();draw();status.textContent='✓ Training opgeslagen.'}catch(err){feedback.textContent='⚠ '+err.message;submit.disabled=false}};fieldset.append(form)}
+  function formFor(existing){
+  fieldset.querySelector('.rtyg-admin-form')?.remove();
+  const form=document.createElement('form');form.className='rtyg-admin-form';
+  const titleLabel=document.createElement('label');titleLabel.className='rtyg-admin-field';titleLabel.textContent='Naam training';
+  const titleInput=document.createElement('input');titleInput.type='text';titleInput.required=true;titleInput.maxLength=160;titleInput.value=existing?.title||'';titleInput.placeholder=type==='interval'?'Bijv. 10 × 1 min':'Bijv. 20 min tempoloop';titleLabel.append(titleInput);
+  const recoveryLabel=document.createElement('label');recoveryLabel.className='rtyg-admin-field';recoveryLabel.textContent='Herstel tussen de intervallen (minuten)';
+  const recoveryInput=document.createElement('input');recoveryInput.type='number';recoveryInput.min='0';recoveryInput.max='120';recoveryInput.step='0.5';recoveryInput.required=true;recoveryInput.value=String(existing?.recovery??2);recoveryLabel.append(recoveryInput);
+  const feedback=document.createElement('p');feedback.setAttribute('role','status');
+  const submit=document.createElement('button');submit.type='submit';submit.textContent='Oefening opslaan';
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Annuleren';cancel.onclick=()=>form.remove();
+  form.append(titleLabel,recoveryLabel,feedback,submit,cancel);
+  form.onsubmit=async e=>{e.preventDefault();const title=titleInput.value.trim(),recovery=Number(recoveryInput.value);
+   if(!title||title.length>160||recoveryInput.value.trim()===''||!Number.isFinite(recovery)||recovery<0||recovery>120){feedback.textContent='Vul een trainingsnaam en een geldig herstel tussen 0 en 120 minuten in.';return}
+   const p=read();p.custom=p.custom||[];
+   // Keep the existing structured details when editing; only expose the two requested fields.
+   const row={...(existing||{}),id:existing?.id||'personal-'+crypto.randomUUID(),type,title,recovery,active:existing?.active!==false,for_alternatives:true,for_generation:false,builtin:false};
+   p.custom=existing?p.custom.map(x=>x.id===existing.id?row:x):[...p.custom,row];
+   submit.disabled=true;try{await persist(p);form.remove();draw();status.textContent='✓ Training opgeslagen.'}catch(err){feedback.textContent='⚠ '+err.message;submit.disabled=false}
+  };
+  fieldset.append(form);titleInput.focus();
+ }
   add.onclick=()=>formFor(null);fieldset.append(save,status,entries,add);draw();root.append(fieldset)
  }container.append(root)
 }
