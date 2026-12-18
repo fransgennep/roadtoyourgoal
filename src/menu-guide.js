@@ -44,6 +44,7 @@
     const tests = menu.querySelector('[data-go="tests"]');
     const adventures = menu.querySelector('[data-go="progress"]');
     const config = menu.querySelector('[data-action="config"]');
+    const food=menu.querySelector('[data-go="food"]');
     const logout = menu.querySelector('[data-action="logout"]');
     if (![profile, generate, rewards, tests, adventures, config, logout].every(Boolean)) return;
     if (!menu.querySelector('[data-menu-group="plan"]')) {
@@ -66,6 +67,14 @@
     }
     const manage=menu.querySelector('#rtyg-manage-plan');if(manage)decorate(manage,existingPlan()?'🔄 Mijn trainingsplan aanpassen':'🚀 Start met jouw trainingsplan','Profiel, trainingsbibliotheek en schema in drie stappen.');
     decorate(config, '📚 Trainingsbibliotheek', 'Bekijk en kies de trainingen die bij je passen.');
+    const planGroup=menu.querySelector('[data-menu-group="plan"]');
+    const otherGroup=menu.querySelector('[data-menu-group="other"]');
+    const planManageButton=menu.querySelector('#rtyg-manage-plan');
+    if(planGroup&&planManageButton)planGroup.append(planManageButton);
+    if(profile)profile.hidden=true;
+    if(generate)generate.hidden=true;
+    if(logout&&otherGroup)otherGroup.append(logout);
+    if(otherGroup&&food)otherGroup.append(food);
     refresh(menu);
   }
   // Capture before the existing schema handler, without interfering with profile editing.
