@@ -211,7 +211,10 @@ let d=selectedDay,acts=p[d];if(rtygCompletedDay(w,d)&&['swap','move'].includes(r
  const cat=window.RTS40ProfilePlan?.categoriesForDay(moved.origin)?.[0]||'';
  html+=`<div class="activity" style="border:1px solid #b4d7c8;border-radius:10px;padding:12px;margin:8px 0"><div><b>${esc(moved.label)}</b><div class="details">Verplaatst vanaf ${D[moved.origin]} · telt één keer mee</div></div></div>`;
  }}
- if(!rtygTrainingSubview && !rtygCompletedDay(w,d) && isPastTrainingDay(w,d) && acts.some(a=>a&&!/^(rust|geen activiteit)/i.test(a))){html+=`<nav class="rtyg-six-toolbar" aria-label="Historische trainingsacties"><button type="button" title="Verplaatsen" aria-label="Verplaatsen" onclick="rtygShowTrainingSubview('move')">🗓️</button>${/kracht|plyometrisch|thuis video|thuis training/i.test(acts.join(' '))?'':`<button type="button" title="Garmin-activiteit" aria-label="Garmin-activiteit" onclick="rtygShowTrainingSubview('garmin')">⌚</button>`}</nav>`;}
+ if(!rtygTrainingSubview && (isPastTrainingDay(w,d)||rtygCompletedDay(w,d)) && acts.some(a=>a&&!/^(rust|geen activiteit)/i.test(a))){
+ const completed=rtygCompletedDay(w,d);
+ html+=`<nav class="rtyg-six-toolbar" aria-label="Historische trainingsacties">${completed?'':`<button type="button" title="Verplaatsen" aria-label="Verplaatsen" onclick="rtygShowTrainingSubview('move')">🗓️</button>`}${/kracht|plyometrisch|thuis video|thuis training/i.test(acts.join(' '))?'':`<button type="button" title="Garmin-activiteit" aria-label="Garmin-activiteit" onclick="rtygShowTrainingSubview('garmin')">⌚</button>`}</nav>`;
+ }
  if(!rtygCompletedDay(w,d) && !isPastTrainingDay(w,d) && !rtygTrainingSubview && (acts.some(a=>a&&!/^(rust|geen activiteit)/i.test(a))||rtygGeneralMovesArriving(w,d).length))html+=`<nav class="rtyg-six-toolbar aria-label="Trainingsacties">
 <button type="button" title="Alternatieve training" aria-label="Alternatieve training" onclick="rtygShowTrainingSubview('swap')">🔄</button>
 <button type="button" title="Training verplaatsen" aria-label="Training verplaatsen" onclick="rtygShowTrainingSubview('move')">🗓️</button>
