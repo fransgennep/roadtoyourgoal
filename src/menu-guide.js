@@ -25,8 +25,8 @@
     button.append(line, hint);
   }
   function refresh(menu) {
-    const profile = menu.querySelector('[data-action="profile"]');
-    const generate = menu.querySelector('#rtyg-schema-menu');
+    const profile = menu.querySelector('[data-action="profile"]')||document.querySelector('#rtyg-legacy-plan-actions [data-action="profile"]');
+    const generate = menu.querySelector('#rtyg-schema-menu')||document.querySelector('#rtyg-legacy-plan-actions #rtyg-schema-menu');
     if (!profile || !generate) return;
     const ready = complete(); const hasPlan = existingPlan();
     decorate(profile, '① 👤 Mijn profiel instellen', ready ? '✓ Profiel compleet · Je kunt je gegevens aanpassen.' : 'Bepaal je doel, trainingsdagen en voorkeuren.');
@@ -37,8 +37,8 @@
   function arrange() {
     const menu = document.querySelector(menuSelector);
     if (!menu) return;
-    const profile = menu.querySelector('[data-action="profile"]');
-    let generate = menu.querySelector('#rtyg-schema-menu');
+    const profile = menu.querySelector('[data-action="profile"]')||document.querySelector('#rtyg-legacy-plan-actions [data-action="profile"]');
+    let generate = menu.querySelector('#rtyg-schema-menu')||document.querySelector('#rtyg-legacy-plan-actions #rtyg-schema-menu');
     if (!generate) { generate = document.createElement('button'); generate.id = 'rtyg-schema-menu'; generate.type = 'button'; menu.append(generate); }
     const rewards = menu.querySelector('[data-go="rewards"]');
     const tests = menu.querySelector('[data-go="tests"]');
@@ -52,7 +52,7 @@
       const progress = makeGroup('MIJN VOORTGANG', 'progress');
       const other = makeGroup('OVERIG', 'other');
       menu.append(plan, progress, other);
-      plan.append(profile, generate);
+      // Legacy actions are detached after first setup.
       const manage=document.createElement('button');manage.type='button';manage.id='rtyg-manage-plan';plan.prepend(manage);
       progress.append(rewards, tests, adventures);
       other.append(config, logout);
@@ -71,8 +71,12 @@
     const otherGroup=menu.querySelector('[data-menu-group="other"]');
     const planManageButton=menu.querySelector('#rtyg-manage-plan');
     if(planGroup&&planManageButton)planGroup.append(planManageButton);
-    if(profile)profile.hidden=true;
-    if(generate)generate.hidden=true;
+    // Detach legacy entries from the visible menu: CSS in the app overrides [hidden].
+    // Keep their handlers available for the three-step plan flow.
+    let legacy=document.getElementById('rtyg-legacy-plan-actions');
+    if(!legacy){legacy=document.createElement('div');legacy.id='rtyg-legacy-plan-actions';legacy.style.setProperty('display','none','important');document.body.append(legacy)}
+    if(profile&&profile.parentElement!==legacy)legacy.append(profile);
+    if(generate&&generate.parentElement!==legacy)legacy.append(generate);
     if(logout&&otherGroup)otherGroup.append(logout);
     if(otherGroup&&food)otherGroup.append(food);
     refresh(menu);
