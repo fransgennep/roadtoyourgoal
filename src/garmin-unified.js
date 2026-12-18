@@ -131,37 +131,69 @@ function rtygCoachEvaluate(plan,record,hr,splits,context){
  return {verdict,distanceState,intensityState,ratio,km,pace,seconds,reasons,advice,splitCount:splitPaces.length,hasHR:!!hr};
 }
 function detectGarminEfforts(points){
- const rows=(points||[]).filter(p=>Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.speed))&&Number(p.speed)>0.8&&Number(p.speed)<9).map(p=>({time:Number(p.time),speed:Number(p.speed),hr:Number(p.hr)})).sort((a,b)=>a.time-b.time);
- if(rows.length<35)return {efforts:[],reason:'Te weinig snelheidsmetingen'};
- const speeds=rows.map(r=>r.speed).sort((a,b)=>a-b),q=f=>speeds[Math.floor(f*(speeds.length-1))];
- const threshold=Math.max(2.0,q(.65),q(.25)*1.20);
- const unit=rows[0].time>1e11?1000:1;
- const efforts=[];let active=null,last=null;
- function finish(){if(active&&last){const duration=(last.time-active.start)/unit;if(duration>=15&&duration<=240&&active.samples>=4){const avg=active.distance/duration;efforts.push({duration,pace:avg>0?1000/avg:null,km:active.distance/1000,hr:active.hrCount?active.hrSum/active.hrCount:null})}}active=null}
- for(const r of rows){const dt=last?(r.time-last.time)/unit:0;
-  if(last&&dt>10)finish();
-  if(r.speed>=threshold){if(!active)active={start:r.time,distance:0,samples:0,hrSum:0,hrCount:0};if(last&&dt>0&&dt<=10)active.distance+=r.speed*dt;active.samples++;if(Number.isFinite(r.hr)&&r.hr>35&&r.hr<230){active.hrSum+=r.hr;active.hrCount++}}
-  else if(active)finish();last=r;
- }finish();
- return {efforts:efforts.slice(0,60),threshold,reason:efforts.length?'':'Geen duidelijk afgebakende versnellingen'};
+ const raw=(points||[]).filter(p=>Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.speed))&&Number(p.speed)>0.8&&Number(p.speed)<9).map(p=>({time:Number(p.time),speed:Number(p.speed),hr:Number(p.hr)})).sort((a,b)=>a.time-b.time);
+ if(raw.length<35)return {efforts:[],rows:raw,reason:'Te weinig snelheidsmetingen'};
+ const unit=raw[0].time>1e11?1000:1;
+ const sorted=raw.map(r=>r.speed).sort((a,b)=>a-b),q=f=>sorted[Math.floor(f*(sorted.length-1))];
+ const high=Math.max(2,q(.65),q(.25)*1.20),low=high*.88;
+ // Smooth short GPS fluctuations before segmenting; bridge gaps up to 8 seconds.
+ const rows=raw.map((r,i)=>({...r,smooth:raw.slice(Math.max(0,i-2),Math.min(raw.length,i+3)).reduce((a,x)=>a+x.speed,0)/Math.min(5,Math.min(raw.length,i+3)-Math.max(0,i-2))}));
+ const segments=[];let start=-1,lastFast=-1;
+ for(let i=0;i<rows.length;i++){
+  if(i&&((rows[i].time-rows[i-1].time)/unit)>12){if(start>=0)segments.push([start,lastFast]);start=-1;lastFast=-1}
+  if(rows[i].smooth>=high){if(start<0)start=i;lastFast=i}
+  else if(start>=0&&rows[i].smooth>=low){lastFast=i}
+  else if(start>=0&&lastFast>=0&&(rows[i].time-rows[lastFast].time)/unit>8){segments.push([start,lastFast]);start=-1;lastFast=-1}
+ }
+ if(start>=0)segments.push([start,lastFast]);
+ const efforts=segments.map(([a,b])=>{
+  const duration=(rows[b].time-rows[a].time)/unit;
+  let distance=0,hrSum=0,hrCount=0;
+  for(let i=a+1;i<=b;i++){const dt=(rows[i].time-rows[i-1].time)/unit;if(dt>0&&dt<=10)distance+=(rows[i].speed+rows[i-1].speed)/2*dt}
+  for(let i=a;i<=b;i++)if(rows[i].hr>=35&&rows[i].hr<=230){hrSum+=rows[i].hr;hrCount++}
+  return {start:rows[a].time,end:rows[b].time,duration,km:distance/1000,pace:distance>0?duration*1000/distance:null,hr:hrCount?hrSum/hrCount:null};
+ }).filter(x=>x.duration>=20&&x.duration<=240&&x.km>.025);
+ return {efforts:efforts.slice(0,50),rows,reason:efforts.length?'':'Geen betrouwbaar afgebakende snelle blokken'};
 }
-function renderIntervalAssessment(section,plan,points,maxHr){
- if(plan.kind!=='interval'&&plan.kind!=='tempo')return;
- const result=detectGarminEfforts(points);
+function renderIntervalAssessment(section,plan,points,maxHr,extra){
+ if(plan.kind!=='interval'&&plan.kind!=='tempo')return false;
+ const result=detectGarminEfforts(points),efforts=result.efforts;
  const box=document.createElement('div');box.dataset.intervalAssessment='';box.style.cssText='margin-top:12px;padding:12px;border:1px solid #c9dfd5;border-radius:10px';section.append(box);
- const heading=document.createElement('h5');heading.textContent='Analyse van snelle inspanningen';box.append(heading);
- if(!result.efforts.length){rtygCoachLine(box,'Detectie:',result.reason+'.');return}
- const efforts=result.efforts,mean=efforts.reduce((a,b)=>a+b.duration,0)/efforts.length;
- const valid=efforts.filter(x=>Number.isFinite(x.pace)&&x.pace>100&&x.pace<1200);
- const totalSeconds=valid.reduce((a,b)=>a+b.duration,0),distance=valid.reduce((a,b)=>a+b.km,0);
- const avgPace=distance>0?totalSeconds/distance:null;
+ const heading=document.createElement('h5');heading.textContent='Interval- en inspanningsanalyse';box.append(heading);
+ if(!efforts.length){rtygCoachLine(box,'Detectie:',result.reason+'.');return true}
+ const mean=efforts.reduce((a,b)=>a+b.duration,0)/efforts.length;
+ const seconds=efforts.reduce((a,b)=>a+b.duration,0),distance=efforts.reduce((a,b)=>a+b.km,0);
  const expected=plan.label.match(/(\d+)\s*[×x]\s*(\d+)\s*sec/i);
- rtygCoachLine(box,'Gedetecteerd:',efforts.length+' vermoedelijke snelle blokken · gemiddeld '+Math.round(mean)+' seconden per blok.');
- if(expected)rtygCoachLine(box,'Vergeleken met plan:',expected[1]+' × '+expected[2]+' seconden gepland; '+efforts.length+' vermoedelijke versnellingen, gemiddeld '+Math.round(mean)+' s ('+(mean<Number(expected[2])?'korter':mean>Number(expected[2])?'langer':'ongeveer even lang')+' dan gepland).');
- if(avgPace)rtygCoachLine(box,'Gemiddeld tempo snelle blokken:',sec(avgPace)+'/km, gewogen naar afgelegde afstand.');
- if(valid.length>1){const p=valid.map(x=>x.pace);rtygCoachLine(box,'Variatie:',sec(Math.min(...p))+'–'+sec(Math.max(...p))+'/km tussen gedetecteerde blokken.');}
- if(maxHr){const hrs=efforts.filter(x=>x.hr!=null);if(hrs.length)rtygCoachLine(box,'Hartslag tijdens snelle blokken:',Math.round(hrs.reduce((a,b)=>a+b.hr,0)/hrs.length)+' bpm gemiddeld; indicatie op basis van beschikbare metingen.');}
- const note=document.createElement('small');note.textContent='Automatische detectie op basis van snelheid, geen bevestigde Garmin-laps of hellingspercentage. Controleer de blokken in de grafiek.';box.append(note);
+ const comparison=expected?'Gepland '+expected[1]+' × '+expected[2]+' s; gemeten '+efforts.length+' vermoedelijke blokken van gemiddeld '+Math.round(mean)+' s.':'Gemeten '+efforts.length+' vermoedelijke snelle blokken, gemiddeld '+Math.round(mean)+' s.';
+ rtygCoachLine(box,'Uitvoering:',comparison);
+ if(expected)rtygCoachLine(box,'Duiding:',mean<Number(expected[2])*.9?'De gedetecteerde blokken zijn gemiddeld korter dan gepland.':mean>Number(expected[2])*1.1?'De gedetecteerde blokken zijn gemiddeld langer dan gepland.':'De gemiddelde blokduur ligt dicht bij het plan.');
+ if(distance>0)rtygCoachLine(box,'Tempo tijdens snelle blokken:',sec(seconds/distance)+'/km, gewogen naar afstand (niet het gemiddelde over de hele training).');
+ const cfg=zoneBounds(extra,maxHr);
+ if(cfg){
+  const zoneSeconds=[0,0,0,0,0],fastSeconds=[0,0,0,0,0],recoverySeconds=[0,0,0,0,0];
+  const rows=result.rows,unit=rows[0].time>1e11?1000:1;
+  for(let i=1;i<rows.length;i++){
+   const dt=(rows[i].time-rows[i-1].time)/unit,hr=rows[i-1].hr;
+   if(!(dt>0&&dt<=10&&hr>=35&&hr<=230))continue;
+   const zone=cfg.bounds.findIndex((z,k)=>hr>=z.lo&&(hr<z.hi||(k===4&&hr<=z.hi)));
+   if(zone<0)continue;
+   const t=rows[i-1].time,fast=efforts.some(e=>t>=e.start&&t<=e.end);
+   zoneSeconds[zone]+=dt;(fast?fastSeconds:recoverySeconds)[zone]+=dt;
+  }
+  const fmt=n=>Math.floor(n/60)+':'+String(Math.round(n%60)).padStart(2,'0');
+  const heading2=document.createElement('h5');heading2.textContent='Inspanningszones: snelle blokken versus herstel';box.append(heading2);
+  const source=document.createElement('small');source.textContent=cfg.source+'; tijd op basis van hartslagmetingen. Herstel omvat ook warming-up en cooling-down.';box.append(source);
+  const total=zoneSeconds.reduce((a,b)=>a+b,0);
+  if(total>=120){
+   for(let i=0;i<5;i++){
+    const row=document.createElement('p');row.style.margin='5px 0';row.textContent='Z'+(i+1)+' ('+cfg.bounds[i].lo+'–'+cfg.bounds[i].hi+' bpm): snel '+fmt(fastSeconds[i])+' · overig '+fmt(recoverySeconds[i]);box.append(row);
+   }
+   const hard=zoneSeconds[3]+zoneSeconds[4],fastHard=fastSeconds[3]+fastSeconds[4];
+   rtygCoachLine(box,'Belasting:',fmt(hard)+' in Z4–Z5 over de hele training; '+fmt(fastHard)+' daarvan tijdens gedetecteerde snelle blokken.');
+  }else rtygCoachLine(box,'Inspanningszones:','Onvoldoende betrouwbare hartslagduur voor een verdeling.');
+ }else rtygCoachLine(box,'Inspanningszones:','Geen bruikbare persoonlijke of geschatte zonegrenzen.');
+ const note=document.createElement('small');note.textContent='Automatische snelheidsdetectie: aantallen kunnen afwijken van handmatig gelopen herhalingen. Geen bevestiging van hellingspercentage of Garmin-laps.';box.append(note);
+ return true;
 }
 function rtygCoachLine(parent,heading,text){const p=document.createElement('p');const b=document.createElement('strong');b.textContent=heading+' ';p.append(b,document.createTextNode(text));parent.append(p)}
 async function renderRatingHint(root,record,points){
@@ -180,13 +212,13 @@ async function renderRatingHint(root,record,points){
  if(maxHr)renderZoneTime(root,points,root._garminExtra,maxHr);
  const splits=Array.isArray(root._garminExtra?.split_data)?root._garminExtra.split_data:[];
  const evaluation=rtygCoachEvaluate(plan,record,hr,splits,context);
- renderIntervalAssessment(section,plan,points,maxHr);
- const headline=document.createElement('p');headline.className='gu-rating-label';headline.textContent=evaluation.verdict;section.append(headline);
+ const intervalAnalyzed=renderIntervalAssessment(section,plan,points,maxHr,extra);
+ const headline=document.createElement('p');headline.className='gu-rating-label';headline.textContent=intervalAnalyzed?'Beoordeling op basis van gemeten snelle blokken en hartslagzones':evaluation.verdict;section.append(headline);
  if(plan.label)rtygCoachLine(section,'Gepland:',plan.label);
  if(Number.isFinite(evaluation.km)&&evaluation.km>0)rtygCoachLine(section,'Uitgevoerd:',evaluation.km.toFixed(2)+' km'+(Number.isFinite(evaluation.pace)?' · '+sec(evaluation.pace)+'/km':'')+(evaluation.seconds>0?' · '+sec(evaluation.seconds):''));
  rtygCoachLine(section,'Afstand:',evaluation.distanceState==='met'?'✅ Minimaal 95% van de geplande afstand.':evaluation.distanceState==='short'?'⚠ Minder dan 95% van de geplande afstand.':'⚪ Geen eenduidige geplande afstand gevonden.');
- rtygCoachLine(section,'Intensiteit:',evaluation.intensityState==='high'?'⚠ Relatief hoog voor een rustige duurloop.':evaluation.intensityState==='appropriate'?'✅ Overwegend rustig volgens HRmax-indicatie.':evaluation.intensityState==='mixed'?'🟠 Wisselende belasting.':'⚪ Niet betrouwbaar te toetsen met de beschikbare gegevens.');
- const advice=document.createElement('p');const ab=document.createElement('strong');ab.textContent='Advies van je coach: ';advice.append(ab,document.createTextNode(evaluation.advice));section.append(advice);
+ if(!intervalAnalyzed)rtygCoachLine(section,'Intensiteit:',evaluation.intensityState==='high'?'⚠ Relatief hoog voor een rustige duurloop.':evaluation.intensityState==='appropriate'?'✅ Overwegend rustig volgens HRmax-indicatie.':evaluation.intensityState==='mixed'?'🟠 Wisselende belasting.':'⚪ Niet betrouwbaar te toetsen met de beschikbare gegevens.');
+ const advice=document.createElement('p');const ab=document.createElement('strong');ab.textContent='Advies van je coach: ';advice.append(ab,document.createTextNode(evaluation.advice));if(!intervalAnalyzed)section.append(advice);
  const foot=document.createElement('p');foot.style.fontSize='12px';foot.textContent='Jouw ervaring blijft leidend. Deze analyse vult geen resultaat of XP automatisch in. Omstandigheden worden voorlopig alleen op dit apparaat bewaard.';section.append(foot);
 }
 function renderSaved(root,record,extra){root._selected=record;const summary=$(root,'[data-unified-summary]');summary.hidden=false;summary.innerHTML='<strong>'+esc(record.activity_name)+'</strong><span>'+new Date(record.started_at).toLocaleDateString('nl-NL')+'</span><div class="gu-metrics"><div><b>'+(record.distance_m!=null?(record.distance_m/1000).toFixed(2)+' km':'–')+'</b><small>Afstand</small></div><div><b>'+sec(record.duration_s)+'</b><small>Tijd</small></div><div><b>'+sec(record.average_pace_s_per_km)+'/km</b><small>Tempo</small></div><div><b>'+(record.average_hr??'–')+' bpm</b><small>Gem. hartslag</small></div></div>';
