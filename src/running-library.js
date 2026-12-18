@@ -64,9 +64,9 @@ function render(container,onlyType){
    p.custom=existing?p.custom.map(x=>x.id===existing.id?row:x):[...p.custom,row];
    submit.disabled=true;try{await persist(p);form.remove();draw();status.textContent='✓ Training opgeslagen.'}catch(err){feedback.textContent='⚠ '+err.message;submit.disabled=false}
   };
-  fieldset.append(form);titleInput.focus();
+  fieldset.insertBefore(form,status);titleInput.focus();
  }
-  add.onclick=()=>formFor(null);fieldset.append(save,status,entries,add);draw();root.append(fieldset)
+  add.onclick=()=>formFor(null);fieldset.append(entries,add,status,save);draw();root.append(fieldset)
  }container.append(root)
 }
 const rowStyle=document.createElement('style');rowStyle.textContent=`
