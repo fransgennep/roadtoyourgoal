@@ -283,9 +283,9 @@ function renderExtraTrainingCard(w,d,i,x){
  const category=extraCategory(x);
  const distance=['wandelen','fietsen','duurloop','tempoloop','interval'].includes(category);
  const completed=x.completed===true;
- const title=esc(x.name||'Training'),note=esc([x.note||'',Number(x.distanceKm)>0?Number(x.distanceKm).toFixed(2)+' km (Garmin)':''].filter(Boolean).join(' · '));
+ const title=esc(x.name||'Training'),note=esc(x.note||'');
  const checkbox=`<label class="activity rtyg-extra-activity"><input type="checkbox" ${completed?'checked':''} onchange="setExtraCompleted(${w},${d},${i},this.checked)"><span><strong>${title}</strong>${note?`<small>${note}</small>`:''}</span></label>`;
- const distanceField=distance?window.RTYGAdventures?.extra(w,d,i,category)||'':'';
+ const distanceField=distance?(window.RTYGAdventures?.extra(w,d,i,category)||`<div class="rtyg-distance-field"><label>Afgelegde afstand (km)<input type="number" min="0.01" max="1000" step="0.01" id="rtyg-manual-extra-${w}-${d}-${i}" value="${Number(x.distanceKm)>0?Number(x.distanceKm):''}"></label><button type="button" onclick="saveManualExtraDistance(${w},${d},${i})">Afstand opslaan</button></div>`):'';
  const videoUrl=extraVideoUrl(x);
  const videoId=(()=>{if(!videoUrl)return '';try{const u=new URL(videoUrl);const id=u.hostname.endsWith('youtu.be')?u.pathname.split('/')[1]:u.pathname.startsWith('/shorts/')||u.pathname.startsWith('/embed/')?u.pathname.split('/')[2]:u.searchParams.get('v');return /^[a-zA-Z0-9_-]{11}$/.test(id||'')?id:''}catch{return ''}})();
  const videoLink=videoUrl?`<a class="rtyg-extra-video-link" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">${videoId?`<img src="https://img.youtube.com/vi/${videoId}/hqdefault.jpg" alt="Videovoorbeeld" loading="lazy" style="width:160px;max-width:100%;border-radius:9px;display:block;margin-bottom:8px">`:''}▶ Bekijk video</a>`:'';
@@ -629,3 +629,5 @@ function rtygEnduranceAlternativeNotice(w,d,acts){
 }
 
 (()=>{const style=document.createElement('style');style.textContent=`#trainingDays .rtyg-planned-display{display:block!important;width:100%!important;box-sizing:border-box!important;min-height:0!important}#trainingDays .rtyg-planned-display>div,#trainingDays .rtyg-planned-display b{display:block!important;min-width:0!important;width:100%!important;white-space:normal!important;word-break:normal!important;overflow-wrap:normal!important}#trainingDays .rtyg-new-training{margin-top:12px;padding:12px 16px!important}#trainingDays .rtyg-new-training>summary{cursor:pointer;color:#075d48;font-weight:750;list-style:none}#trainingDays .rtyg-new-training>summary::-webkit-details-marker{display:none}#trainingDays .rtyg-new-training:not([open]){padding:10px 14px!important}`;document.head.append(style)})();
+
+function saveManualExtraDistance(w,d,i){const input=document.getElementById(`rtyg-manual-extra-${w}-${d}-${i}`);const km=Number(input?.value);if(!Number.isFinite(km)||km<=0||km>1000){alert('Vul een geldige afstand in kilometers in.');return}const key=extraDayKey(w,d),items=get(key,[]);if(!items[i])return;items[i].distanceKm=km;items[i].distanceSource='manual';items[i].completed=true;set(key,items);window.dispatchEvent(new Event('rtyg:plan-updated'));window.RTS40Sync?.uploadNow?.().catch(console.error);renderTraining()}
