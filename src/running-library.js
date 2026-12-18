@@ -34,9 +34,9 @@ function render(container,onlyType){
   const save=document.createElement('button');save.type='button';save.textContent='Settings opslaan';save.disabled=true;
   const pending=new Map();
   function draw(){entries.replaceChildren();pending.clear();save.disabled=true;for(const r of list(type)){
-   const row=document.createElement('div');row.className='rtyg-running-row';const label=document.createElement('label');label.className='rtyg-running-entry';const cb=document.createElement('input');cb.type='checkbox';cb.checked=r.active!==false;label.append(cb,document.createTextNode(' '+r.title));row.append(label);
+   const row=document.createElement('div');row.className='rtyg-running-row rtyg-running-row-inline';const label=document.createElement('label');label.className='rtyg-running-entry';const cb=document.createElement('input');cb.type='checkbox';cb.checked=r.active!==false;label.append(cb,document.createTextNode(' '+r.title));row.append(label);
    cb.addEventListener('change',()=>{pending.set(r.id,cb.checked);save.disabled=false;status.textContent='Niet-opgeslagen wijzigingen. Klik op Settings opslaan.'});
-   if(!r.builtin){const edit=document.createElement('button');edit.type='button';edit.textContent='Bewerken';edit.onclick=()=>formFor(r);const del=document.createElement('button');del.type='button';del.textContent='Verwijderen';del.onclick=async()=>{if(!confirm('Deze eigen training verwijderen?'))return;const p=read();p.custom=(p.custom||[]).filter(x=>x.id!==r.id);try{await persist(p);draw()}catch(e){status.textContent=e.message}};row.append(edit,del)}entries.append(row)
+   if(!r.builtin){const actions=document.createElement('span');actions.className='rtyg-running-row-actions';const edit=document.createElement('button');edit.type='button';edit.textContent='✎';edit.title='Bewerk '+r.title;edit.setAttribute('aria-label','Bewerk '+r.title);edit.className='rtyg-running-edit';edit.onclick=()=>formFor(r);const del=document.createElement('button');del.type='button';del.textContent='×';del.title='Verwijder '+r.title;del.setAttribute('aria-label','Verwijder '+r.title);del.className='rtyg-running-remove';del.onclick=async()=>{if(!confirm('Training '+r.title+' verwijderen?'))return;const p=read();p.custom=(p.custom||[]).filter(x=>x.id!==r.id);try{await persist(p);draw()}catch(e){status.textContent=e.message}};actions.append(edit,del);row.append(actions)}entries.append(row)
   }}
   save.onclick=async()=>{const p=read();p.disabled=p.disabled||[];p.custom=p.custom||[];for(const [id,checked] of pending){if(String(id).startsWith('legacy-')){p.disabled=p.disabled.filter(x=>x!==id);if(!checked)p.disabled.push(id)}else{const r=p.custom.find(x=>x.id===id);if(r)r.active=checked}}if(!list(type).length){status.textContent='Geen trainingen beschikbaar.';return}save.disabled=true;status.textContent='Opslaan…';try{await persist(p);draw();status.textContent='✓ Persoonlijke instellingen opgeslagen.'}catch(e){save.disabled=false;status.textContent='⚠ '+e.message}};
   const add=document.createElement('button');add.type='button';add.textContent='＋ Oefening toevoegen';
@@ -69,5 +69,14 @@ function render(container,onlyType){
   add.onclick=()=>formFor(null);fieldset.append(save,status,entries,add);draw();root.append(fieldset)
  }container.append(root)
 }
+const rowStyle=document.createElement('style');rowStyle.textContent=`
+.rtyg-running-row-inline{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;padding:7px 3px!important;border-bottom:1px solid #d7e2e8!important;min-width:0!important}
+.rtyg-running-row-inline>.rtyg-running-entry{display:flex!important;align-items:center!important;gap:10px!important;flex:1 1 auto!important;min-width:0!important;margin:0!important;cursor:pointer;overflow-wrap:anywhere}
+.rtyg-running-row-inline>.rtyg-running-entry input{flex:0 0 auto!important}
+.rtyg-running-row-actions{display:flex!important;flex:0 0 auto!important;gap:5px!important;align-items:center!important;margin-left:auto!important}
+.rtyg-running-row-actions button{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:34px!important;width:34px!important;height:34px!important;padding:0!important;border-radius:8px!important;font-size:19px!important;line-height:1!important;background:#e8f2f5!important;color:#163b54!important;border:1px solid #c5dbe4!important;cursor:pointer!important}
+.rtyg-running-row-actions button.rtyg-running-remove{color:#a52d36!important;background:#fff1f1!important;border-color:#e8c8cb!important}
+.rtyg-running-row-actions button:focus-visible{outline:3px solid #087d62!important;outline-offset:2px!important}
+`;document.head.append(rowStyle);
 window.RTYGRunningLibrary={get,format,render,load,all:list,interpret};window.addEventListener('rtyg:sync-ready',load);window.addEventListener('load',load);
 })();
