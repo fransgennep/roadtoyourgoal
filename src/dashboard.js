@@ -108,8 +108,8 @@ function init(){const main=document.querySelector('main.app');const tabs=main?.q
  if(b.dataset.action==='profile')document.getElementById('profileBtn')?.click();
  if(b.dataset.action==='config'){
   const admin=document.getElementById('adminBtn');
-  if(admin&&!admin.hidden){admin.click();}
-  else {window.RTYGMenuFeedback?.('Configuratie is momenteel alleen beschikbaar voor beheerders.');}
+  if(window.RTYGOpenPersonalLibrary){window.RTYGOpenPersonalLibrary();}
+  else {window.RTYGMenuFeedback?.('Trainingsbibliotheek is nog niet geladen. Ververs de pagina.');}
  }
  if(b.dataset.action==='logout'){
   const logout=document.getElementById('sbLogout');
