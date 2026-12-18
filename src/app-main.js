@@ -112,7 +112,7 @@ function mixedExercises(category,images,w,d,count){const videos=(window.RTYGVide
 function videoExerciseCard(x){const url=String(x.youtube_url||'');let id='';try{const u=new URL(url);id=u.hostname.includes('youtu.be')?u.pathname.slice(1):u.pathname.includes('/shorts/')?u.pathname.split('/')[2]:u.searchParams.get('v')||''}catch{}return `<article class="exerciseGuide rtyg-video-exercise"><button type="button" class="rtyg-video-play" data-rtyg-video="${esc(x.id)}"><img class="rtyg-video-thumb" src="https://img.youtube.com/vi/${esc(id)}/hqdefault.jpg" alt="${esc(x.name)}"><span>▶</span></button><div class="exerciseGuideBody"><h4>${esc(x.name)}</h4><p>▶ Video</p></div></article>`}
 function selectedWorkoutMode(){return 'images'}
 function exerciseVideos(){return ''}
-function strengthSuggestions(kind,w,d){const source=enabledExercises('kracht',[...LEG_CORE_EXERCISES,...CHEST_ARM_EXERCISES,...CORE_EXERCISES]);return mixedExercises('kracht',source,w+rtygExerciseVariant('kracht',w,d)*997,d,4)}
+function strengthSuggestions(kind,w,d){const source=enabledExercises('kracht',[...LEG_CORE_EXERCISES,...CHEST_ARM_EXERCISES,...CORE_EXERCISES]);return mixedExercises('kracht',source,w+rtygExerciseVariant('kracht',w,d)*997,d,3)}
         const RUN_ALTERNATIVES={
     1:[
       {name:'Rustige duurloop op tijd',detail:'50 minuten ontspannen in plaats van 8 km. Houd hetzelfde rustige praattempo.',effort:'Zelfde rustige aerobe belasting'},
@@ -174,8 +174,8 @@ const PLYO_EXERCISES=[
 {name:'Squat jumps',dose:'3 × 8–10',img:'plyo-squat-jump.png',desc:'Zak in een squat, spring explosief omhoog en land gecontroleerd.'},
 {name:'Low hurdle hops',dose:'4 × 5 sprongen',img:'plyo-hurdle-hops.png',desc:'Spring kort en ritmisch over lage obstakels met minimale grondcontacttijd.'}
 ];
-function plyoSuggestions(w,d){return mixedExercises('plyometrisch',enabledExercises('plyometrisch',PLYO_EXERCISES),w+rtygExerciseVariant('plyometrisch',w,d)*997,d,4)}
-function plyoTrainingBox(w,d){let list=plyoSuggestions(w,d);return `<div class="hint">Plyometrisch · 4 oefeningen · variatie per week</div><div class="strengthSuggestions">${selectedWorkoutMode('plyometrisch',w,d)==='videos'?'':list.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${window.RTYGExerciseSettings?.mode()==='video'?'':`<img src="${x.img}" alt="${x.name}" loading="lazy">`}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><b>${x.dose}</b></div><p>${x.desc}</p></div></article>`).join('')}${selectedWorkoutMode('plyometrisch',w,d)==='videos'?exerciseVideos('plyometrisch',w,d):''}</div>`}
+function plyoSuggestions(w,d){return mixedExercises('plyometrisch',enabledExercises('plyometrisch',PLYO_EXERCISES),w+rtygExerciseVariant('plyometrisch',w,d)*997,d,3)}
+function plyoTrainingBox(w,d){let list=plyoSuggestions(w,d);return `<div class="hint">Plyometrisch · 3 oefeningen · variatie per week</div><div class="strengthSuggestions">${selectedWorkoutMode('plyometrisch',w,d)==='videos'?'':list.map((x,i)=>x.kind==='video'?videoExerciseCard(x):`<article class="exerciseGuide">${window.RTYGExerciseSettings?.mode()==='video'?'':`<img src="${x.img}" alt="${x.name}" loading="lazy">`}<div class="exerciseGuideBody"><div class="exerciseGuideTop"><div><span class="exerciseNumber">${i+1}</span><h4>${x.name}</h4></div><b>${x.dose}</b></div><p>${x.desc}</p></div></article>`).join('')}${selectedWorkoutMode('plyometrisch',w,d)==='videos'?exerciseVideos('plyometrisch',w,d):''}</div>`}
 const HOME_EXERCISES=[
 {name:'Dribbelen op de plaats',dose:'3 × 60 seconden',img:'home-dribble.png',desc:'Loop licht op de plaats, houd de passen kort en beweeg de armen ontspannen mee.'},
 {name:'Squat zonder gewicht',dose:'3 × 12–15',img:'home-squat.png',desc:'Zak gecontroleerd met de heupen naar achteren en houd knieën in de richting van de tenen.'},
