@@ -510,7 +510,11 @@ function rtygClearGeneralMove(w,origin,index){set(rtygGeneralMoveKey(w,origin,in
 function rtygDistanceResultFields(w,d){
  const activities=window.RTYGGetDisplayedPlan?.(w)?.[d]||plan(w)[d]||[];
  return activities.map((a,i)=>{
- const category=window.RTS40ProfilePlan?.categoriesForDay(d)?.[i]||window.RTS40ProfilePlan?.categoriesForDay(d)?.[0]||'';
+ const originalCategory=window.RTS40ProfilePlan?.categoriesForDay(d)?.[i]||window.RTS40ProfilePlan?.categoriesForDay(d)?.[0]||'';
+ const shown=String(a||'').toLowerCase();
+ // A replacement run must use the displayed activity, not the original strength category.
+ const replacementCategory=/interval/.test(shown)?'interval':/tempo/.test(shown)?'tempoloop':/wandelen/.test(shown)?'wandelen':/fiets/.test(shown)?'fietsen':/duurloop|hardlop|\bkm\b|rustig.*lopen|rennen/.test(shown)?'duurloop':null;
+ const category=replacementCategory||originalCategory;
  const eligible=/wandelen|fietsen|duur|tempo|interval|hardlopen|lopen/i.test(category+' '+a);
  if(!eligible)return '';
  const done=get(`act-${w}-${d}-${i}`,false);
