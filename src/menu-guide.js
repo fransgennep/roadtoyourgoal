@@ -52,6 +52,7 @@
       const other = makeGroup('OVERIG', 'other');
       menu.append(plan, progress, other);
       plan.append(profile, generate);
+      const manage=document.createElement('button');manage.type='button';manage.id='rtyg-manage-plan';plan.prepend(manage);
       progress.append(rewards, tests, adventures);
       other.append(config, logout);
         const guide=document.createElement('button');guide.type='button';guide.id='rtyg-coach-guide-button';
@@ -60,9 +61,11 @@
       decorate(rewards, '🏆 Mijn prestaties', '');
       decorate(tests, '⏱️ Mijn meetmomenten', '');
       decorate(adventures, '🗺️ Mijn avonturen', '');
-      decorate(config, '⚙️ Instellingen', '');
+      decorate(config, '📚 Trainingsbibliotheek', 'Bekijk en kies de trainingen die bij je passen.');
       decorate(logout, '🚪 Uitloggen', '');
     }
+    const manage=menu.querySelector('#rtyg-manage-plan');if(manage)decorate(manage,existingPlan()?'🔄 Mijn trainingsplan aanpassen':'🚀 Start met jouw trainingsplan','Profiel, trainingsbibliotheek en schema in drie stappen.');
+    decorate(config, '📚 Trainingsbibliotheek', 'Bekijk en kies de trainingen die bij je passen.');
     refresh(menu);
   }
   // Capture before the existing schema handler, without interfering with profile editing.
@@ -76,9 +79,7 @@
       window.RTS40OpenProfile?.();
       return;
     }
-    if (existingPlan() && !window.confirm('Je hebt al een trainingsschema. Wil je doorgaan naar het maken van een nieuw schema? Controleer je profiel voordat je het bestaande schema vervangt.')) {
-      event.preventDefault(); event.stopImmediatePropagation(); return;
-    }
+
     event.preventDefault(); event.stopImmediatePropagation();
     window.RTYGSchemaMenuMode = true;
     document.querySelector('.rtyg-nav .rtyg-more')?.setAttribute('hidden', '');
@@ -98,4 +99,33 @@
   window.addEventListener('rts40:state-changed', queue);
   window.addEventListener('storage', queue);
   document.addEventListener('click', event => { if (event.target.closest?.('.rtyg-nav [data-page="more"]')) queue(); });
+})();
+
+/* Three-step onboarding and permanent training plan management. */
+(()=>{'use strict';
+const KEY='rtyg.libraryReviewed.v1';
+const style=document.createElement('style');style.textContent=`
+#rtyg-plan-guide{position:fixed;inset:0;background:#0a2435a8;z-index:99999;display:grid;place-items:center;padding:14px;overflow:auto}
+#rtyg-plan-guide[hidden]{display:none}#rtyg-plan-guide .guide-card{width:min(540px,100%);max-height:90vh;overflow:auto;background:#f5fbf8;color:#17364b;border-radius:18px;padding:22px;box-shadow:0 15px 55px #0004}
+#rtyg-plan-guide h2{margin:0 0 8px;font-size:23px}#rtyg-plan-guide .guide-close{float:right;background:transparent;color:#17364b;border:0;font-size:25px;cursor:pointer}
+#rtyg-plan-guide .guide-track{height:9px;background:#d9e7e7;border-radius:20px;overflow:hidden;margin:12px 0}#rtyg-plan-guide .guide-fill{height:100%;background:#0b9976}
+#rtyg-plan-guide .guide-step{background:#fff;border:1px solid #d7e5e9;border-radius:12px;padding:14px;margin:10px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#rtyg-plan-guide .guide-step strong{display:block}#rtyg-plan-guide .guide-step small{display:block;color:#506b7a}#rtyg-plan-guide .guide-text{flex:1;min-width:150px}
+#rtyg-plan-guide .guide-step button{background:#087d62;color:white;border:0;border-radius:8px;padding:10px;cursor:pointer}#rtyg-plan-guide button:disabled{opacity:.5;cursor:not-allowed}#rtyg-plan-guide .guide-note{font-size:13px;color:#466577}
+`;document.head.append(style);
+function profileReady(){const p=window.RTS40ProfilePlan?.profile?.()||{};return !!(p.goalType&&p.startDate&&Number(p.weeks)>0&&localStorage.getItem('rtyg.profileConfigured.v1')==='true')}
+function hasPlan(){const s=window.RTS40State?.get?.();return !!(s?.trainingPlan?.generatedAt||localStorage.getItem('rtyg.frozenPlan.v1'))}
+function reviewed(){return localStorage.getItem(KEY)==='true'}
+function open(){document.querySelector('#rtyg-plan-guide')?.remove();const modal=document.createElement('section');modal.id='rtyg-plan-guide';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Mijn trainingsplan beheren');
+const card=document.createElement('div');card.className='guide-card';const close=document.createElement('button');close.type='button';close.className='guide-close';close.textContent='×';close.setAttribute('aria-label','Sluiten');close.onclick=()=>modal.remove();card.append(close);
+const title=document.createElement('h2');title.textContent=hasPlan()?'🔄 Mijn trainingsplan aanpassen':'🚀 Start met jouw trainingsplan';card.append(title);
+const desc=document.createElement('p');desc.textContent=hasPlan()?'Je kunt je doel, beschikbare tijd en trainingen aanpassen. Je huidige schema blijft bestaan totdat je bewust een nieuw schema maakt.':'Drie eenvoudige stappen om jouw persoonlijke schema te maken.';card.append(desc);
+const progress=document.createElement('p');progress.setAttribute('aria-live','polite');const track=document.createElement('div');track.className='guide-track';const fill=document.createElement('div');fill.className='guide-fill';track.append(fill);card.append(progress,track);
+function step(label,help,action){const row=document.createElement('div');row.className='guide-step';const text=document.createElement('div');text.className='guide-text';const heading=document.createElement('strong');heading.textContent=label;const sub=document.createElement('small');sub.textContent=help;text.append(heading,sub);const button=document.createElement('button');button.type='button';button.textContent=action;row.append(text,button);card.append(row);return {row,button,heading}}
+const one=step('1. Mijn profiel','Je doel, huidige niveau en beschikbare trainingsdagen.','Profiel aanpassen');const two=step('2. Mijn trainingsbibliotheek','Alle standaardtrainingen staan klaar. Kies wat bij je past.','Bibliotheek bekijken');const confirm=document.createElement('button');confirm.type='button';confirm.textContent='✓ Mijn trainingsbibliotheek is klaar';confirm.style.margin='4px 0 12px';card.append(confirm);const three=step('3. Mijn trainingsschema','Maak je schema of vernieuw je toekomstige planning.','Schema maken');const note=document.createElement('p');note.className='guide-note';note.setAttribute('role','status');card.append(note);
+function update(){const n=Number(profileReady())+Number(reviewed())+Number(hasPlan());progress.textContent=n+' van 3 stappen afgerond';fill.style.width=(n/3*100)+'%';one.heading.textContent=(profileReady()?'✓ ':'')+'1. Mijn profiel';two.heading.textContent=(reviewed()?'✓ ':'')+'2. Mijn trainingsbibliotheek';three.heading.textContent=(hasPlan()?'✓ ':'')+'3. Mijn trainingsschema';three.button.disabled=!profileReady()||!reviewed();three.button.textContent=hasPlan()?'Schema vernieuwen':'Schema maken'}
+one.button.onclick=()=>{modal.remove();window.RTS40OpenProfile?.()};two.button.onclick=()=>{const b=document.querySelector('.rtyg-nav [data-action="config"]');modal.remove();if(b)b.click();else window.RTYGMenuFeedback?.('Trainingsbibliotheek niet beschikbaar.')};confirm.onclick=()=>{if(!profileReady()){note.textContent='Vul eerst je profiel in.';return}localStorage.setItem(KEY,'true');const state=window.RTS40State?.get?.();if(state)window.RTS40State.update('preferences',{...(state.preferences||{}),[KEY]:'true'});window.RTS40Sync?.uploadNow?.().catch(console.warn);note.textContent='Trainingsbibliotheek bevestigd. Je kunt nu je schema maken.';update()};
+three.button.onclick=()=>{if(hasPlan()&&!confirmReplacement())return;modal.remove();const b=document.querySelector('#rtyg-schema-menu');if(b)b.click();else window.RTS40OpenProfile?.()};function confirmReplacement(){return window.confirm('Wil je je trainingsschema vernieuwen? Controleer je doel en trainingsdagen. Het bestaande schema wordt pas bij het genereren vervangen.')}modal.append(card);document.body.append(modal);modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});close.focus();update()}
+document.addEventListener('click',e=>{if(e.target.closest?.('#rtyg-manage-plan')){e.preventDefault();open()}});
+window.RTYGOpenPlanGuide=open;
 })();
