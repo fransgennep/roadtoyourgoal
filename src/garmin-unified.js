@@ -130,6 +130,39 @@ function rtygCoachEvaluate(plan,record,hr,splits,context){
  if(context.tags.length)advice+=' Geregistreerde omstandigheden kunnen de afwijking mede verklaren, maar veranderen de gemeten belasting niet.';
  return {verdict,distanceState,intensityState,ratio,km,pace,seconds,reasons,advice,splitCount:splitPaces.length,hasHR:!!hr};
 }
+function detectGarminEfforts(points){
+ const rows=(points||[]).filter(p=>Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.speed))&&Number(p.speed)>0.8&&Number(p.speed)<9).map(p=>({time:Number(p.time),speed:Number(p.speed),hr:Number(p.hr)})).sort((a,b)=>a.time-b.time);
+ if(rows.length<35)return {efforts:[],reason:'Te weinig snelheidsmetingen'};
+ const speeds=rows.map(r=>r.speed).sort((a,b)=>a-b),q=f=>speeds[Math.floor(f*(speeds.length-1))];
+ const threshold=Math.max(2.0,q(.65),q(.25)*1.20);
+ const unit=rows[0].time>1e11?1000:1;
+ const efforts=[];let active=null,last=null;
+ function finish(){if(active&&last){const duration=(last.time-active.start)/unit;if(duration>=15&&duration<=240&&active.samples>=4){const avg=active.distance/duration;efforts.push({duration,pace:avg>0?1000/avg:null,km:active.distance/1000,hr:active.hrCount?active.hrSum/active.hrCount:null})}}active=null}
+ for(const r of rows){const dt=last?(r.time-last.time)/unit:0;
+  if(last&&dt>10)finish();
+  if(r.speed>=threshold){if(!active)active={start:r.time,distance:0,samples:0,hrSum:0,hrCount:0};if(last&&dt>0&&dt<=10)active.distance+=r.speed*dt;active.samples++;if(Number.isFinite(r.hr)&&r.hr>35&&r.hr<230){active.hrSum+=r.hr;active.hrCount++}}
+  else if(active)finish();last=r;
+ }finish();
+ return {efforts:efforts.slice(0,60),threshold,reason:efforts.length?'':'Geen duidelijk afgebakende versnellingen'};
+}
+function renderIntervalAssessment(section,plan,points,maxHr){
+ if(plan.kind!=='interval'&&plan.kind!=='tempo')return;
+ const result=detectGarminEfforts(points);
+ const box=document.createElement('div');box.dataset.intervalAssessment='';box.style.cssText='margin-top:12px;padding:12px;border:1px solid #c9dfd5;border-radius:10px';section.append(box);
+ const heading=document.createElement('h5');heading.textContent='Analyse van snelle inspanningen';box.append(heading);
+ if(!result.efforts.length){rtygCoachLine(box,'Detectie:',result.reason+'.');return}
+ const efforts=result.efforts,mean=efforts.reduce((a,b)=>a+b.duration,0)/efforts.length;
+ const valid=efforts.filter(x=>Number.isFinite(x.pace)&&x.pace>100&&x.pace<1200);
+ const totalSeconds=valid.reduce((a,b)=>a+b.duration,0),distance=valid.reduce((a,b)=>a+b.km,0);
+ const avgPace=distance>0?totalSeconds/distance:null;
+ const expected=plan.label.match(/(\d+)\s*[×x]\s*(\d+)\s*sec/i);
+ rtygCoachLine(box,'Gedetecteerd:',efforts.length+' vermoedelijke snelle blokken · gemiddeld '+Math.round(mean)+' seconden per blok.');
+ if(expected)rtygCoachLine(box,'Vergeleken met plan:',expected[1]+' × '+expected[2]+' seconden gepland; '+efforts.length+' vermoedelijke versnellingen, gemiddeld '+Math.round(mean)+' s ('+(mean<Number(expected[2])?'korter':mean>Number(expected[2])?'langer':'ongeveer even lang')+' dan gepland).');
+ if(avgPace)rtygCoachLine(box,'Gemiddeld tempo snelle blokken:',sec(avgPace)+'/km, gewogen naar afgelegde afstand.');
+ if(valid.length>1){const p=valid.map(x=>x.pace);rtygCoachLine(box,'Variatie:',sec(Math.min(...p))+'–'+sec(Math.max(...p))+'/km tussen gedetecteerde blokken.');}
+ if(maxHr){const hrs=efforts.filter(x=>x.hr!=null);if(hrs.length)rtygCoachLine(box,'Hartslag tijdens snelle blokken:',Math.round(hrs.reduce((a,b)=>a+b.hr,0)/hrs.length)+' bpm gemiddeld; indicatie op basis van beschikbare metingen.');}
+ const note=document.createElement('small');note.textContent='Automatische detectie op basis van snelheid, geen bevestigde Garmin-laps of hellingspercentage. Controleer de blokken in de grafiek.';box.append(note);
+}
 function rtygCoachLine(parent,heading,text){const p=document.createElement('p');const b=document.createElement('strong');b.textContent=heading+' ';p.append(b,document.createTextNode(text));parent.append(p)}
 async function renderRatingHint(root,record,points){
  const area=$(root,'[data-overview-analysis]');if(!area)return;
@@ -147,6 +180,7 @@ async function renderRatingHint(root,record,points){
  if(maxHr)renderZoneTime(root,points,root._garminExtra,maxHr);
  const splits=Array.isArray(root._garminExtra?.split_data)?root._garminExtra.split_data:[];
  const evaluation=rtygCoachEvaluate(plan,record,hr,splits,context);
+ renderIntervalAssessment(section,plan,points,maxHr);
  const headline=document.createElement('p');headline.className='gu-rating-label';headline.textContent=evaluation.verdict;section.append(headline);
  if(plan.label)rtygCoachLine(section,'Gepland:',plan.label);
  if(Number.isFinite(evaluation.km)&&evaluation.km>0)rtygCoachLine(section,'Uitgevoerd:',evaluation.km.toFixed(2)+' km'+(Number.isFinite(evaluation.pace)?' · '+sec(evaluation.pace)+'/km':'')+(evaluation.seconds>0?' · '+sec(evaluation.seconds):''));
