@@ -303,17 +303,31 @@ const running=modal.querySelector('.pg-running');if(!running)return;
      suggested.style.cssText='margin:8px 0;padding:10px 12px;border:1px solid #b9dfd0;border-radius:10px;background:#f2faf6;font-size:12px;line-height:1.4';
      const heading=document.createElement('strong');heading.textContent='Persoonlijk trainingsvoorstel';suggested.append(heading);
      const detail=document.createElement('p');detail.style.margin='5px 0 0';suggested.append(detail);
-     const refresh=()=>{const advice=window.RTYGPlanEngine?.recommendation?.({...load(),...Object.fromEntries(['currentKm','longestKm','runsPerWeek'].map(k=>[k,modal.querySelector('#pgForm')?.elements[k]?.value||'']))});
-       if(!advice){detail.textContent='Voorstel wordt beschikbaar zodra de trainingsmotor geladen is.';return;}
+     const refresh=()=>{
+       const form=modal.querySelector('#pgForm');
+       const profile={...load()};
+       for(const key of ['currentKm','longestKm','runsPerWeek','pr10k','vo2max']){
+         const field=form?.elements.namedItem(key);
+         if(field && 'value' in field) profile[key]=field.value;
+       }
+       const advice=window.RTYGPlanEngine?.recommendation?.(profile);
+       if(!advice){detail.textContent='Geen trainingsadvies beschikbaar: de trainingsmotor is nog niet geladen.';return;}
        const paceText=Object.entries(advice.paces).map(([k,v])=>k+': '+pace(v.fast)+'–'+pace(v.slow)+'/km').join(' · ');
-       detail.textContent='Advies: '+advice.sessions+' looptrainingen per week. '+advice.reason+' '+(paceText?'Tempo-indicatie ('+advice.paceBasis+'): '+paceText+'. ':'')+'Je bepaalt zelf hoeveel dagen je traint; er wordt niets automatisch aangepast.';
+       detail.textContent='Voorstel: '+advice.sessions+' looptrainingen per week. '+advice.reason+
+         (paceText?' Tempo-indicatie op basis van '+advice.paceBasis+': '+paceText+'.':'')+
+         ' Dit is alleen advies: je planning en tempo’s veranderen niet automatisch.';
      };
-     const adviceButton=document.createElement('button');adviceButton.type='button';adviceButton.textContent='Voorstel bijwerken';adviceButton.style.cssText='margin-top:7px;padding:5px 10px;border:1px solid #087d62;border-radius:7px;background:white;color:#087d62;cursor:pointer';
-     adviceButton.addEventListener('click',refresh);suggested.append(adviceButton);
-     const trainingGroup=running.querySelector('.pg-condition-group');trainingGroup?.after(suggested);
+     const trainingForm=modal.querySelector('#pgForm');
+     for(const key of ['currentKm','longestKm','runsPerWeek','pr10k','vo2max']){
+       trainingForm?.elements.namedItem(key)?.addEventListener('input',refresh);
+       trainingForm?.elements.namedItem(key)?.addEventListener('change',refresh);
+     }
+     suggested.addEventListener('refreshAdvice',refresh);
+     suggested.setAttribute('aria-live','polite');
      refresh();
 
-     group('Loopprestaties',['pr1k','prMile','pr3k','pr5k','pr10k','prHalf','prMarathon']);
+     const performanceGroup=group('Loopprestaties',['pr1k','prMile','pr3k','pr5k','pr10k','prHalf','prMarathon']);
+     performanceGroup.after(suggested);
       // Keep the new metrics inside the existing profile form and its save flow.
       const recovery=group('Herstel en metingen',[]);
       const recoveryFields=recovery.querySelector('.pg-condition-fields');
@@ -497,6 +511,14 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
      const updated=load();
      for(const x of selected){if(!missing.includes(x.dataset.key))updated[x.dataset.key]=x.dataset.value;}
      save(updated);
+     // The normal save routine also reads fields from the form. Persist the exact
+     // selected values once more after that routine to avoid stale form overwrites.
+     const finalProfile=load();
+     for(const x of selected){if(!missing.includes(x.dataset.key))finalProfile[x.dataset.key]=x.dataset.value;}
+     const serialized=JSON.stringify(finalProfile);
+     window.RTS40State?.update('profile',finalProfile);
+     localStorage.setItem(KEY,serialized);localStorage.setItem(BACKUP,serialized);sessionStorage.setItem(BACKUP,serialized);
+     modal.querySelector('#pgTrainingAdvice')?.dispatchEvent(new Event('refreshAdvice'));
      window.RTS40Sync?.uploadNow?.().catch(e=>console.warn('Profielsynchronisatie uitgesteld',e));
    }
    note.textContent=changed+' geselecteerde waarde(n) opgeslagen in je profiel.'+
