@@ -65,7 +65,7 @@
       decorate(config, '📚 Trainingsbibliotheek', 'Bekijk en kies de trainingen die bij je passen.');
       decorate(logout, '🚪 Uitloggen', '');
     }
-    const manage=menu.querySelector('#rtyg-manage-plan');if(manage)decorate(manage,existingPlan()?'🔄 Mijn trainingsplan aanpassen':'🚀 Start met jouw trainingsplan','Profiel, trainingsbibliotheek en schema in drie stappen.');
+    const manage=menu.querySelector('#rtyg-manage-plan');if(manage)decorate(manage,'📅 Mijn trainingsplan',existingPlan()?'Bekijk of wijzig je doel, trainingsdagen, oefeningen en schema.':'Maak je persoonlijke trainingsplan in drie stappen.');
     decorate(config, '📚 Trainingsbibliotheek', 'Bekijk en kies de trainingen die bij je passen.');
     const planGroup=menu.querySelector('[data-menu-group="plan"]');
     const otherGroup=menu.querySelector('[data-menu-group="other"]');
@@ -128,10 +128,10 @@ const style=document.createElement('style');style.textContent=`
 `;document.head.append(style);
 function profileReady(){const p=window.RTS40ProfilePlan?.profile?.()||{};return !!(p.goalType&&p.startDate&&Number(p.weeks)>0&&localStorage.getItem('rtyg.profileConfigured.v1')==='true')}
 function hasPlan(){const s=window.RTS40State?.get?.();return !!(s?.trainingPlan?.generatedAt||localStorage.getItem('rtyg.frozenPlan.v1'))}
-function reviewed(){return localStorage.getItem(KEY)==='true'}
+function reviewed(){return localStorage.getItem(KEY)==='true'||window.RTS40State?.get?.()?.preferences?.[KEY]==='true'}
 function open(){document.querySelector('#rtyg-plan-guide')?.remove();const modal=document.createElement('section');modal.id='rtyg-plan-guide';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Mijn trainingsplan beheren');
 const card=document.createElement('div');card.className='guide-card';const close=document.createElement('button');close.type='button';close.className='guide-close';close.textContent='×';close.setAttribute('aria-label','Sluiten');close.onclick=()=>modal.remove();card.append(close);
-const title=document.createElement('h2');title.textContent=hasPlan()?'🔄 Mijn trainingsplan aanpassen':'🚀 Start met jouw trainingsplan';card.append(title);
+const title=document.createElement('h2');title.textContent='📅 Mijn trainingsplan';card.append(title);
 const desc=document.createElement('p');desc.textContent=hasPlan()?'Je kunt je doel, beschikbare tijd en trainingen aanpassen. Je huidige schema blijft bestaan totdat je bewust een nieuw schema maakt.':'Drie eenvoudige stappen om jouw persoonlijke schema te maken.';card.append(desc);
 const progress=document.createElement('p');progress.setAttribute('aria-live','polite');const track=document.createElement('div');track.className='guide-track';const fill=document.createElement('div');fill.className='guide-fill';track.append(fill);card.append(progress,track);
 function step(label,help,action){const row=document.createElement('div');row.className='guide-step';const text=document.createElement('div');text.className='guide-text';const heading=document.createElement('strong');heading.textContent=label;const sub=document.createElement('small');sub.textContent=help;text.append(heading,sub);const button=document.createElement('button');button.type='button';button.textContent=action;row.append(text,button);card.append(row);return {row,button,heading}}
