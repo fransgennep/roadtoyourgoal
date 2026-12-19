@@ -54,10 +54,13 @@ function adaptive(zone,runType){
  const type=runType||(zone==='I'||zone==='R'?'interval':'tempo');
  const xs=feedback().filter(x=>(x.runType||(x.zone==='I'||x.zone==='R'?'interval':'tempo'))===type).slice(-5);
  if(!xs.length)return{seconds:0,source:'schematempo; nog geen relevante trainingsevaluaties',count:0};
- const recent=xs.slice(-3),greens=recent.filter(x=>x.rating==='green').length,reds=recent.filter(x=>x.rating==='red').length;
- // Only repeated positive results accelerate pace; repeated difficulties ease it.
- const correction=reds>=2?10:reds===1?5:greens>=3?-6:greens>=2?-3:0;
- return{seconds:correction,source:`schematempo met ${recent.length} recente ${type}evaluaties`,count:recent.length};
+ const recent=xs.slice(-5);
+ const greens=recent.filter(x=>x.rating==='green').length;
+ const reds=recent.filter(x=>x.rating==='red').length;
+ // One bad day cannot move the prescription. Repeated independent feedback
+ // is required, and each change is deliberately small (seconds per km).
+ const correction=reds>=3?10:reds>=2?5:greens>=4?-5:greens>=3?-3:0;
+ return {seconds:correction,source:`${recent.length} ${type}evaluaties; ${reds} moeilijk, ${greens} goed. Eén afwijkende dag verandert het richttempo niet.`,count:recent.length};
 }
 function inferZone(label){label=String(label||'');if(/400 m|1 min|90 sec/i.test(label))return'R';if(/600 m|800 m|1 km|1200 m|2 min|3 min|4 min/i.test(label))return'I';if(/marathon/i.test(label))return'M';return'T'}
 function advice(label,week,explicitType){
