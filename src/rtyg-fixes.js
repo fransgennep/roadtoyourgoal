@@ -1,45 +1,31 @@
-/* Update 1: optional HRV profile fields; no Garmin API or plan changes. */
+/* RoadToYourGoal: evidence-based training observations, no race requirement.
+   Deliberately never changes training plans or saves health data to local storage. */
 (() => {
   'use strict';
-  const keys = [
-    ['hrvMs','HRV nachtgemiddelde (ms)','number'],
-    ['hrvBaselineMs','HRV persoonlijke basislijn (ms)','number'],
-    ['hrvDate','HRV meetdatum','date'],
-    ['vo2maxDate','VO₂max meetdatum','date']
-  ];
-  function enhance() {
-    const modal=document.getElementById('pgModal');
-    if(!modal || window.RTYGSchemaMenuMode || modal.querySelector('#rtyg-recovery-fields')) return;
-    const form=modal.querySelector('#pgForm'), running=modal.querySelector('.pg-running');
-    if(!form||!running) return;
-    const box=document.createElement('section');box.id='rtyg-recovery-fields';box.className='pg-condition-group';
-    const h=document.createElement('h4');h.textContent='Herstel en metingen';box.append(h);
-    const grid=document.createElement('div');grid.className='pg-condition-fields';
-    const profile=window.RTS40State?.get?.()?.profile||{};
-    for(const [key,title,type] of keys){
-      const label=document.createElement('label');label.className='field pg-condition-field';
-      const span=document.createElement('span');span.className='pg-field-title';span.textContent=title;
-      const input=document.createElement('input');input.type=type;input.name=key;
-      if(type==='number'){input.min='15';input.max='250';input.step='1';}
-      input.value=profile[key]??'';label.append(span,input);grid.append(label);
-    }
-    box.append(grid);
-    const note=document.createElement('small');note.textContent='HRV is persoonlijk. Gebruik trends, niet één meting, om herstel te beoordelen. De gegevens veranderen je schema nog niet automatisch.';box.append(note);
-    const heart=running.querySelector('.pg-heart-details');if(heart)heart.before(box);else running.append(box);
-    form.addEventListener('submit',()=>{
-      const values=Object.fromEntries(keys.map(([key])=>[key,form.elements[key]?.value||'']));
-      queueMicrotask(()=>{
-        if(document.getElementById('pgModal')===modal)return; // Original validation rejected submit.
-        const state=window.RTS40State;if(!state)return;
-        const next={...(state.get().profile||{}),...values};state.update('profile',next);
-        const json=JSON.stringify(next);
-        localStorage.setItem('rtyg-profile-goal-v1',json);
-        localStorage.setItem('rtyg-profile-backup-v1',json);
-        window.RTS40Sync?.uploadNow?.().catch(console.error);
-      });
-    });
+  const cutoffDays=56;
+  const fmt=seconds=>{const s=Math.round(seconds);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+  let samples=[];
+  function ingest(activities){
+    const now=Date.now();
+    samples=(Array.isArray(activities)?activities:[]).filter(a=>{
+      const date=new Date(a.date).getTime(),km=Number(a.distance)/1000,sec=Number(a.seconds),hr=Number(a.hrAvg);
+      return a.id&&Number.isFinite(date)&&date<=now&&now-date<=cutoffDays*86400000&&km>=3&&km<=35&&sec/km>=165&&sec/km<=900&&hr>=80&&hr<=205;
+    }).map(a=>({id:String(a.id),pace:Number(a.seconds)/(Number(a.distance)/1000),hr:Number(a.hrAvg),date:new Date(a.date).getTime()}));
+    samples=[...new Map(samples.map(a=>[a.id,a])).values()];
   }
-  const style=document.createElement('style');style.textContent='#rtyg-recovery-fields{margin:7px 0}#rtyg-recovery-fields .pg-condition-fields{gap:7px 10px!important}#rtyg-recovery-fields input{box-sizing:border-box;width:100%;height:34px;padding:5px 9px;border:1px solid #b9cfe0;border-radius:8px}#rtyg-recovery-fields small{display:block;margin-top:7px;color:#567080;font-size:11px}';document.head.append(style);
-  function boot(){let queued=false;new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;enhance();});}).observe(document.body,{childList:true,subtree:true});enhance();}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+  function summarize(){
+    if(samples.length<4)return {available:false,count:samples.length};
+    const ordered=samples.slice().sort((a,b)=>a.hr-b.hr);
+    // Lower-heart-rate observations are the safest reference for easy effort.
+    // Do not infer interval or threshold pace from whole-activity averages.
+    const easy=ordered.slice(0,Math.max(3,Math.ceil(ordered.length*.5)));
+    const paces=easy.map(a=>a.pace).sort((a,b)=>a-b);
+    const median=paces[Math.floor(paces.length/2)];
+    const stable=paces.filter(p=>Math.abs(p/median-1)<=.18);
+    if(stable.length<3)return {available:false,count:samples.length};
+    const low=stable[Math.max(0,Math.floor(stable.length*.2))],high=stable[Math.min(stable.length-1,Math.ceil(stable.length*.8))];
+    return {available:true,count:samples.length,easy:{fast:fmt(low),slow:fmt(high)},confidence:samples.length>=8?'middel':'laag'};
+  }
+  window.RTYGTrainingEvidence={ingest,summarize};
+  const css=document.createElement('style');css.textContent='#pgTrainingAdvice{border:1px solid #b9dfd0;border-radius:10px;padding:10px 12px!important;background:#f2faf6;margin:8px 0!important}#pgTrainingAdvice p{font-size:12px;line-height:1.4;margin:5px 0;color:#234c42}';document.head.append(css);
 })();
