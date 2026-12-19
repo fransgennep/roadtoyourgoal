@@ -120,7 +120,14 @@ function ensurePrimaryQualityActivity(w,d,ctx,card){
  if(!quality){quality=document.createElement('label');quality.className='activity tf-primaryQualityActivity';(card.querySelector('.motivation')||card.querySelector('.dayhead')||card).after(quality)}
  quality.classList.add('tf-primaryQualityActivity');
  const key=completionKey(w,o),done=get(key)===true;
- quality.innerHTML=`<input type="checkbox" ${done?'checked':''}><div class="${done?'done':''}"><b>${rt==='interval'?'⚡🏃 Intervaltraining':'🏃💨 Tempoloop'} · ${esc(label)}</b>${a?.schemaText?`<div class="details schema-pace-reference">Volg jouw richttempo hierboven. Schematempo (alleen referentie): ${esc(a.schemaText)}</div>`:''}<div class="details">Herstel tussen de snelle delen: 2 minuten rustig dribbelen (richtlijn).</div></div>`;
+ const cleanLabel=String(label||'').replace(/\s*@\s*(?:undefined|null|NaN)?\s*$/i,'').trim();
+ const personal=typeof a?.text==='string'&&a.text.trim()?a.text.trim():'';
+ const schema=typeof a?.schemaText==='string'&&a.schemaText.trim()?a.schemaText.trim():'';
+ const paceDetails=personal
+   ?`<div class="details">Jouw richttempo: ${esc(personal)}</div>`
+   :`<div class="details">Persoonlijk richttempo nog niet beschikbaar.</div>`;
+ const schemaDetails=schema?`<div class="details schema-pace-reference">Schematempo (referentie): ${esc(schema)}</div>`:'';
+ quality.innerHTML=`<input type="checkbox" ${done?'checked':''}><div class="${done?'done':''}"><b>${rt==='interval'?'⚡🏃 Intervaltraining':'🏃💨 Tempoloop'} · ${esc(cleanLabel)}</b>${paceDetails}${schemaDetails}<div class="details">Herstel tussen de snelle delen: 2 minuten rustig dribbelen (richtlijn).</div></div>`;
  const box=quality.querySelector('input');box.onchange=e=>{set(key,e.target.checked);quality.querySelector('div')?.classList.toggle('done',e.target.checked);render()};
  // Een verouderde Rust/herstel-kaart mag nooit naast dezelfde kwaliteitstraining blijven staan.
  activities.filter(x=>x!==quality&&/rust\s*\/\s*herstel/i.test(x.textContent||'')).forEach(x=>x.remove());
