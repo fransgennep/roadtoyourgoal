@@ -317,8 +317,8 @@ const running=modal.querySelector('.pg-running');if(!running)return;
        const displayPace=(n)=>Number.isFinite(n)&&n>0?pace(n)+'/km':'nog niet beschikbaar';
        const comparison=three?' Doeltempo: '+displayPace(three.goalPace)+
          ' · Schematempo (tempotraining, week 1): '+(three.schemaPace?displayPace(three.schemaPace.fast)+' tot '+displayPace(three.schemaPace.slow):'niet beschikbaar')+
-         ' · Persoonlijk 10 km-tempo: '+displayPace(three.personalPace)+'.'+
-         ' Het schematempo geldt alleen voor de genoemde training; de drie waarden zijn niet uitwisselbaar.':'';
+         ' · Persoonlijk 10 km-niveau: '+displayPace(three.personalPace)+' ('+three.basis+').'+
+         ' Rustige duurlopen worden niet als wedstrijdprestatie geïnterpreteerd. Het schematempo geldt alleen voor de genoemde training.':'';
        detail.textContent='Voorstel: '+advice.sessions+' looptrainingen per week. '+advice.reason+
          (paceText?' Tempo-indicatie op basis van '+advice.paceBasis+': '+paceText+'.':'')+
          comparison+' Dit is alleen advies: je planning en tempo’s veranderen niet automatisch.';
@@ -399,6 +399,15 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
  const runs=raw.map(a=>{const d=a.summaryDTO||a;return {id:String(a.activityId||a.id||d.activityId||''),date:new Date(d.startTimeLocal||d.startTimeGMT||a.startTimeLocal||a.startTimeGMT||''),distance:Number(d.distance??a.distance),seconds:Number(d.movingDuration??d.duration??a.movingDuration??a.duration),type:String(a.activityType?.typeKey||a.activityType||''),hrAvg:Number(d.averageHR??d.averageHeartRate??a.averageHR??a.averageHeartRate),hrMax:Number(d.maxHR??d.maxHeartRate??a.maxHR??a.maxHeartRate),hrMin:Number(d.minHR??d.minHeartRate??a.minHR??a.minHeartRate),vo2:Number(d.vo2MaxValue??a.vo2MaxValue??a.vo2Max)}}).filter(a=>a.id&&a.date.getTime()>=since&&a.date.getTime()<=Date.now()&&a.distance>0&&a.seconds>0&&/run|trail|treadmill/i.test(a.type));
  if(!runs.length){box.textContent='Geen hardloopactiviteiten gevonden in de laatste 8 weken. Vul je waarden voorlopig handmatig in.';return}
  const unique=[...new Map(runs.map(a=>[a.id,a])).values()];
+ // Do not treat a normal training run as a maximal 10 km performance.
+ // Only explicitly marked race efforts may inform the personal pace estimate.
+ window.RTYGRecentRunSamples=unique.map(a=>({
+   id:a.id,date:a.date.toISOString().slice(0,10),km:a.distance/1000,seconds:a.seconds,
+   isRace:/race|wedstrijd|competition/i.test(a.type),
+   effort:/race|wedstrijd|competition/i.test(a.type)?'hard':'unknown'
+ }));
+ document.getElementById('pgTrainingAdvice')?.dispatchEvent(new Event('refreshAdvice'));
+
  const distance=unique.reduce((n,a)=>n+a.distance,0)/1000;
  const longest=Math.max(...unique.map(a=>a.distance))/1000;
  const proposals=[['currentKm',+(distance/8).toFixed(1),'Gemiddelde km/week','Trainingsbasis'],['longestKm',+longest.toFixed(1),'Langste activiteit (km)','Trainingsbasis'],['runsPerWeek',+(unique.length/8).toFixed(1),'Trainingen/week','Trainingsbasis']];

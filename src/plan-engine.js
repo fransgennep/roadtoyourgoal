@@ -154,13 +154,32 @@ function recommendation(p=profile()){
   paces,paceBasis:perf.available?'Recente loopprestaties':secs(p.pr10k)>0||secs(p.recentRaceTime)>0?'Opgegeven loopprestatie':'Nog geen betrouwbare prestatie beschikbaar',
   editable:true};
 }
+function activityPaces(samples){
+ if(!Array.isArray(samples))return {available:false,confidence:'unavailable',pace10:null};
+ const now=Date.now();
+ const efforts=samples.filter(a=>{
+   const km=Number(a.km),sec=Number(a.seconds),date=Date.parse(a.date);
+   return Number.isFinite(date)&&date<=now&&now-date<=56*86400000&&km>=3&&km<=42.3&&
+     sec/km>=145&&sec/km<=900&&a.effort==='hard'&&a.isRace===true;
+ }).map(a=>({id:String(a.id),projected10:Number(a.seconds)*Math.pow(10/Number(a.km),1.06)}));
+ const unique=[...new Map(efforts.map(a=>[a.id,a])).values()];
+ if(unique.length<2)return {available:false,confidence:'unavailable',pace10:null};
+ const values=unique.map(a=>a.projected10).sort((a,b)=>a-b);
+ const median=values[Math.floor(values.length/2)];
+ const accepted=values.filter(v=>Math.abs(v/median-1)<=.12);
+ if(accepted.length<2)return {available:false,confidence:'unavailable',pace10:null};
+ return {available:true,confidence:accepted.length>=3?'medium':'low',pace10:accepted.reduce((a,b)=>a+b,0)/accepted.length/10};
+}
 function threePaces(p=profile(),runType='tempo',week=1){
  const target=Number(p.distanceKm),targetSeconds=secs(p.targetTime);
  const goal=target>0&&targetSeconds>0?targetSeconds/target:null;
  const estimate=performance(p);
- const personal=estimate.available?estimate.pace10:secs(p.pr10k)>0?secs(p.pr10k)/10:
-   (p.recentRaceDistance>0&&secs(p.recentRaceTime)>0?secs(p.recentRaceTime)/Number(p.recentRaceDistance):null);
- const confidence=estimate.available?estimate.confidence:personal?'low':'unavailable';
+ const activity=activityPaces(p.garminPaceSamples||window.RTYGRecentRunSamples||[]);
+ // One standalone 10 km result is not sufficient evidence for a personal pace.
+ const multi=estimate.available&&estimate.observations.length>=2&&estimate.confidence!=='low';
+ const personal=activity.available?activity.pace10:multi?estimate.pace10:null;
+ const confidence=activity.available?activity.confidence:multi?estimate.confidence:'unavailable';
+ const basis=activity.available?'Meerdere recente Garmin-inspanningen':multi?'Meerdere loopprestaties':'Onvoldoende onafhankelijke gegevens';
  let schema=null;
  const engine=window.SchemaPaceEngine;
  if(engine&&[5,10,21.1,42.2].includes(target)&&targetSeconds>0){
@@ -173,10 +192,10 @@ function threePaces(p=profile(),runType='tempo',week=1){
        schema={fast:item.schemaPace.fastSecondsPerKm,slow:item.schemaPace.slowSecondsPerKm,workout:item.title};
    }catch{}
  }
- return {goalPace:goal,schemaPace:schema,personalPace:personal,confidence,
+ return {goalPace:goal,schemaPace:schema,personalPace:personal,confidence,basis,
    vo2max:Number(p.vo2max)>0?Number(p.vo2max):null,
    hrContext:Number(p.restingHr||p.restingHeartRate)>0?'available':'not-available',
    explanation:'Doeltempo is je ambitie; schematempo hoort bij de geplande training; persoonlijk tempo volgt uit je huidige prestaties. VO₂max en hartslag zijn aanvullende context, geen automatische versneller.'};
 }
-window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install,performance,loadCapacity,currentPace,zonePace,recommendation,threePaces};install();
+window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install,performance,loadCapacity,currentPace,zonePace,recommendation,threePaces,activityPaces};install();
 })();
