@@ -29,8 +29,10 @@
       reason:hasMax?'Afstand, duur en gemiddelde hartslag; 55–78% van opgegeven HFmax, met uitschieters uitgesloten.':'Afstand, duur en de lagere helft van je gemeten gemiddelde hartslagen; zonder HFmax slechts een voorlopige indicatie.'};
   }
   let intervalSessions=[];
+  let lapDiagnostics={scanned:0,withLaps:0,recognized:0};
   function ingestIntervals(details){
     const now=Date.now(),seen=new Set(),sessions=[];
+    lapDiagnostics={scanned:Array.isArray(details)?details.length:0,withLaps:0,recognized:0};
     for(const item of Array.isArray(details)?details:[]){
       const id=String(item.id||''),date=Date.parse(item.date);
       if(!id||seen.has(id)||!Number.isFinite(date)||date>now||now-date>56*86400000)continue;
@@ -38,6 +40,7 @@
       const d=item.detail||{};
       const raw=Array.isArray(d.lapDTOs)?d.lapDTOs:Array.isArray(d.laps)?d.laps:
         Array.isArray(d.splitSummaries)?d.splitSummaries.flatMap(g=>g.splitData||g.splits||[]):[];
+      if(raw.length)lapDiagnostics.withLaps++;
       const laps=raw.map(x=>{
         const distance=Number(x.distance??x.totalDistance),seconds=Number(x.movingDuration??x.duration??x.elapsedDuration);
         return {distance,seconds,pace:seconds/(distance/1000),hr:Number(x.averageHR??x.averageHeartRate)};
@@ -52,6 +55,7 @@
       sessions.push({id,date,pace,repMeters:rep,totalMeters:work.reduce((n,x)=>n+x.distance,0),reps:work.length});
     }
     intervalSessions=sessions.sort((a,b)=>b.date-a.date);
+    lapDiagnostics.recognized=intervalSessions.length;
     return intervalSessions.length;
   }
   function intervalAdvice(repetitionMeters,totalMeters){
@@ -59,25 +63,15 @@
     if(!(rep>=600&&rep<=2500&&total>=1800))return {available:false,reason:'Trainingsafstand onbekend.'};
     const candidates=intervalSessions.filter(x=>x.repMeters/rep>=.65&&x.repMeters/rep<=1.5&&x.totalMeters/total>=.65&&x.totalMeters/total<=1.6);
     if(!candidates.length)return {available:false,reason:'Geen vergelijkbare Garmin-intervalsessies met bruikbare laps.'};
-    // Compare like-for-like sessions. One unusually slow session must not
-    // displace an established pace supported by multiple prior sessions.
-    const ordered=candidates.slice().sort((a,b)=>a.pace-b.pace);
-    const median=ordered[Math.floor((ordered.length-1)/2)].pace;
-    const consistent=ordered.filter(x=>Math.abs(x.pace/median-1)<=.12);
-    if(candidates.length>=3&&consistent.length<2)return {available:false,reason:'Intervalmetingen spreken elkaar tegen.'};
-    if(candidates.length===2&&Math.abs(candidates[0].pace/candidates[1].pace-1)>.12){
-      return {available:false,reason:'Twee sterk afwijkende intervalsessies: eerst meer gegevens nodig.'};
-    }
-    const reference=consistent.length?consistent:ordered;
-    const centerBase=reference.reduce((sum,x)=>sum+x.pace,0)/reference.length;
-    const best=reference.slice().sort((a,b)=>b.date-a.date)[0];
+    const best=candidates[0];
+    // Conservative correction for longer repetitions; never infer this from easy-run pace.
     const longer=Math.max(0,Math.log(rep/best.repMeters));
     const adjustment=Math.min(18,longer*28);
-    const center=centerBase+adjustment;
-    return {available:true,fast:fmt(center-5),slow:fmt(center+10),count:reference.length,
-      source:`${reference.length} vergelijkbare intervalsessie(s); recent voorbeeld ${best.reps} × ${Math.round(best.repMeters)} m. Een afwijkende dag telt niet zelfstandig door.`,
-      confidence:reference.length>=3?'middel':'laag'};
+    const center=best.pace+adjustment;
+    return {available:true,fast:fmt(center-5),slow:fmt(center+10),count:candidates.length,
+      source:`${best.reps} × ${Math.round(best.repMeters)} m, ${fmt(best.pace)}/km; ${Math.round((Date.now()-best.date)/86400000)} dagen geleden`,
+      confidence:candidates.length>=2?'middel':'laag'};
   }
-  window.RTYGTrainingEvidence={ingest,summarize,ingestIntervals,intervalAdvice};
+  window.RTYGTrainingEvidence={ingest,summarize,ingestIntervals,intervalAdvice,diagnostics:()=>({...lapDiagnostics})};
   const css=document.createElement('style');css.textContent='#pgTrainingAdvice{border:1px solid #b9dfd0;border-radius:9px;padding:9px 11px;background:#f2faf6;margin:9px 0 0}#pgTrainingAdvice p{font-size:12px;line-height:1.4;margin:4px 0 0;color:#234c42}';document.head.append(css);
 })();

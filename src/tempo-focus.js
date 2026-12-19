@@ -10,6 +10,17 @@ function completionKey(w,o){return `act-${w}-${o}-0`}
 function effectiveDay(w,o){return get(moveKey(w,o))?.target??o}
 function tempoContext(w,d){for(const o of tempoOrigins()){if(effectiveDay(w,o)===d)return{origin:o,target:d,move:get(moveKey(w,o))}}return null}function meaningful(d){return(schedule()[d]||[]).some(x=>x&&x!=='rust')}function icon(c){return({kracht_leg_core:'🏋️',kracht_chest_arm:'🏋️',duurloop:'🏃',tempoloop:'🏃💨',interval:'⚡🏃',plyometrisch:'🤸',wandelen:'🚶',fietsen:'🚴',anders:'🏅',rust:'🛏️'})[c]||'📅'}
 function cats(w,d){let b=[...(schedule()[d]||[])];for(const o of tempoOrigins()){const m=get(moveKey(w,o));if(!m)continue;const qt=(schedule()[o]||[]).includes('interval')?'interval':'tempoloop';if(d===o)b=b.filter(x=>x!==qt);if(d===m.target)b=m.mode==='replace'?[qt]:[...b.filter(x=>x!==qt),qt].slice(0,2)}return b}
+function labelActionButtons(){
+ const card=document.querySelector('.dayDetail');if(!card)return;
+ for(const button of card.querySelectorAll('button')){
+   const text=(button.textContent||'').trim();
+   if(text==='🔄'||text==='🔁')button.setAttribute('aria-label','Training aanpassen');
+   else if(text==='🗓️'||text==='📅')button.setAttribute('aria-label','Training verplaatsen');
+   else if(text==='✅'||text==='☑️')button.setAttribute('aria-label','Training evalueren');
+   else if(text==='ⓘ'||text==='ℹ️'||text==='ⓘ')button.setAttribute('aria-label','Tempo-uitleg');
+   if(button.hasAttribute('aria-label')&&!button.title)button.title=button.getAttribute('aria-label');
+ }
+}
 function patchIcons(){const w=week();document.querySelectorAll('.weekDay').forEach((b,d)=>{const h=b.querySelector('.weekIcons');if(h)h.innerHTML=cats(w,d).map(x=>`<span>${icon(x)}</span>`).join('')})}
 function available(w,o){const occupied=new Set(tempoOrigins().map(x=>effectiveDay(w,x)));return D.map((name,d)=>({name,d,date:dateFor(w,d)})).filter(x=>x.d!==o&&!!x.date&&x.date>=today()&&!occupied.has(x.d))}
 function applyMove(w,o,target,mode){set(moveKey(w,o),{origin:o,target,mode,movedAt:new Date().toISOString()});render()}
@@ -43,19 +54,23 @@ function alternativeWithPace(index,origin){const pool=alternativePool(origin);re
 function paceExplanation(w,o,label){
  const a=window.RTYGPlanEngine?.advice?.(label,w,qualityType(o));if(!a)return '';
  const info=a.explanation||{},goal=info.goalPace||'niet ingesteld';
- const hasPersonal=Boolean(a.text&&a.text.trim());
- const personal=hasPersonal?esc(a.text):'Nog niet berekend uit vergelijkbare Garmin-intervallen of voldoende evaluaties.';
- const schema=a.schemaText?esc(a.schemaText):'niet beschikbaar';
- const source=esc(a.source||'Geen onderbouwende bron beschikbaar');
+ const schema=a.schemaText||'niet beschikbaar';
+ const personal=a.text?.trim()||'';
+ const feedback=info.feedback||'Nog geen passende evaluaties';
  const correction=Number.isFinite(a.correction)?Math.round(a.correction):0;
- const reason=esc(a.note||'Een enkele training verandert je tempo niet automatisch.');
+ const diagnostic=window.RTYGTrainingEvidence?.diagnostics?.();
+ const diagnosticText=diagnostic?.scanned
+   ?`Garmin-laps: ${diagnostic.scanned} activiteiten bekeken, ${diagnostic.withLaps} met laps, ${diagnostic.recognized} herkende intervalsessies.`
+   :'Garmin-intervallen zijn in deze sessie nog niet gecontroleerd. Analyseer Garmin in je profiel.';
+ const source=personal?(a.source||'Persoonlijke trainingsinformatie'):'Geen aantoonbaar persoonlijk intervaltempo beschikbaar.';
  return `<details class="tf-pace-why"><summary>Hoe is mijn tempo berekend?</summary>
- <p><b>Doeltempo:</b> ${esc(goal)}. Dit is je ambitie, niet automatisch je trainingstempo.</p>
- <p><b>Schematempo:</b> ${schema}. Dit is het oorspronkelijke tempo voor deze trainingsvorm.</p>
- <p><b>Persoonlijk richttempo:</b> ${personal}</p>
- <p><b>Gebruikte gegevens:</b> ${source}.</p>
- <p><b>Evaluaties:</b> ${esc(info.feedback||'Nog geen relevante evaluaties')}. Correctie: ${correction>0?'+':''}${correction} seconden/km (positief is langzamer).</p>
- <p>${reason}</p></details>`;
+ <p><b>Doeltempo:</b> ${esc(goal)}.</p>
+ <p><b>Schematempo:</b> ${esc(schema)}.</p>
+ <p><b>Persoonlijk richttempo:</b> ${personal?esc(personal):'Nog niet onderbouwd met vergelijkbare intervalgegevens.'}</p>
+ <p><b>Onderbouwing:</b> ${esc(source)}</p>
+ <p><b>Evaluaties:</b> ${esc(feedback)}. Aanpassing: ${correction>0?'+':''}${correction} sec/km.</p>
+ <p><b>Controle Garmin:</b> ${esc(diagnosticText)}</p>
+ <p>De volledige rekenregels staan onder Menu → Info.</p></details>`;
 }
 
 function blue(w,o){const v=get(altKey(w,o)),pool=alternativePool(o),item=v?alternativeWithPace(v.index,o):null,type=qualityType(o),noun=type==='interval'?'intervaltraining':'tempotraining';
@@ -143,7 +158,7 @@ function ensurePrimaryQualityActivity(w,d,ctx,card){
 }
 function panel(){const w=week(),d=active(),ctx=tempoContext(w,d),card=document.querySelector('.dayDetail');const accepted=window.RTYGGetDisplayedPlan?.(w)?.[d]?.[0];const stored=JSON.parse(localStorage.getItem('run-alt-'+w+'-'+d)||'null');if(stored?.accepted&&accepted){removeLegacy();card?.querySelectorAll('.tf-primaryQualityActivity,.tf-movedActivity').forEach(el=>el.remove());return;}removeLegacy();if(card){card.querySelectorAll('.tf-main-pace-explanation').forEach(el=>el.remove());for(const el of card.querySelectorAll(':scope > div')){if(el.children.length===1&&el.firstElementChild?.matches('details.tf-pace-why'))el.remove();}}if(!card||!ctx)return;card.querySelectorAll('.rtyg-why-training').forEach(el=>el.remove());const o=ctx.origin,qualityNoun=qualityType(o)==='interval'?'intervaltraining':'tempotraining',feedback=get(feedbackKey(w,o))||{},completed=feedback.saved===true;const move=get(moveKey(w,o));ensurePrimaryQualityActivity(w,d,ctx,card);const chosenAlt=get(altKey(w,o));if(chosenAlt?.chosen){const activities=[...card.querySelectorAll('.activity')];const original=activities.find(x=>/tempo|interval|×|@|stevig/i.test(x.textContent||''));if(original){const title=original.querySelector('b')||original.querySelector('.grow b')||original.querySelector('div');if(title)title.textContent='🏃💨 '+tempoLabel(w,o);const details=original.querySelector('.details');if(details)details.textContent='Gekozen alternatief · vervangt de oorspronkelijk geplande hoofdtraining.'}}if(move&&d===move.target){const moved=document.createElement('label');moved.className='activity tf-movedActivity';const key=completionKey(w,o),done=localStorage.getItem(key)==='true';moved.innerHTML=`<input type="checkbox" ${done?'checked':''}><div class="${done?'done':''}"><b>🏃💨 ${esc(tempoLabel(w,o))}</b><div class="details">Verplaatste tempotraining vanaf ${D[move.origin]} · ${move.mode==='replace'?'vervangt geplande training':'aanvulling op geplande training'}</div></div>`;moved.querySelector('input').onchange=e=>{localStorage.setItem(key,JSON.stringify(e.target.checked));moved.querySelector('div').classList.toggle('done',e.target.checked);render()};(card.querySelector('.activity:last-of-type')||card.querySelector('.dayhead')).after(moved)}const p=document.createElement('section');p.className='tf-panel';p.hidden=true;p.style.setProperty('display','none','important');p.innerHTML=`<div class="tf-sections">${completed?'':blue(w,o)+red(w,o)}${green(w,o)}</div>`;(card.querySelector('.activity:last-of-type')||card.querySelector('.dayhead')).after(p);const explain=document.createElement('div');explain.className='tf-main-pace-explanation';explain.hidden=true;explain.style.setProperty('display','none','important');explain.innerHTML=paceExplanation(w,o,tempoLabel(w,o));const primary=card.querySelector('.tf-primaryQualityActivity');if(primary)primary.after(explain);else p.before(explain);}
 let rendering=false,scheduled=false;
-function render(){if(rendering||scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;rendering=true;enforceDate();enforceProfileVisibility();if(!clearUnconfiguredSchedule()){patchIcons();panel()}else{removeLegacy()};rendering=false})}
+function render(){if(rendering||scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;rendering=true;enforceDate();enforceProfileVisibility();if(!clearUnconfiguredSchedule()){patchIcons();panel();labelActionButtons()}else{removeLegacy()};rendering=false})}
 function saveRating(button){const panelEl=button.closest('.tf-panel'),w=week(),d=active(),ctx=tempoContext(w,d),o=ctx.origin,rating=button.dataset.rating,savedAt=new Date().toISOString(),actualPace=(panelEl.querySelector('.tf-actualPace input')?.value||'').trim(),actualPaceSeconds=seconds(actualPace),workoutLabel=tempoLabel(w,o),zone=qualityType(o)==='interval'?'I':'T';const previous=get(feedbackKey(w,o));
  if(previous?.saved&&previous.rating===rating){
   localStorage.removeItem(feedbackKey(w,o));
