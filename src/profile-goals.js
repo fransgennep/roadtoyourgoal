@@ -306,10 +306,28 @@ const running=modal.querySelector('.pg-running');if(!running)return;
    }
  }
 
+// Normalize legacy field markup: labels, inputs and hints are stacked consistently.
+ for(const group of running.querySelectorAll('.pg-condition-fields')){
+   for(const field of group.querySelectorAll(':scope > label.field')){
+     field.classList.add('pg-condition-field');
+     const input=field.querySelector('input,select');if(!input)continue;
+     // Move the original inline label text into a separate element without changing the input.
+     let title=field.querySelector(':scope > .pg-field-title');
+     if(!title){title=document.createElement('span');title.className='pg-field-title';
+       for(const node of [...field.childNodes])if(node.nodeType===Node.TEXT_NODE&&node.textContent.trim()){title.textContent+=node.textContent.trim()+' ';node.remove()}
+       field.insertBefore(title,field.firstChild);
+     }
+     const hints=[...field.querySelectorAll('small,.fieldHelp')];
+     for(const hint of hints){hint.classList.add('pg-field-hint');hint.hidden=true;hint.title=hint.textContent.trim()}
+   }
+ }
+ const oldHeading=running.querySelector('h4.pg-subtitle');oldHeading?.remove();
 const hr=modal.querySelector('#hr-profile-settings');
 if(hr&&!hr.closest('.pg-heart-details')){
  let details=running.querySelector('.pg-heart-details');if(!details){details=document.createElement('details');details.className='pg-heart-details';const summary=document.createElement('summary');summary.textContent='❤️ Hartslaggegevens';details.append(summary);running.append(details)}
- details.append(hr);hr.style.margin='8px 0 0';
+ details.append(hr);hr.style.margin='6px 0 0';
+ const duplicateTitle=hr.querySelector('h3,h4');if(duplicateTitle)duplicateTitle.hidden=true;
+ const duplicateHelp=hr.querySelector('p');if(duplicateHelp)duplicateHelp.hidden=true;
 }
 const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){btn.dataset.bound='1';btn.addEventListener('click',async()=>{
  const box=running.querySelector('#pgGarminSuggestions');box.hidden=false;box.textContent='Garmin-activiteiten ophalen…';btn.disabled=true;
@@ -393,5 +411,19 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
  }catch(e){box.textContent='Garmin-analyse niet beschikbaar: '+e.message}finally{btn.disabled=false}
  })}
 }
+const compact=document.createElement('style');compact.textContent=`
+#pgModal .pg-condition-group{margin:6px 0 0!important;padding:0!important}
+#pgModal .pg-condition-group h4{font-size:13px!important;line-height:1.25!important;margin:9px 0 5px!important}
+#pgModal .pg-condition-fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 12px!important;align-items:start!important}
+#pgModal .pg-condition-fields>.pg-condition-field{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:3px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;min-width:0!important;width:100%!important;line-height:1.2!important}
+#pgModal .pg-condition-fields .pg-field-title{display:block!important;min-height:16px!important;font-size:12px!important;font-weight:500!important;line-height:16px!important;margin:0!important}
+#pgModal .pg-condition-fields .pg-condition-field>input{box-sizing:border-box!important;display:block!important;flex:none!important;width:100%!important;max-width:100%!important;min-width:0!important;height:34px!important;min-height:34px!important;margin:0!important;padding:6px 10px!important;border-radius:9px!important}
+#pgModal .pg-condition-fields .pg-field-hint{display:none!important}
+#pgModal .pg-heart-details{margin:10px 0 0!important;padding:7px 0 0!important}
+#pgModal .pg-heart-details summary{font-size:13px!important;line-height:22px!important}
+#pgModal .pg-heart-details #hr-profile-settings{padding:8px!important;margin:5px 0 0!important}
+#pgModal .pg-heart-details #hr-profile-settings input{height:34px!important;min-height:34px!important}
+@media(max-width:540px){#pgModal .pg-condition-fields{grid-template-columns:1fr!important;gap:7px!important}}
+`;document.head.append(compact);
 const obs=new MutationObserver(enhance);obs.observe(document.body,{childList:true,subtree:true});enhance();
 })();
