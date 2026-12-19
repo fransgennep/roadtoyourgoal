@@ -23,6 +23,27 @@
     let sub=subtitle();
     if(!sub){sub=h.parentElement?.querySelector('.muted');if(sub)sub.id='rtyg-personal-goal-subtitle';}
     if(sub&&sub.textContent!==detail)sub.textContent=detail;
+    // A subtle, always-visible entry point for existing users.
+    const state=window.RTS40State?.get?.();
+    let frozen=false;
+    try { frozen=!!JSON.parse(localStorage.getItem('rtyg.frozenPlan.v1')||'null')?.generatedAt; } catch {}
+    const hasPlan=!!state?.trainingPlan?.generatedAt||frozen;
+    let action=document.getElementById('rtyg-manage-plan-dashboard');
+    if(!hasPlan){action?.remove();return;}
+    if(!action){
+      action=document.createElement('button');action.type='button';
+      action.id='rtyg-manage-plan-dashboard';
+      action.textContent='⚙ Mijn trainingsplan beheren ›';
+      action.title='Pas je trainingsdoel, trainingsdagen, oefeningen of planning aan';
+      action.style.cssText='display:inline-block;margin:12px 0 4px;padding:9px 13px;border:1px solid #c5dbe4;border-radius:10px;background:transparent;color:#17435c;font:inherit;font-size:13px;font-weight:650;cursor:pointer;text-align:left;max-width:100%';
+      action.addEventListener('click',()=>{
+        if(typeof window.RTYGOpenPlanGuide==='function')window.RTYGOpenPlanGuide();
+        else document.getElementById('rtyg-manage-plan')?.click();
+      });
+    }
+    if(sub?.parentElement && action.parentElement!==sub.parentElement)sub.insertAdjacentElement('afterend',action);
+    else if(!action.isConnected)h.insertAdjacentElement('afterend',action);
+
   }
   window.RTYGPersonalGoalTitle=()=>values()[0];
   window.RTYGRefreshPersonalGoal=update;
