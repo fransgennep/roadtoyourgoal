@@ -8,7 +8,7 @@
   function parse(key, fallback) { try { var v=localStorage.getItem(key); return v===null?fallback:JSON.parse(v); } catch(e){ return fallback; } }
   function defaults(){return {raceTitle:'',pr10k:'',startDate:'',goalType:'',distanceKm:'',targetTime:'',terrain:'',weeks:'',currentKm:0,longestKm:0,schedule:DAYS.map(function(){return ['rust']})};}
   function load(){ var central=window.RTS40State&&RTS40State.get().profile; var p=central||parse(KEY,null)||parse(BACKUP,null); if(!p){ for(var i=0;i<oldKeys.length;i++){p=parse(oldKeys[i],null);if(p)break;} } var merged=Object.assign(defaults(),p||{});merged.schedule=merged.schedule.map(function(day){var x=(day||[])[0]||'rust';if(x==='kracht_leg_core'||x==='kracht_chest_arm'||x==='thuis')x='kracht';return[x]});return merged; }
-  function save(p){const form=document.getElementById('pgForm');if(form){for(const k of ['pr1k','prMile','pr5k','vo2max','runsPerWeek']){const input=form.elements[k];if(input)p[k]=input.value||''}} var j=JSON.stringify(p); if(window.RTS40State)RTS40State.update('profile',p); localStorage.setItem(KEY,j); localStorage.setItem(BACKUP,j); sessionStorage.setItem(BACKUP,j); }
+  function save(p){const form=document.getElementById('pgForm');if(form){for(const k of ['pr1k','prMile','pr3k','pr5k','prHalf','prMarathon','vo2max','runsPerWeek','minTrainingHr']){const input=form.elements[k];if(input)p[k]=input.value||''}} var j=JSON.stringify(p); if(window.RTS40State)RTS40State.update('profile',p); localStorage.setItem(KEY,j); localStorage.setItem(BACKUP,j); sessionStorage.setItem(BACKUP,j); }
   var FROZEN='rtyg.frozenPlan.v1';
   function frozen(){var central=window.RTS40State&&RTS40State.get().trainingPlan;return (central&&central.frozenWeeks)||parse(FROZEN,{})||{}}
   function setFrozen(value,metadata){localStorage.setItem(FROZEN,JSON.stringify(value));if(window.RTS40State){var current=RTS40State.get().trainingPlan||{};RTS40State.update('trainingPlan',Object.assign({},current,{frozenWeeks:value},metadata||{}))}}
@@ -146,13 +146,16 @@ function repairVideoDays(w,days,p){
 
         <section class="pg-running pg-section-card">
           <div class="pg-section-heading"><div><h3>💚 Mijn huidige conditie</h3><p>Jouw loopprestaties, trainingsbelasting en hartslag helpen bij het maken van een passend schema.</p></div></div>
-          <div class="pg-garmin-profile"><div><strong>⌚ Garmin-analyse</strong><small>Bekijk voorstellen op basis van je recente activiteiten.</small></div><button type="button" id="pgAnalyzeGarmin">Analyseer Garmin</button></div>
+          <div class="pg-garmin-profile"><div><strong>⌚ Garmin-analyse</strong><small>Haal voorstellen op uit je laatste 8 weken.</small></div><button type="button" id="pgAnalyzeGarmin">Analyseer Garmin · 8 weken</button></div>
           <div id="pgGarminSuggestions" hidden role="status" aria-live="polite"></div>
           <h4 style="margin:10px 0 8px">🏃 Loopprestaties</h4>
           <div class="pg-grid pg-running-grid">
             <label class="field">1 km-tijd (optioneel)<input name="pr1k" placeholder="03:45" inputmode="text"></label>
-            <label class="field">1 mijl-tijd (optioneel)<input name="prMile" placeholder="06:30" inputmode="text"></label><label class="field">5 km-tijd (optioneel)<input name="pr5k" placeholder="21:30" inputmode="text"></label>
+            <label class="field">1 mijl-tijd (optioneel)<input name="prMile" placeholder="06:30" inputmode="text"></label><label class="field">3 km-tijd (optioneel)<input name="pr3k" placeholder="12:00" inputmode="text"></label>
+            <label class="field">5 km-tijd (optioneel)<input name="pr5k" placeholder="21:30" inputmode="text"></label>
             <label class="field pg-pr">Recente of geschatte 10km tijd<input name="pr10k" type="text" inputmode="text" placeholder="45:00"><small class="fieldHelp">Voor een passende indicatie van tempo’s bij interval- en tempotrainingen.</small></label>
+            <label class="field">Halve marathon (optioneel)<input name="prHalf" placeholder="1:45:00" inputmode="text"></label>
+            <label class="field">Marathon (optioneel)<input name="prMarathon" placeholder="3:45:00" inputmode="text"></label>
             <label class="field pg-run-field">Huidige loopomvang (km/week)<input name="currentKm" type="number" inputmode="decimal" min="0" required><small class="fieldHelp">Helpt voorkomen dat de weekomvang te snel wordt verhoogd. Als je voor het eerst rent, vul 0 in.</small></label>
             <label class="field">Trainingen per week (optioneel)<input name="runsPerWeek" type="number" min="0" max="14" step="0.1"></label>
             <label class="field">VO₂max (optioneel)<input name="vo2max" type="number" min="10" max="100" step="0.1"></label>
@@ -178,7 +181,7 @@ function repairVideoDays(w,days,p){
     }else{m.querySelector('.pg-regenerate').style.display='none'}
 
     ['raceTitle','pr10k','startDate','goalType','distanceKm','targetTime','weeks','currentKm','longestKm'].forEach(function(k){f.elements[k].value=p[k]??''});
-    ['pr1k','prMile','pr5k','runsPerWeek','vo2max'].forEach(k=>{if(f.elements[k])f.elements[k].value=p[k]??''});
+    ['pr1k','prMile','pr3k','pr5k','prHalf','prMarathon','runsPerWeek','vo2max','minTrainingHr'].forEach(k=>{if(f.elements[k])f.elements[k].value=p[k]??''});
     p.schedule.forEach(function(a,i){f.elements['a'+i].value=a[0]||'rust';});
     function hasRunning(){if(f.goalType.value!=='fitness')return true;for(var i=0;i<7;i++){var a=f.elements['a'+i].value;if(['duurloop','interval','tempoloop'].includes(a))return true}return false}function syncGoalTimes(){if(!window.SchemaPaceUI||!f.elements.targetTime)return;var previous=f.elements.targetTime.value;SchemaPaceUI.fillGoalTimeDropdown(f.elements.targetTime,Number(f.elements.distanceKm.value));if(Array.from(f.elements.targetTime.options).some(function(x){return x.value===previous}))f.elements.targetTime.value=previous;}function toggle(){var fit=f.goalType.value==='fitness',tim=f.goalType.value==='time',running=hasRunning();m.querySelector('.pg-running').style.display=fromSchemaMenu?'none':(running?'block':'none');m.querySelectorAll('.pg-run-field').forEach(function(x){x.style.display=fromSchemaMenu?'none':(running?'flex':'none')});m.querySelector('.pg-pr').style.display=running?'flex':'none';f.elements.pr10k.required=running;f.elements.currentKm.required=running;m.querySelector('.pg-distance').style.display=fit?'none':'flex';m.querySelector('.pg-time').style.display=tim?'flex':'none';}
     f.elements.distanceKm.addEventListener('change',syncGoalTimes);syncGoalTimes();if(p.targetTime&&Array.from(f.elements.targetTime.options).some(function(x){return x.value===p.targetTime}))f.elements.targetTime.value=p.targetTime;toggle();f.goalType.onchange=toggle;for(var si=0;si<7;si++){f.elements['a'+si].addEventListener('change',toggle);}document.getElementById('pgX').onclick=close;document.getElementById('pgCancel').onclick=close;
@@ -278,10 +281,24 @@ setTimeout(function(){
 
 (() => {
 'use strict';
-const style=document.createElement('style');style.textContent=`#pgModal .pg-garmin-choices{display:grid;gap:0}#pgModal .pg-garmin-choices h4{font-size:13px;margin:8px 0 3px;color:#087d62}#pgModal .pg-garmin-choice{display:grid;grid-template-columns:minmax(0,1fr) auto 22px;align-items:center;gap:10px;padding:4px 4px;border-bottom:1px solid #dbe8ed;font-size:13px;line-height:1.35;min-height:27px}#pgModal .pg-garmin-choice strong{white-space:nowrap}#pgModal .pg-garmin-choice input[type=checkbox]{width:17px;height:17px;margin:0;justify-self:end;accent-color:#087d62}#pgModal .pg-garmin-choice small{font-size:10px;color:#687b87}#pgModal #pgGarminSuggestions{background:#f8fcfd;padding:12px 14px!important}#pgModal #pgGarminSuggestions>button{background:#087d62;color:white;border:0;border-radius:8px;padding:10px 13px;font-weight:700;cursor:pointer}#pgModal .pg-garmin-profile{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px;margin:10px 0;background:#eaf7f2;border:1px solid #b4ddce;border-radius:10px}#pgModal .pg-garmin-profile small{display:block;font-size:12px;color:#53706b}#pgModal #pgAnalyzeGarmin{border:0;background:#087d62;color:white;border-radius:8px;padding:9px 12px;font-weight:700;cursor:pointer}#pgModal #pgGarminSuggestions{margin:8px 0;padding:10px;border:1px solid #c9dfe8;border-radius:8px}#pgModal .pg-heart-details{margin-top:12px;border-top:1px solid #c9dfe8;padding:10px 0}#pgModal .pg-heart-details summary{font-weight:700;cursor:pointer}`;document.head.append(style);
+const style=document.createElement('style');style.textContent=`#pgModal .pg-condition-group{margin:8px 0 0}#pgModal .pg-condition-group h4{font-size:13px;color:#087d62;margin:8px 0 5px}#pgModal .pg-condition-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}#pgModal .pg-condition-fields .field{margin:0!important;padding:7px!important;min-width:0}#pgModal .pg-condition-fields .field input{margin-top:4px!important}#pgModal .pg-condition-fields .fieldHelp{font-size:10px;line-height:1.25}#pgModal .pg-garmin-choices{display:grid;gap:0}#pgModal .pg-garmin-choices h4{font-size:13px;margin:8px 0 3px;color:#087d62}#pgModal .pg-garmin-choice{display:grid;grid-template-columns:minmax(0,1fr) auto 22px;align-items:center;gap:10px;padding:4px 4px;border-bottom:1px solid #dbe8ed;font-size:13px;line-height:1.35;min-height:27px}#pgModal .pg-garmin-choice strong{white-space:nowrap}#pgModal .pg-garmin-choice input[type=checkbox]{width:17px;height:17px;margin:0;justify-self:end;accent-color:#087d62}#pgModal .pg-garmin-choice small{font-size:10px;color:#687b87}#pgModal #pgGarminSuggestions{background:#f8fcfd;padding:12px 14px!important}#pgModal #pgGarminSuggestions>button{background:#087d62;color:white;border:0;border-radius:8px;padding:10px 13px;font-weight:700;cursor:pointer}#pgModal .pg-garmin-profile{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px;margin:10px 0;background:#eaf7f2;border:1px solid #b4ddce;border-radius:10px}#pgModal .pg-garmin-profile small{display:block;font-size:12px;color:#53706b}#pgModal #pgAnalyzeGarmin{border:0;background:#087d62;color:white;border-radius:8px;padding:9px 12px;font-weight:700;cursor:pointer}#pgModal #pgGarminSuggestions{margin:8px 0;padding:10px;border:1px solid #c9dfe8;border-radius:8px}#pgModal .pg-heart-details{margin-top:12px;border-top:1px solid #c9dfe8;padding:10px 0}#pgModal .pg-heart-details summary{font-weight:700;cursor:pointer}`;document.head.append(style);
 function enhance(){
 const modal=document.getElementById('pgModal');if(!modal)return;
 const running=modal.querySelector('.pg-running');if(!running)return;
+ if(!running.dataset.conditionGrouped){
+   running.dataset.conditionGrouped='1';
+   const grid=running.querySelector('.pg-running-grid');
+   if(grid){
+     const fields=[...grid.querySelectorAll(':scope > label.field')];
+     const group=(title,keys)=>{const section=document.createElement('section');section.className='pg-condition-group';const h=document.createElement('h4');h.textContent=title;section.append(h);const rows=document.createElement('div');rows.className='pg-condition-fields';for(const k of keys){const field=fields.find(x=>x.querySelector('[name="'+k+'"]'));if(field)rows.append(field)}section.append(rows);grid.parentNode.insertBefore(section,grid);return section};
+     group('Trainingsbasis',['currentKm','longestKm','runsPerWeek']);
+     group('Loopprestaties',['pr1k','prMile','pr3k','pr5k','pr10k','prHalf','prMarathon']);
+     const heart=group('Hartslag en conditie',['vo2max']);
+     const minLabel=document.createElement('label');minLabel.className='field';minLabel.textContent='Laagste trainingshartslag (optioneel)';const minInput=document.createElement('input');minInput.name='minTrainingHr';minInput.type='number';minInput.min='30';minInput.max='230';minInput.value=window.RTS40ProfilePlan?.profile?.()?.minTrainingHr||'';minLabel.append(minInput);heart.querySelector('.pg-condition-fields').append(minLabel);
+     grid.remove();running.querySelector('h4')?.remove();
+   }
+ }
+
 const hr=modal.querySelector('#hr-profile-settings');
 if(hr&&!hr.closest('.pg-heart-details')){
  let details=running.querySelector('.pg-heart-details');if(!details){details=document.createElement('details');details.className='pg-heart-details';const summary=document.createElement('summary');summary.textContent='❤️ Hartslaggegevens';details.append(summary);running.append(details)}
@@ -305,7 +322,7 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
  const proposals=[['currentKm',+(distance/8).toFixed(1),'Gemiddelde km/week','Trainingsbasis'],['longestKm',+longest.toFixed(1),'Langste activiteit (km)','Trainingsbasis'],['runsPerWeek',+(unique.length/8).toFixed(1),'Trainingen/week','Trainingsbasis']];
  const fmt=seconds=>{const n=Math.round(seconds);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
  // Calculate rolling best segments from actual timestamp + cumulative-distance samples.
- const best=new Map();const targets=[[1000,'pr1k','1 km'],[1609.344,'prMile','1 mijl'],[5000,'pr5k','5 km'],[10000,'pr10k','10 km']];
+ const best=new Map();const targets=[[1000,'pr1k','1 km'],[1609.344,'prMile','1 mijl'],[3000,'pr3k','3 km'],[5000,'pr5k','5 km'],[10000,'pr10k','10 km'],[21097.5,'prHalf','halve marathon'],[42195,'prMarathon','marathon']];
  let inspected=0,detailsFailed=0,minObserved=Infinity,maxObserved=0;
  const apiDetail=async id=>{
    const r=await fetch(c.supabaseUrl+'/functions/v1/garmin-extended',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:c.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify({activityId:id})});
@@ -349,9 +366,9 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
  const hrs=unique.map(a=>a.hrMax).filter(v=>v>=35&&v<=230);if(hrs.length)maxObserved=Math.max(maxObserved,...hrs);
  const lows=unique.map(a=>a.hrMin).filter(v=>v>=35&&v<=230);if(lows.length)minObserved=Math.min(minObserved,...lows);
  if(maxObserved)proposals.push(['',Math.round(maxObserved),'Hoogste gemeten hartslag (bpm)','Hartslag']);
- if(Number.isFinite(minObserved))proposals.push(['',Math.round(minObserved),'Laagste gemeten hartslag tijdens activiteit (bpm)','Hartslag']);
+ if(Number.isFinite(minObserved))proposals.push(['minTrainingHr',Math.round(minObserved),'Laagste trainingshartslag (bpm)','Hartslag']);
  const vo2=unique.map(a=>a.vo2).filter(v=>v>=15&&v<=90);
- if(vo2.length)proposals.push(['vo2max',vo2[0].toFixed(1),'VO₂max (indien beschikbaar in activiteit)','Conditie']);
+ if(vo2.length)proposals.push(['vo2max',vo2[0].toFixed(1),'VO₂max (indien beschikbaar)','Hartslag']);
  const form=modal.querySelector('#pgForm');box.replaceChildren();const heading=document.createElement('strong');heading.textContent='Garmin · '+unique.length+' hardloopactiviteiten · 8 weken';box.append(heading);
  const choices=document.createElement('div');choices.className='pg-garmin-choices';let group='';
  proposals.forEach(([key,value,label,category])=>{
