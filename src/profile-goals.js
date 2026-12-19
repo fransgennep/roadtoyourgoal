@@ -8,7 +8,7 @@
   function parse(key, fallback) { try { var v=localStorage.getItem(key); return v===null?fallback:JSON.parse(v); } catch(e){ return fallback; } }
   function defaults(){return {raceTitle:'',pr10k:'',startDate:'',goalType:'',distanceKm:'',targetTime:'',terrain:'',weeks:'',currentKm:0,longestKm:0,schedule:DAYS.map(function(){return ['rust']})};}
   function load(){ var central=window.RTS40State&&RTS40State.get().profile; var p=central||parse(KEY,null)||parse(BACKUP,null); if(!p){ for(var i=0;i<oldKeys.length;i++){p=parse(oldKeys[i],null);if(p)break;} } var merged=Object.assign(defaults(),p||{});merged.schedule=merged.schedule.map(function(day){var x=(day||[])[0]||'rust';if(x==='kracht_leg_core'||x==='kracht_chest_arm'||x==='thuis')x='kracht';return[x]});return merged; }
-  function save(p){const form=document.getElementById('pgForm');if(form){for(const k of ['pr1k','prMile','pr3k','pr5k','prHalf','prMarathon','vo2max','runsPerWeek','minTrainingHr']){const input=form.elements[k];if(input)p[k]=input.value||''}} var j=JSON.stringify(p); if(window.RTS40State)RTS40State.update('profile',p); localStorage.setItem(KEY,j); localStorage.setItem(BACKUP,j); sessionStorage.setItem(BACKUP,j); }
+  function save(p){const form=document.getElementById('pgForm');if(form){for(const k of ['pr1k','prMile','pr3k','pr5k','prHalf','prMarathon','vo2max','runsPerWeek','minTrainingHr','hrvMs','hrvBaselineMs','hrvDate','vo2maxDate']){const input=form.elements[k];if(input)p[k]=input.value||''}} var j=JSON.stringify(p); if(window.RTS40State)RTS40State.update('profile',p); localStorage.setItem(KEY,j); localStorage.setItem(BACKUP,j); sessionStorage.setItem(BACKUP,j); }
   var FROZEN='rtyg.frozenPlan.v1';
   function frozen(){var central=window.RTS40State&&RTS40State.get().trainingPlan;return (central&&central.frozenWeeks)||parse(FROZEN,{})||{}}
   function setFrozen(value,metadata){localStorage.setItem(FROZEN,JSON.stringify(value));if(window.RTS40State){var current=RTS40State.get().trainingPlan||{};RTS40State.update('trainingPlan',Object.assign({},current,{frozenWeeks:value},metadata||{}))}}
@@ -300,6 +300,18 @@ const running=modal.querySelector('.pg-running');if(!running)return;
      const group=(title,keys)=>{const section=document.createElement('section');section.className='pg-condition-group';const h=document.createElement('h4');h.textContent=title;section.append(h);const rows=document.createElement('div');rows.className='pg-condition-fields';for(const k of keys){const field=fields.find(x=>x.querySelector('[name="'+k+'"]'));if(field)rows.append(field)}section.append(rows);grid.parentNode.insertBefore(section,grid);return section};
      group('Trainingsbasis',['currentKm','longestKm','runsPerWeek']);
      group('Loopprestaties',['pr1k','prMile','pr3k','pr5k','pr10k','prHalf','prMarathon']);
+      // Keep the new metrics inside the existing profile form and its save flow.
+      const recovery=group('Herstel en metingen',[]);
+      const recoveryFields=recovery.querySelector('.pg-condition-fields');
+      for(const [key,title,type] of [['hrvMs','HRV nachtgemiddelde (ms)','number'],['hrvBaselineMs','HRV persoonlijke basislijn (ms)','number'],['hrvDate','HRV meetdatum','date'],['vo2maxDate','VO₂max meetdatum','date']]){
+        const field=document.createElement('label');field.className='field pg-condition-field';
+        const label=document.createElement('span');label.className='pg-field-title';label.textContent=title;
+        const input=document.createElement('input');input.name=key;input.type=type;input.value=window.RTS40ProfilePlan?.profile?.()?.[key]??'';
+        if(type==='number'){input.min='15';input.max='250';input.step='1';}
+        field.append(label,input);recoveryFields.append(field);
+      }
+      const recoveryNote=document.createElement('small');recoveryNote.textContent='HRV is persoonlijk: beoordeel vooral trends ten opzichte van je eigen basislijn. Deze waarden wijzigen het schema niet automatisch.';recovery.append(recoveryNote);
+
      const heart=group('Hartslag en conditie',['vo2max']);
      const minLabel=document.createElement('label');minLabel.className='field';minLabel.textContent='Laagste trainingshartslag (optioneel)';const minInput=document.createElement('input');minInput.name='minTrainingHr';minInput.type='number';minInput.min='30';minInput.max='230';minInput.value=window.RTS40ProfilePlan?.profile?.()?.minTrainingHr||'';minLabel.append(minInput);heart.querySelector('.pg-condition-fields').append(minLabel);
      grid.remove();running.querySelector('h4')?.remove();
@@ -393,7 +405,7 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
  if(maxObserved)proposals.push(['',Math.round(maxObserved),'Hoogste gemeten hartslag (bpm)','Hartslag']);
  if(Number.isFinite(minObserved))proposals.push(['minTrainingHr',Math.round(minObserved),'Laagste trainingshartslag (bpm)','Hartslag']);
  const vo2=unique.map(a=>a.vo2).filter(v=>v>=15&&v<=90);
- if(vo2.length)proposals.push(['vo2max',vo2[0].toFixed(1),'VO₂max (indien beschikbaar)','Hartslag']);
+ if(vo2.length){const measured=unique.find(a=>a.vo2>=15&&a.vo2<=90);proposals.push(['vo2max',vo2[0].toFixed(1),'VO₂max (indien beschikbaar)','Hartslag']);if(measured&&Number.isFinite(measured.date.getTime()))proposals.push(['vo2maxDate',measured.date.toISOString().slice(0,10),'VO₂max meetdatum · activiteit','Hartslag']);}
  const form=modal.querySelector('#pgForm');box.replaceChildren();const heading=document.createElement('strong');heading.textContent='Garmin · '+unique.length+' hardloopactiviteiten · 8 weken';box.append(heading);
  const choices=document.createElement('div');choices.className='pg-garmin-choices';let group='';
  proposals.forEach(([key,value,label,category])=>{
