@@ -299,6 +299,20 @@ const running=modal.querySelector('.pg-running');if(!running)return;
      const fields=[...grid.querySelectorAll(':scope > label.field')];
      const group=(title,keys)=>{const section=document.createElement('section');section.className='pg-condition-group';const h=document.createElement('h4');h.textContent=title;section.append(h);const rows=document.createElement('div');rows.className='pg-condition-fields';for(const k of keys){const field=fields.find(x=>x.querySelector('[name="'+k+'"]'));if(field)rows.append(field)}section.append(rows);grid.parentNode.insertBefore(section,grid);return section};
      group('Trainingsbasis',['currentKm','longestKm','runsPerWeek']);
+     const suggested=document.createElement('aside');suggested.id='pgTrainingAdvice';
+     suggested.style.cssText='margin:8px 0;padding:10px 12px;border:1px solid #b9dfd0;border-radius:10px;background:#f2faf6;font-size:12px;line-height:1.4';
+     const heading=document.createElement('strong');heading.textContent='Persoonlijk trainingsvoorstel';suggested.append(heading);
+     const detail=document.createElement('p');detail.style.margin='5px 0 0';suggested.append(detail);
+     const refresh=()=>{const advice=window.RTYGPlanEngine?.recommendation?.({...load(),...Object.fromEntries(['currentKm','longestKm','runsPerWeek'].map(k=>[k,modal.querySelector('#pgForm')?.elements[k]?.value||'']))});
+       if(!advice){detail.textContent='Voorstel wordt beschikbaar zodra de trainingsmotor geladen is.';return;}
+       const paceText=Object.entries(advice.paces).map(([k,v])=>k+': '+pace(v.fast)+'–'+pace(v.slow)+'/km').join(' · ');
+       detail.textContent='Advies: '+advice.sessions+' looptrainingen per week. '+advice.reason+' '+(paceText?'Tempo-indicatie ('+advice.paceBasis+'): '+paceText+'. ':'')+'Je bepaalt zelf hoeveel dagen je traint; er wordt niets automatisch aangepast.';
+     };
+     const adviceButton=document.createElement('button');adviceButton.type='button';adviceButton.textContent='Voorstel bijwerken';adviceButton.style.cssText='margin-top:7px;padding:5px 10px;border:1px solid #087d62;border-radius:7px;background:white;color:#087d62;cursor:pointer';
+     adviceButton.addEventListener('click',refresh);suggested.append(adviceButton);
+     const trainingGroup=running.querySelector('.pg-condition-group');trainingGroup?.after(suggested);
+     refresh();
+
      group('Loopprestaties',['pr1k','prMile','pr3k','pr5k','pr10k','prHalf','prMarathon']);
       // Keep the new metrics inside the existing profile form and its save flow.
       const recovery=group('Herstel en metingen',[]);

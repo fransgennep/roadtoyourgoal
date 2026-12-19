@@ -48,7 +48,7 @@ function currentPace(p=profile()){if(p.recentRaceTime&&p.recentRaceDistance)retu
 function goalPace(p=profile()){return p.targetTime&&p.distanceKm?secs(p.targetTime)/p.distanceKm:currentPace(p)}
 function vdot(distanceKm,timeSec){const t=timeSec/60,v=distanceKm*1000/t,vo2=-4.60+.182258*v+.000104*v*v,f=.8+.1894393*Math.exp(-.012778*t)+.2989558*Math.exp(-.1932605*t);return vo2/f}
 function velocity(vo2){return(-.182258+Math.sqrt(.182258**2-4*.000104*(-4.60-vo2)))/(2*.000104)}
-function zonePace(zone,p=profile()){const cp=currentPace(p),vd=vdot(p.recentRaceDistance||10,secs(p.recentRaceTime||p.pr10k)||cp*10),fraction={E:.68,M:.82,T:.88,I:1,R:1.08}[zone]||.88;const calc=vd>15?60000/velocity(vd*fraction):cp+({E:75,M:35,T:15,I:-10,R:-25}[zone]||0);const target=goalPace(p)+({E:75,M:35,T:10,I:-5,R:-20}[zone]||0);return performance(p).available?calc*.9+target*.1:calc*.7+target*.3}
+function zonePace(zone,p=profile()){const cp=currentPace(p),vd=vdot(p.recentRaceDistance||10,secs(p.recentRaceTime||p.pr10k)||cp*10),fraction={E:.68,M:.82,T:.88,I:1,R:1.08}[zone]||.88;const calc=vd>15?60000/velocity(vd*fraction):cp+({E:75,M:35,T:15,I:-10,R:-25}[zone]||0);const target=goalPace(p)+({E:75,M:35,T:10,I:-5,R:-20}[zone]||0);return performance(p).available?calc:calc*.7+target*.3}
 function feedback(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith('tempo-feedback-'))continue;try{const x=JSON.parse(localStorage.getItem(k));if(x?.saved&&x?.rating)out.push(x)}catch{}}return out.sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||'')))}
 function adaptive(zone,runType){
  const type=runType||(zone==='I'||zone==='R'?'interval':'tempo');
@@ -129,5 +129,30 @@ function install(){
  model.engine={goal,workout,advice,goals:GOALS};
 }
 
-window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install,performance,loadCapacity,currentPace,zonePace};install();
+function recommendation(p=profile()){
+ const km=Number(p.currentKm),longest=Number(p.longestKm),recent=Number(p.runsPerWeek);
+ const days=Array.isArray(p.schedule)?p.schedule.filter(d=>Array.isArray(d)&&d.some(t=>t&&t!=='rust')).length:0;
+ const capacity=Number.isFinite(km)&&km>0;
+ const basedOn=Number.isFinite(recent)&&recent>0?recent:capacity?(km<12?2:km<30?3:km<55?4:5):2;
+ const suggested=Math.max(2,Math.min(6,Math.round(basedOn)));
+ const available=days||7;
+ const recommended=Math.min(suggested,available);
+ const perf=performance(p);
+ const paces={};
+ if(perf.available||secs(p.pr10k)>0||secs(p.recentRaceTime)>0){
+  for(const [name,z] of [['herstel','E'],['duurloop','E'],['tempo','T'],['interval','I']]){
+   const center=zonePace(z,p);
+   if(Number.isFinite(center)&&center>=150&&center<=900){
+    const low=name==='herstel'?center+15:name==='duurloop'?center: center-8;
+    const high=name==='herstel'?center+55:name==='duurloop'?center+35:center+8;
+    paces[name]={fast:Math.round(low),slow:Math.round(high)};
+   }
+  }
+ }
+ return {sessions:recommended,availableDays:available,confidence:capacity&&recent>0?'medium':'low',
+  reason:recent>0?'Gebaseerd op je huidige trainingsfrequentie en beschikbare dagen.':capacity?'Voorzichtig voorstel op basis van je weekomvang.':'Startvoorstel: er is nog onvoldoende trainingshistorie.',
+  paces,paceBasis:perf.available?'Recente loopprestaties':secs(p.pr10k)>0||secs(p.recentRaceTime)>0?'Opgegeven loopprestatie':'Nog geen betrouwbare prestatie beschikbaar',
+  editable:true};
+}
+window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install,performance,loadCapacity,currentPace,zonePace,recommendation};install();
 })();
