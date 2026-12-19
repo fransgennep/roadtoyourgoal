@@ -1,51 +1,45 @@
-/* RoadToYourGoal: compact profile and clickable plan steps.
-   Deliberately leaves profile, Garmin and plan business logic untouched. */
+/* Update 1: optional HRV profile fields; no Garmin API or plan changes. */
 (() => {
   'use strict';
-  if (document.getElementById('rtyg-ui-refinement-20261219')) return;
-  const style = document.createElement('style');
-  style.id = 'rtyg-ui-refinement-20261219';
-  style.textContent = `
-    /* Profile: reduce vertical space in Garmin suggestions and editable fields. */
-    #pgModal .pg-card { padding: clamp(12px, 2.5vw, 22px) !important; }
-    #pgModal .pg-section-card { padding: 12px !important; margin-bottom: 10px !important; }
-    #pgModal .pg-section-heading { margin-bottom: 7px !important; }
-    #pgModal .pg-section-heading h3 { margin: 0 0 3px !important; }
-    #pgModal .pg-section-heading p { margin: 0 !important; line-height: 1.35 !important; }
-    #pgModal .pg-running-grid, #pgModal .pg-grid { row-gap: 8px !important; }
-    #pgModal .pg-condition-group { margin: 3px 0 0 !important; }
-    #pgModal .pg-condition-group h4 { margin: 6px 0 3px !important; }
-    #pgModal .pg-condition-fields { gap: 6px 10px !important; }
-    #pgModal .pg-condition-fields > .pg-condition-field { gap: 2px !important; }
-    #pgModal .pg-condition-fields .pg-field-title { min-height: 14px !important; line-height: 14px !important; }
-    #pgModal .pg-condition-fields .pg-condition-field > input { height: 30px !important; min-height: 30px !important; padding: 4px 9px !important; }
-    #pgModal .pg-heart-details { margin-top: 6px !important; padding-top: 5px !important; }
-    #pgModal #pgGarminSuggestions { padding: 9px 12px !important; margin: 5px 0 7px !important; }
-    #pgModal .pg-garmin-choices h4 { margin: 7px 0 2px !important; }
-    #pgModal .pg-garmin-choice { padding: 2px 3px !important; min-height: 24px !important; line-height: 1.2 !important; }
-    #pgModal #pgGarminSuggestions p { margin: 5px 0 !important; line-height: 1.3 !important; }
-    #pgModal #pgGarminSuggestions > button { padding: 7px 11px !important; }
-    /* Plan guide: rows are the actions; hide only their visual buttons. */
-    #rtyg-plan-guide .guide-step { cursor: pointer; position: relative; display: grid !important;
-      grid-template-columns: minmax(0,1fr) 24px !important; align-items: center !important;
-      gap: 10px !important; padding: 13px 14px !important; }
-    #rtyg-plan-guide .guide-step > .guide-text { min-width: 0 !important; width: auto !important; grid-column: 1 !important; }
-    #rtyg-plan-guide .guide-step > button { position: absolute !important; inset: 0 !important;
-      width: 100% !important; height: 100% !important; margin: 0 !important;
-      opacity: 0 !important; background: transparent !important; cursor: pointer !important;
-      border: 0 !important; z-index: 2 !important; }
-    #rtyg-plan-guide .guide-step > .guide-status { grid-column: 2 !important;
-      justify-self: center !important; width: 24px !important; margin: 0 !important;
-      position: static !important; pointer-events: none !important; }
-    #rtyg-plan-guide .guide-step:focus-within { outline: 2px solid #087d62; outline-offset: 2px; }
-    #rtyg-plan-guide .guide-step:has(> button:disabled) { cursor: not-allowed; opacity: .65; }
-    #rtyg-plan-guide .guide-step > button:disabled { cursor: not-allowed !important; }
-    @media (hover:hover) { #rtyg-plan-guide .guide-step:not(:has(> button:disabled)):hover { background: #f0faf6; border-color: #83c9b5; } }
-    @media (max-width: 540px) {
-      #pgModal .pg-condition-fields { grid-template-columns: 1fr !important; gap: 5px !important; }
-      #pgModal .pg-garmin-choice { grid-template-columns: minmax(0,1fr) auto 20px !important; gap: 7px !important; }
-      #rtyg-plan-guide .guide-step { grid-template-columns: minmax(0,1fr) 24px !important; }
+  const keys = [
+    ['hrvMs','HRV nachtgemiddelde (ms)','number'],
+    ['hrvBaselineMs','HRV persoonlijke basislijn (ms)','number'],
+    ['hrvDate','HRV meetdatum','date'],
+    ['vo2maxDate','VO₂max meetdatum','date']
+  ];
+  function enhance() {
+    const modal=document.getElementById('pgModal');
+    if(!modal || window.RTYGSchemaMenuMode || modal.querySelector('#rtyg-recovery-fields')) return;
+    const form=modal.querySelector('#pgForm'), running=modal.querySelector('.pg-running');
+    if(!form||!running) return;
+    const box=document.createElement('section');box.id='rtyg-recovery-fields';box.className='pg-condition-group';
+    const h=document.createElement('h4');h.textContent='Herstel en metingen';box.append(h);
+    const grid=document.createElement('div');grid.className='pg-condition-fields';
+    const profile=window.RTS40State?.get?.()?.profile||{};
+    for(const [key,title,type] of keys){
+      const label=document.createElement('label');label.className='field pg-condition-field';
+      const span=document.createElement('span');span.className='pg-field-title';span.textContent=title;
+      const input=document.createElement('input');input.type=type;input.name=key;
+      if(type==='number'){input.min='15';input.max='250';input.step='1';}
+      input.value=profile[key]??'';label.append(span,input);grid.append(label);
     }
-  `;
-  document.head.append(style);
+    box.append(grid);
+    const note=document.createElement('small');note.textContent='HRV is persoonlijk. Gebruik trends, niet één meting, om herstel te beoordelen. De gegevens veranderen je schema nog niet automatisch.';box.append(note);
+    const heart=running.querySelector('.pg-heart-details');if(heart)heart.before(box);else running.append(box);
+    form.addEventListener('submit',()=>{
+      const values=Object.fromEntries(keys.map(([key])=>[key,form.elements[key]?.value||'']));
+      queueMicrotask(()=>{
+        if(document.getElementById('pgModal')===modal)return; // Original validation rejected submit.
+        const state=window.RTS40State;if(!state)return;
+        const next={...(state.get().profile||{}),...values};state.update('profile',next);
+        const json=JSON.stringify(next);
+        localStorage.setItem('rtyg-profile-goal-v1',json);
+        localStorage.setItem('rtyg-profile-backup-v1',json);
+        window.RTS40Sync?.uploadNow?.().catch(console.error);
+      });
+    });
+  }
+  const style=document.createElement('style');style.textContent='#rtyg-recovery-fields{margin:7px 0}#rtyg-recovery-fields .pg-condition-fields{gap:7px 10px!important}#rtyg-recovery-fields input{box-sizing:border-box;width:100%;height:34px;padding:5px 9px;border:1px solid #b9cfe0;border-radius:8px}#rtyg-recovery-fields small{display:block;margin-top:7px;color:#567080;font-size:11px}';document.head.append(style);
+  function boot(){let queued=false;new MutationObserver(()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;enhance();});}).observe(document.body,{childList:true,subtree:true});enhance();}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
