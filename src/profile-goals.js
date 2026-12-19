@@ -287,7 +287,28 @@ if(hr&&!hr.closest('.pg-heart-details')){
  let details=running.querySelector('.pg-heart-details');if(!details){details=document.createElement('details');details.className='pg-heart-details';const summary=document.createElement('summary');summary.textContent='❤️ Hartslaggegevens';details.append(summary);running.append(details)}
  details.append(hr);hr.style.margin='8px 0 0';
 }
-const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){btn.dataset.bound='1';btn.addEventListener('click',()=>{const box=running.querySelector('#pgGarminSuggestions');box.hidden=false;box.textContent='De koppeling voor profielanalyse is nog niet beschikbaar. Vul de waarden voorlopig handmatig in; je bestaande Garmin-activiteiten blijven behouden.'})}
+const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){btn.dataset.bound='1';btn.addEventListener('click',async()=>{
+ const box=running.querySelector('#pgGarminSuggestions');box.hidden=false;box.textContent='Garmin-activiteiten ophalen…';btn.disabled=true;
+ try{
+ const c=window.roadToSub40Supabase?.client;if(!c)throw Error('Supabase ontbreekt');
+ const {data:{session},error:sessionError}=await c.auth.getSession();if(sessionError||!session)throw Error('Log eerst in');
+ const response=await fetch(c.supabaseUrl+'/functions/v1/garmin-personal',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:c.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});
+ let result;try{result=await response.json()}catch{throw Error('Garmin gaf geen geldig antwoord (HTTP '+response.status+')')}
+ if(!response.ok)throw Error((result.error||result.message||'Garmin niet beschikbaar')+' (HTTP '+response.status+')');
+ const raw=Array.isArray(result)?result:Array.isArray(result.activities)?result.activities:Array.isArray(result.results)?result.results:[];
+ const since=Date.now()-56*86400000;
+ const runs=raw.map(a=>{const d=a.summaryDTO||a;return {id:String(a.activityId||a.id||d.activityId||''),date:new Date(d.startTimeLocal||d.startTimeGMT||a.startTimeLocal||a.startTimeGMT||''),distance:Number(d.distance??a.distance),seconds:Number(d.movingDuration??d.duration??a.movingDuration??a.duration),type:String(a.activityType?.typeKey||a.activityType||'')}}).filter(a=>a.id&&a.date.getTime()>=since&&a.date.getTime()<=Date.now()&&a.distance>0&&a.seconds>0&&/run|trail|treadmill/i.test(a.type));
+ if(!runs.length){box.textContent='Geen hardloopactiviteiten gevonden in de laatste 8 weken. Vul je waarden voorlopig handmatig in.';return}
+ const unique=[...new Map(runs.map(a=>[a.id,a])).values()];
+ const distance=unique.reduce((n,a)=>n+a.distance,0)/1000;
+ const longest=Math.max(...unique.map(a=>a.distance))/1000;
+ const proposals=[['currentKm',+(distance/8).toFixed(1),'Gemiddelde km/week'],['longestKm',+longest.toFixed(1),'Langste activiteit (km)'],['runsPerWeek',+(unique.length/8).toFixed(1),'Gemiddeld aantal trainingen/week']];
+ const form=modal.querySelector('#pgForm');box.replaceChildren();const heading=document.createElement('strong');heading.textContent=unique.length+' hardloopactiviteiten gevonden (8 weken)';box.append(heading);
+ const choices=document.createElement('div');proposals.forEach(([key,value,label])=>{const row=document.createElement('label');row.style.cssText='display:block;margin:7px 0';const check=document.createElement('input');check.type='checkbox';check.checked=true;check.dataset.key=key;check.dataset.value=String(value);row.append(check,document.createTextNode(' '+label+': '+value));choices.append(row)});box.append(choices);
+ const note=document.createElement('p');note.textContent='Dit zijn voorstellen op basis van de beschikbare activiteiten. Niet alle trainingen hoeven aanwezig te zijn. Een snelle training is geen bewezen wedstrijdprestatie.';box.append(note);
+ const apply=document.createElement('button');apply.type='button';apply.textContent='Geselecteerde waarden overnemen';apply.addEventListener('click',()=>{choices.querySelectorAll('input:checked').forEach(x=>{const field=form?.elements[x.dataset.key];if(field)field.value=x.dataset.value});note.textContent='Waarden ingevuld. Klik op Profiel opslaan om ze te bewaren. Je schema wordt niet automatisch gewijzigd.'});box.append(apply);
+ }catch(e){box.textContent='Garmin-analyse niet beschikbaar: '+e.message}finally{btn.disabled=false}
+ })}
 }
 const obs=new MutationObserver(enhance);obs.observe(document.body,{childList:true,subtree:true});enhance();
 })();
