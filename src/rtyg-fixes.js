@@ -27,5 +27,5 @@
     return {available:true,count:samples.length,easy:{fast:fmt(low),slow:fmt(high)},confidence:samples.length>=8?'middel':'laag'};
   }
   window.RTYGTrainingEvidence={ingest,summarize};
-  const css=document.createElement('style');css.textContent='#pgTrainingAdvice{border:1px solid #b9dfd0;border-radius:10px;padding:10px 12px!important;background:#f2faf6;margin:8px 0!important}#pgTrainingAdvice p{font-size:12px;line-height:1.4;margin:5px 0;color:#234c42}';document.head.append(css);
+  const css=document.createElement('style');css.textContent='#pgTrainingAdvice{border:1px solid #b9dfd0;border-radius:9px;padding:9px 11px;background:#f2faf6;margin:9px 0 0}#pgTrainingAdvice p{font-size:12px;line-height:1.4;margin:4px 0 0;color:#234c42}';document.head.append(css);
 })();
