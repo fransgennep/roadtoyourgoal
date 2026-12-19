@@ -28,6 +28,46 @@
     return {available:true,count:stable.length,easy:{fast:fmt(low),slow:fmt(high),fastSeconds:low,slowSeconds:high},confidence:hasMax&&stable.length>=8?'middel':'laag',
       reason:hasMax?'Afstand, duur en gemiddelde hartslag; 55–78% van opgegeven HFmax, met uitschieters uitgesloten.':'Afstand, duur en de lagere helft van je gemeten gemiddelde hartslagen; zonder HFmax slechts een voorlopige indicatie.'};
   }
-  window.RTYGTrainingEvidence={ingest,summarize};
+  let intervalSessions=[];
+  function ingestIntervals(details){
+    const now=Date.now(),seen=new Set(),sessions=[];
+    for(const item of Array.isArray(details)?details:[]){
+      const id=String(item.id||''),date=Date.parse(item.date);
+      if(!id||seen.has(id)||!Number.isFinite(date)||date>now||now-date>56*86400000)continue;
+      seen.add(id);
+      const d=item.detail||{};
+      const raw=Array.isArray(d.lapDTOs)?d.lapDTOs:Array.isArray(d.laps)?d.laps:
+        Array.isArray(d.splitSummaries)?d.splitSummaries.flatMap(g=>g.splitData||g.splits||[]):[];
+      const laps=raw.map(x=>{
+        const distance=Number(x.distance??x.totalDistance),seconds=Number(x.movingDuration??x.duration??x.elapsedDuration);
+        return {distance,seconds,pace:seconds/(distance/1000),hr:Number(x.averageHR??x.averageHeartRate)};
+      }).filter(x=>x.distance>=600&&x.distance<=2500&&x.seconds>0&&x.pace>=150&&x.pace<=500);
+      if(laps.length<3)continue;
+      const speeds=laps.map(x=>x.pace).sort((a,b)=>a-b),middle=speeds[Math.floor(speeds.length/2)];
+      const work=laps.filter(x=>x.pace<=middle*1.10&&x.pace>=middle*.90);
+      if(work.length<3)continue;
+      const distances=work.map(x=>x.distance).sort((a,b)=>a-b),rep=distances[Math.floor(distances.length/2)];
+      if(work.some(x=>Math.abs(x.distance/rep-1)>.30))continue;
+      const pace=work.reduce((n,x)=>n+x.pace,0)/work.length;
+      sessions.push({id,date,pace,repMeters:rep,totalMeters:work.reduce((n,x)=>n+x.distance,0),reps:work.length});
+    }
+    intervalSessions=sessions.sort((a,b)=>b.date-a.date);
+    return intervalSessions.length;
+  }
+  function intervalAdvice(repetitionMeters,totalMeters){
+    const rep=Number(repetitionMeters),total=Number(totalMeters);
+    if(!(rep>=600&&rep<=2500&&total>=1800))return {available:false,reason:'Trainingsafstand onbekend.'};
+    const candidates=intervalSessions.filter(x=>x.repMeters/rep>=.65&&x.repMeters/rep<=1.5&&x.totalMeters/total>=.65&&x.totalMeters/total<=1.6);
+    if(!candidates.length)return {available:false,reason:'Geen vergelijkbare Garmin-intervalsessies met bruikbare laps.'};
+    const best=candidates[0];
+    // Conservative correction for longer repetitions; never infer this from easy-run pace.
+    const longer=Math.max(0,Math.log(rep/best.repMeters));
+    const adjustment=Math.min(18,longer*28);
+    const center=best.pace+adjustment;
+    return {available:true,fast:fmt(center-5),slow:fmt(center+10),count:candidates.length,
+      source:`${best.reps} × ${Math.round(best.repMeters)} m, ${fmt(best.pace)}/km; ${Math.round((Date.now()-best.date)/86400000)} dagen geleden`,
+      confidence:candidates.length>=2?'middel':'laag'};
+  }
+  window.RTYGTrainingEvidence={ingest,summarize,ingestIntervals,intervalAdvice};
   const css=document.createElement('style');css.textContent='#pgTrainingAdvice{border:1px solid #b9dfd0;border-radius:9px;padding:9px 11px;background:#f2faf6;margin:9px 0 0}#pgTrainingAdvice p{font-size:12px;line-height:1.4;margin:4px 0 0;color:#234c42}';document.head.append(css);
 })();

@@ -357,10 +357,25 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
  if(!response.ok)throw Error((result.error||result.message||'Garmin niet beschikbaar')+' (HTTP '+response.status+')');
  const raw=Array.isArray(result)?result:Array.isArray(result.activities)?result.activities:Array.isArray(result.results)?result.results:[];
  const since=Date.now()-56*86400000;
- const runs=raw.map(a=>{const d=a.summaryDTO||a;return {id:String(a.activityId||a.id||d.activityId||''),date:new Date(d.startTimeLocal||d.startTimeGMT||a.startTimeLocal||a.startTimeGMT||''),distance:Number(d.distance??a.distance),seconds:Number(d.movingDuration??d.duration??a.movingDuration??a.duration),type:String(a.activityType?.typeKey||a.activityType||''),hrAvg:Number(d.averageHR??d.averageHeartRate??a.averageHR??a.averageHeartRate),hrMax:Number(d.maxHR??d.maxHeartRate??a.maxHR??a.maxHeartRate),hrMin:Number(d.minHR??d.minHeartRate??a.minHR??a.minHeartRate),vo2:Number(d.vo2MaxValue??a.vo2MaxValue??a.vo2Max)}}).filter(a=>a.id&&a.date.getTime()>=since&&a.date.getTime()<=Date.now()&&a.distance>0&&a.seconds>0&&/run|trail|treadmill/i.test(a.type));
+ const runs=raw.map(a=>{const d=a.summaryDTO||a;return {id:String(a.activityId||a.id||d.activityId||''),date:new Date(d.startTimeLocal||d.startTimeGMT||a.startTimeLocal||a.startTimeGMT||''),distance:Number(d.distance??a.distance),seconds:Number(d.movingDuration??d.duration??a.movingDuration??a.duration),type:String(a.activityType?.typeKey||a.activityType||''),name:String(a.activityName||a.name||d.activityName||''),hrAvg:Number(d.averageHR??d.averageHeartRate??a.averageHR??a.averageHeartRate),hrMax:Number(d.maxHR??d.maxHeartRate??a.maxHR??a.maxHeartRate),hrMin:Number(d.minHR??d.minHeartRate??a.minHR??a.minHeartRate),vo2:Number(d.vo2MaxValue??a.vo2MaxValue??a.vo2Max)}}).filter(a=>a.id&&a.date.getTime()>=since&&a.date.getTime()<=Date.now()&&a.distance>0&&a.seconds>0&&/run|trail|treadmill/i.test(a.type));
  if(!runs.length){box.textContent='Geen hardloopactiviteiten gevonden in de laatste 8 weken. Vul je waarden voorlopig handmatig in.';return}
  const unique=[...new Map(runs.map(a=>[a.id,a])).values()];
   window.RTYGTrainingEvidence?.ingest?.(unique);
+  // Read-only lap inspection. At most six likely interval activities, sequentially,
+  // using the already authenticated Garmin Personal detail action.
+  const named=unique.filter(a=>/interval|repeat|repetition|track|baan/i.test(a.type+' '+(a.name||'')));
+  const likely=[...named,...unique.filter(a=>!named.includes(a))].slice(0,8);
+  const details=[];
+  for(const a of likely){
+    try{
+      const detailResponse=await fetch(c.supabaseUrl+'/functions/v1/garmin-personal',{
+        method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:c.supabaseKey,'Content-Type':'application/json'},
+        body:JSON.stringify({action:'detail',activityId:a.id}),signal:AbortSignal.timeout(20000)});
+      if(detailResponse.ok)details.push({id:a.id,date:a.date.toISOString(),detail:await detailResponse.json()});
+    }catch(error){console.warn('Garmin lap detail not available',error?.name||'unknown')}
+  }
+  window.RTYGTrainingEvidence?.ingestIntervals?.(details);
+
 
 
  const distance=unique.reduce((n,a)=>n+a.distance,0)/1000;

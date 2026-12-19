@@ -73,7 +73,19 @@ function advice(label,week,explicitType){
  if(runType==='duurloop'&&observed){
    text=evidence.easy.fast+'–'+evidence.easy.slow+'/km (waargenomen rustige inspanning)';
    source=evidence.count+' vergelijkbare Garmin-trainingen. '+evidence.reason;
- }else if(['tempo','interval'].includes(runType)){
+ }else if(runType==='interval'){
+   const match=String(label||'').match(/(\d+)\s*[x×]\s*(\d+(?:[.,]\d+)?)\s*(km|m)\b/i);
+   const reps=match?Number(match[1]):0,rep=match?Number(match[2].replace(',','.'))*(match[3].toLowerCase()==='km'?1000:1):0;
+   const interval=window.RTYGTrainingEvidence?.intervalAdvice?.(rep,reps*rep);
+   if(interval?.available){
+     text=interval.fast+'–'+interval.slow+'/km (vergelijkbare Garmin-intervallen)';
+     source=interval.source+'; betrouwbaarheid '+interval.confidence+'. '+a.source;
+   }else if(schemaPace&&a.count>=2){
+     const fast=Number(schemaPace.fastSecondsPerKm),slow=Number(schemaPace.slowSecondsPerKm);
+     if(Number.isFinite(fast)&&Number.isFinite(slow))text=pace(fast+a.seconds)+'–'+pace(slow+a.seconds)+'/km (schema + evaluaties)';
+     source=a.source;
+   }else source=interval?.reason||'Geen vergelijkbare intervalgegevens';
+ }else if(runType==='tempo'){
    // Existing evaluations remain relevant; do not turn one PR or a target time
    // into a falsely precise personal training pace.
    source=a.source;
