@@ -349,6 +349,17 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
  const response=await fetch(c.supabaseUrl+'/functions/v1/garmin-personal',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:c.supabaseKey,'Content-Type':'application/json'},body:JSON.stringify({action:'list'})});
  let result;try{result=await response.json()}catch{throw Error('Garmin gaf geen geldig antwoord (HTTP '+response.status+')')}
  if(!response.ok)throw Error((result.error||result.message||'Garmin niet beschikbaar')+' (HTTP '+response.status+')');
+
+ // The optional health endpoint uses the same authenticated session and proxy.
+ // A failed health request must never break the existing activity analysis.
+ let health=null;
+ try {
+   const healthResponse=await fetch(c.supabaseUrl+'/functions/v1/garmin-personal',{
+     method:'POST',headers:{Authorization:'Bearer '+session.access_token,apikey:c.supabaseKey,'Content-Type':'application/json'},
+     body:JSON.stringify({action:'health'}),signal:AbortSignal.timeout(25000)
+   });
+   if(healthResponse.ok){const payload=await healthResponse.json();if(payload?.metrics)health=payload;}
+ }catch(error){console.warn('Garmin health data not available',error?.name||'unknown')}
  const raw=Array.isArray(result)?result:Array.isArray(result.activities)?result.activities:Array.isArray(result.results)?result.results:[];
  const since=Date.now()-56*86400000;
  const runs=raw.map(a=>{const d=a.summaryDTO||a;return {id:String(a.activityId||a.id||d.activityId||''),date:new Date(d.startTimeLocal||d.startTimeGMT||a.startTimeLocal||a.startTimeGMT||''),distance:Number(d.distance??a.distance),seconds:Number(d.movingDuration??d.duration??a.movingDuration??a.duration),type:String(a.activityType?.typeKey||a.activityType||''),hrAvg:Number(d.averageHR??d.averageHeartRate??a.averageHR??a.averageHeartRate),hrMax:Number(d.maxHR??d.maxHeartRate??a.maxHR??a.maxHeartRate),hrMin:Number(d.minHR??d.minHeartRate??a.minHR??a.minHeartRate),vo2:Number(d.vo2MaxValue??a.vo2MaxValue??a.vo2Max)}}).filter(a=>a.id&&a.date.getTime()>=since&&a.date.getTime()<=Date.now()&&a.distance>0&&a.seconds>0&&/run|trail|treadmill/i.test(a.type));
@@ -406,6 +417,43 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
  if(Number.isFinite(minObserved))proposals.push(['minTrainingHr',Math.round(minObserved),'Laagste trainingshartslag (bpm)','Hartslag']);
  const vo2=unique.map(a=>a.vo2).filter(v=>v>=15&&v<=90);
  if(vo2.length){const measured=unique.find(a=>a.vo2>=15&&a.vo2<=90);proposals.push(['vo2max',vo2[0].toFixed(1),'VO₂max (indien beschikbaar)','Hartslag']);if(measured&&Number.isFinite(measured.date.getTime()))proposals.push(['vo2maxDate',measured.date.toISOString().slice(0,10),'VO₂max meetdatum · activiteit','Hartslag']);}
+
+ // Garmin Personal health responses differ by device and account. Accept only
+ // explicit, plausible values; never derive a medical metric from unrelated fields.
+ if(health?.metrics){
+   const latest=(items,keys,min,max)=>{
+     const found=[];
+     const walk=(obj,depth=0)=>{
+       if(depth>6||!obj||typeof obj!=='object')return;
+       if(Array.isArray(obj)){obj.forEach(x=>walk(x,depth+1));return;}
+       for(const key of keys){const n=Number(obj[key]);if(obj[key]!=null&&obj[key]!==''&&Number.isFinite(n)&&n>=min&&n<=max){
+         const date=String(obj.calendarDate||obj.date||obj.measurementDate||obj.startDate||'').slice(0,10);
+         found.push({value:n,date});break;
+       }}
+       for(const [key,value] of Object.entries(obj))if(value&&typeof value==='object'&&!['heartRateValues','values'].includes(key))walk(value,depth+1);
+     };walk(items);
+     return found.sort((a,b)=>b.date.localeCompare(a.date))[0]||null;
+   };
+   const metrics=health.metrics;
+   if(metrics.vo2max?.available){
+     const v=latest(metrics.vo2max.data,['vo2MaxValue','vo2Max','vo2max','vo2MaxPreciseValue'],15,90);
+     if(v){proposals.push(['vo2max',v.value.toFixed(1),'VO₂max · Garmin Health','Garmin Health']);
+       if(v.date&&/^\d{4}-\d{2}-\d{2}$/.test(v.date))proposals.push(['vo2maxDate',v.date,'VO₂max meetdatum','Garmin Health']);}
+   }
+   if(metrics.hrv?.available){
+     const h=latest(metrics.hrv.data,['lastNightAvg','lastNightAverage','weeklyAvg','hrvValue','averageHrv','averageHRV'],15,250);
+     if(h){proposals.push(['hrvMs',String(Math.round(h.value)),'HRV nachtgemiddelde (ms)','Garmin Health']);
+       if(h.date&&/^\d{4}-\d{2}-\d{2}$/.test(h.date))proposals.push(['hrvDate',h.date,'HRV meetdatum','Garmin Health']);}
+     const baseline=latest(metrics.hrv.data,['baselineAverage','baselineAvg','baselineValue'],15,250);
+     if(baseline)proposals.push(['hrvBaselineMs',String(Math.round(baseline.value)),'HRV persoonlijke basislijn (ms)','Garmin Health']);
+   }
+   // Zones are displayed for review only until the current profile's zone schema is verified.
+   if(metrics.zones?.available)proposals.push(['','Beschikbaar','Persoonlijke Garmin-hartslagzones (ter inzage)','Garmin Health']);
+   if(metrics.dailyHeartRate?.available){
+     const rest=latest(metrics.dailyHeartRate.data,['restingHeartRate','restingHeartRateValue'],30,120);
+     if(rest)proposals.push(['',Math.round(rest.value)+' bpm','Rusthartslag Garmin (ter inzage)','Garmin Health']);
+   }
+ }
  const form=modal.querySelector('#pgForm');box.replaceChildren();const heading=document.createElement('strong');heading.textContent='Garmin · '+unique.length+' hardloopactiviteiten · 8 weken';box.append(heading);
  const choices=document.createElement('div');choices.className='pg-garmin-choices';let group='';
  proposals.forEach(([key,value,label,category])=>{
@@ -419,7 +467,28 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
    choices.append(row)
  });box.append(choices);
  const note=document.createElement('p');note.textContent='Snelste segmenten berekend uit '+inspected+' gedetailleerde activiteiten ('+detailsFailed+' niet beschikbaar). Laagste trainingshartslag is niet hetzelfde als rusthartslag. Controleer de voorstellen voor je ze overneemt.';box.append(note);
- const apply=document.createElement('button');apply.type='button';apply.textContent='Geselecteerde waarden overnemen';apply.addEventListener('click',()=>{choices.querySelectorAll('input:checked').forEach(x=>{const field=form?.elements[x.dataset.key];if(field)field.value=x.dataset.value});note.textContent='Waarden ingevuld. Klik op Profiel opslaan om ze te bewaren. Je schema wordt niet automatisch gewijzigd.'});box.append(apply);
+ const apply=document.createElement('button');apply.type='button';apply.textContent='Geselecteerde waarden overnemen';apply.addEventListener('click',()=>{
+   const selected=[...choices.querySelectorAll('input[type=checkbox]:checked')];
+   if(!selected.length){note.textContent='Selecteer eerst minimaal één waarde.';return;}
+   let changed=0,missing=[];
+   for(const x of selected){const field=form?.elements.namedItem(x.dataset.key);
+     if(!field||!('value' in field)){missing.push(x.dataset.key);continue;}
+     field.value=x.dataset.value;
+     field.dispatchEvent(new Event('input',{bubbles:true}));
+     field.dispatchEvent(new Event('change',{bubbles:true}));changed++;
+   }
+   if(changed){
+     // Persist through the same profile save path as the normal form, including
+     // its existing local cache and central state. Never alter trainingPlan.
+     const updated=load();
+     for(const x of selected){if(!missing.includes(x.dataset.key))updated[x.dataset.key]=x.dataset.value;}
+     save(updated);
+     window.RTS40Sync?.uploadNow?.().catch(e=>console.warn('Profielsynchronisatie uitgesteld',e));
+   }
+   note.textContent=changed+' geselecteerde waarde(n) opgeslagen in je profiel.'+
+     (missing.length?' '+missing.length+' veld(en) niet beschikbaar; niet opgeslagen.':'')+
+     ' Je trainingsschema is niet gewijzigd.';
+ });box.append(apply);
  }catch(e){box.textContent='Garmin-analyse niet beschikbaar: '+e.message}finally{btn.disabled=false}
  })}
 }
