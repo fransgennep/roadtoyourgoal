@@ -88,8 +88,10 @@
   if(!state?.profile?.startDate){
     const results=state?.results||{};
     const hasActivity=Object.entries(results).some(([key,value])=>/^(act-|rtyg\.skip\.|result-|test-|tempo-feedback-)/.test(key)&&value!==null&&value!==false&&value!=='false'&&value!=='null'&&value!=='');
-    if(hasActivity)throw new Error('Er zijn lokale activiteiten zonder volledig profiel. Uitloggen is gestopt om gegevensverlies te voorkomen.');
-    saveUserBackup(x.user.id);
+    // Keep any orphaned local results in a per-user backup instead of blocking sign-out.
+    // clearLocalAppData preserves BACKUP keys; no incomplete profile is uploaded.
+    if(hasActivity)console.warn('Lokale resultaten zonder profiel zijn veilig bewaard in de accountback-up.');
+    if(!saveUserBackup(x.user.id))throw new Error('Lokale back-up kon niet worden gemaakt. Uitloggen gestopt.');
     return true;
   }
   saveUserBackup(x.user.id);
