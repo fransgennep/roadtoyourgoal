@@ -313,9 +313,15 @@ const running=modal.querySelector('.pg-running');if(!running)return;
        const advice=window.RTYGPlanEngine?.recommendation?.(profile);
        if(!advice){detail.textContent='Advies niet beschikbaar. Je huidige planning blijft ongewijzigd.';return;}
        const paceText=Object.entries(advice.paces).map(([k,v])=>k+': '+pace(v.fast)+'–'+pace(v.slow)+'/km').join(' · ');
+       const three=window.RTYGPlanEngine?.threePaces?.(profile,'tempo',1);
+       const displayPace=(n)=>Number.isFinite(n)&&n>0?pace(n)+'/km':'nog niet beschikbaar';
+       const comparison=three?' Doeltempo: '+displayPace(three.goalPace)+
+         ' · Schematempo (tempotraining, week 1): '+(three.schemaPace?displayPace(three.schemaPace.fast)+' tot '+displayPace(three.schemaPace.slow):'niet beschikbaar')+
+         ' · Persoonlijk 10 km-tempo: '+displayPace(three.personalPace)+'.'+
+         ' Het schematempo geldt alleen voor de genoemde training; de drie waarden zijn niet uitwisselbaar.':'';
        detail.textContent='Voorstel: '+advice.sessions+' looptrainingen per week. '+advice.reason+
          (paceText?' Tempo-indicatie op basis van '+advice.paceBasis+': '+paceText+'.':'')+
-         ' Dit is alleen advies: je planning en tempo’s veranderen niet automatisch.';
+         comparison+' Dit is alleen advies: je planning en tempo’s veranderen niet automatisch.';
      };
      const trainingForm=modal.querySelector('#pgForm');
      for(const key of ['currentKm','longestKm','runsPerWeek','pr10k','vo2max']){

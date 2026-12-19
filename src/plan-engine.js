@@ -154,5 +154,29 @@ function recommendation(p=profile()){
   paces,paceBasis:perf.available?'Recente loopprestaties':secs(p.pr10k)>0||secs(p.recentRaceTime)>0?'Opgegeven loopprestatie':'Nog geen betrouwbare prestatie beschikbaar',
   editable:true};
 }
-window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install,performance,loadCapacity,currentPace,zonePace,recommendation};install();
+function threePaces(p=profile(),runType='tempo',week=1){
+ const target=Number(p.distanceKm),targetSeconds=secs(p.targetTime);
+ const goal=target>0&&targetSeconds>0?targetSeconds/target:null;
+ const estimate=performance(p);
+ const personal=estimate.available?estimate.pace10:secs(p.pr10k)>0?secs(p.pr10k)/10:
+   (p.recentRaceDistance>0&&secs(p.recentRaceTime)>0?secs(p.recentRaceTime)/Number(p.recentRaceDistance):null);
+ const confidence=estimate.available?estimate.confidence:personal?'low':'unavailable';
+ let schema=null;
+ const engine=window.SchemaPaceEngine;
+ if(engine&&[5,10,21.1,42.2].includes(target)&&targetSeconds>0){
+   try{
+     const formatted=Math.floor(targetSeconds/3600)>0?
+       [Math.floor(targetSeconds/3600),Math.floor(targetSeconds%3600/60),targetSeconds%60].map((v,i)=>i?String(v).padStart(2,'0'):String(v)).join(':'):
+       Math.floor(targetSeconds/60)+':'+String(targetSeconds%60).padStart(2,'0');
+     const item=engine.generateQualityWorkouts(target,formatted)[Math.max(0,Math.floor(week)-1)]?.[runType];
+     if(item?.schemaPace?.fastSecondsPerKm>0&&item.schemaPace.slowSecondsPerKm>0)
+       schema={fast:item.schemaPace.fastSecondsPerKm,slow:item.schemaPace.slowSecondsPerKm,workout:item.title};
+   }catch{}
+ }
+ return {goalPace:goal,schemaPace:schema,personalPace:personal,confidence,
+   vo2max:Number(p.vo2max)>0?Number(p.vo2max):null,
+   hrContext:Number(p.restingHr||p.restingHeartRate)>0?'available':'not-available',
+   explanation:'Doeltempo is je ambitie; schematempo hoort bij de geplande training; persoonlijk tempo volgt uit je huidige prestaties. VO₂max en hartslag zijn aanvullende context, geen automatische versneller.'};
+}
+window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install,performance,loadCapacity,currentPace,zonePace,recommendation,threePaces};install();
 })();
