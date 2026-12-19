@@ -301,7 +301,7 @@ const running=modal.querySelector('.pg-running');if(!running)return;
      group('Trainingsbasis',['currentKm','longestKm','runsPerWeek']);
      const suggested=document.createElement('aside');suggested.id='pgTrainingAdvice';
      suggested.style.cssText='margin:8px 0;padding:10px 12px;border:1px solid #b9dfd0;border-radius:10px;background:#f2faf6;font-size:12px;line-height:1.4';
-     const heading=document.createElement('strong');heading.textContent='Persoonlijk trainingsvoorstel';suggested.append(heading);
+     const heading=document.createElement('strong');heading.textContent='Trainingsadvies (alleen ter informatie)';suggested.append(heading);
      const detail=document.createElement('p');detail.style.margin='5px 0 0';suggested.append(detail);
      const refresh=()=>{
        const form=modal.querySelector('#pgForm');
@@ -311,7 +311,7 @@ const running=modal.querySelector('.pg-running');if(!running)return;
          if(field && 'value' in field) profile[key]=field.value;
        }
        const advice=window.RTYGPlanEngine?.recommendation?.(profile);
-       if(!advice){detail.textContent='Geen trainingsadvies beschikbaar: de trainingsmotor is nog niet geladen.';return;}
+       if(!advice){detail.textContent='Advies niet beschikbaar. Je huidige planning blijft ongewijzigd.';return;}
        const paceText=Object.entries(advice.paces).map(([k,v])=>k+': '+pace(v.fast)+'–'+pace(v.slow)+'/km').join(' · ');
        detail.textContent='Voorstel: '+advice.sessions+' looptrainingen per week. '+advice.reason+
          (paceText?' Tempo-indicatie op basis van '+advice.paceBasis+': '+paceText+'.':'')+
@@ -495,35 +495,33 @@ const btn=running.querySelector('#pgAnalyzeGarmin');if(btn&&!btn.dataset.bound){
    choices.append(row)
  });box.append(choices);
  const note=document.createElement('p');note.textContent='Snelste segmenten berekend uit '+inspected+' gedetailleerde activiteiten ('+detailsFailed+' niet beschikbaar). Laagste trainingshartslag is niet hetzelfde als rusthartslag. Controleer de voorstellen voor je ze overneemt.';box.append(note);
- const apply=document.createElement('button');apply.type='button';apply.textContent='Geselecteerde waarden overnemen';apply.addEventListener('click',()=>{
-   const selected=[...choices.querySelectorAll('input[type=checkbox]:checked')];
-   if(!selected.length){note.textContent='Selecteer eerst minimaal één waarde.';return;}
-   let changed=0,missing=[];
-   for(const x of selected){const field=form?.elements.namedItem(x.dataset.key);
-     if(!field||!('value' in field)){missing.push(x.dataset.key);continue;}
-     field.value=x.dataset.value;
+ const apply=document.createElement('button');apply.type='button';
+ apply.textContent='Geselecteerde waarden overnemen';
+ apply.addEventListener('click',()=>{
+   const checked=[...choices.querySelectorAll('input[type="checkbox"]:checked')];
+   if(!checked.length){note.textContent='Selecteer eerst een waarde.';return;}
+   const form=document.getElementById('pgForm');
+   const accepted=[];const skipped=[];
+   for(const item of checked){
+     const key=item.dataset.key,value=item.dataset.value;
+     const field=form?.elements.namedItem(key);
+     if(!key||!field||!('value' in field)){skipped.push(key||'onbekend');continue;}
+     field.value=value;
      field.dispatchEvent(new Event('input',{bubbles:true}));
-     field.dispatchEvent(new Event('change',{bubbles:true}));changed++;
+     field.dispatchEvent(new Event('change',{bubbles:true}));
+     accepted.push([key,value]);
    }
-   if(changed){
-     // Persist through the same profile save path as the normal form, including
-     // its existing local cache and central state. Never alter trainingPlan.
-     const updated=load();
-     for(const x of selected){if(!missing.includes(x.dataset.key))updated[x.dataset.key]=x.dataset.value;}
-     save(updated);
-     // The normal save routine also reads fields from the form. Persist the exact
-     // selected values once more after that routine to avoid stale form overwrites.
-     const finalProfile=load();
-     for(const x of selected){if(!missing.includes(x.dataset.key))finalProfile[x.dataset.key]=x.dataset.value;}
-     const serialized=JSON.stringify(finalProfile);
-     window.RTS40State?.update('profile',finalProfile);
-     localStorage.setItem(KEY,serialized);localStorage.setItem(BACKUP,serialized);sessionStorage.setItem(BACKUP,serialized);
-     modal.querySelector('#pgTrainingAdvice')?.dispatchEvent(new Event('refreshAdvice'));
-     window.RTS40Sync?.uploadNow?.().catch(e=>console.warn('Profielsynchronisatie uitgesteld',e));
-   }
-   note.textContent=changed+' geselecteerde waarde(n) opgeslagen in je profiel.'+
-     (missing.length?' '+missing.length+' veld(en) niet beschikbaar; niet opgeslagen.':'')+
-     ' Je trainingsschema is niet gewijzigd.';
+   if(!accepted.length){note.textContent='Geen profielvelden gevonden voor de selectie.';return;}
+   const next=load();
+   for(const [key,value] of accepted)next[key]=value;
+   // save() is the existing persistence entrypoint, including central state and caches.
+   save(next);
+   window.RTS40Sync?.uploadNow?.().catch(e=>console.warn('Garmin profielsync uitgesteld',e));
+   modal.querySelector('#pgTrainingAdvice')?.dispatchEvent(new Event('refreshAdvice'));
+   note.textContent=accepted.length+' waarde(n) overgenomen en opgeslagen in je profiel.'+
+     (skipped.length?' '+skipped.length+' waarde(n) niet overgenomen.':'')+
+     ' Je trainingsschema is niet aangepast.';
+   apply.textContent='Opnieuw geselecteerde waarden overnemen';
  });box.append(apply);
  }catch(e){box.textContent='Garmin-analyse niet beschikbaar: '+e.message}finally{btn.disabled=false}
  })}
