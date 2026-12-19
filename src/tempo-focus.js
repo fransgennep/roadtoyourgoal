@@ -62,12 +62,12 @@ function paceExplanation(w,o,label){
  const diagnosticText=diagnostic?.scanned
    ?`Garmin-laps: ${diagnostic.scanned} activiteiten bekeken, ${diagnostic.withLaps} met laps, ${diagnostic.recognized} herkende intervalsessies.`
    :'Garmin-intervallen zijn in deze sessie nog niet gecontroleerd. Analyseer Garmin in je profiel.';
- const source=personal?(a.source||'Persoonlijke trainingsinformatie'):'Geen aantoonbaar persoonlijk intervaltempo beschikbaar.';
+ const source=personal?(a.source||'Schematempo als uitgangspunt'):'Geen aantoonbaar persoonlijk intervaltempo beschikbaar.';
  return `<details class="tf-pace-why"><summary>Hoe is mijn tempo berekend?</summary>
  <p><b>Doeltempo:</b> ${esc(goal)}.</p>
  <p><b>Schematempo:</b> ${esc(schema)}.</p>
- <p><b>Persoonlijk richttempo:</b> ${personal?esc(personal):'Nog niet onderbouwd met vergelijkbare intervalgegevens.'}</p>
- <p><b>Onderbouwing:</b> ${esc(source)}</p>
+ <p><b>Richttempo:</b> ${personal?esc(personal):'Nog niet beschikbaar; volg voorlopig het schematempo.'}</p>
+ <p><b>Berekeningsbron:</b> ${esc(source)}</p>
  <p><b>Evaluaties:</b> ${esc(feedback)}. Aanpassing: ${correction>0?'+':''}${correction} sec/km.</p>
  <p><b>Controle Garmin:</b> ${esc(diagnosticText)}</p>
  <p>De volledige rekenregels staan onder Menu → Info.</p></details>`;

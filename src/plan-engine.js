@@ -83,7 +83,7 @@ function advice(label,week,explicitType){
    if(interval?.available){
      text=interval.fast+'–'+interval.slow+'/km (vergelijkbare Garmin-intervallen)';
      source=interval.source+'; betrouwbaarheid '+interval.confidence+'. '+a.source;
-   }else if(schemaPace&&a.count>=2&&a.seconds!==0){
+   }else if(schemaPace&&a.count>=2){
      const fast=Number(schemaPace.fastSecondsPerKm),slow=Number(schemaPace.slowSecondsPerKm);
      if(Number.isFinite(fast)&&Number.isFinite(slow))text=pace(fast+a.seconds)+'–'+pace(slow+a.seconds)+'/km (schema + evaluaties)';
      source=a.source;
@@ -92,19 +92,32 @@ function advice(label,week,explicitType){
    // Existing evaluations remain relevant; do not turn one PR or a target time
    // into a falsely precise personal training pace.
    source=a.source;
-   if(schemaPace&&a.count>=2&&a.seconds!==0){
+   if(schemaPace&&a.count>=2){
      const fast=Number(schemaPace.fastSecondsPerKm),slow=Number(schemaPace.slowSecondsPerKm);
      if(Number.isFinite(fast)&&Number.isFinite(slow)){
        text=pace(fast+a.seconds)+'–'+pace(slow+a.seconds)+'/km (schema + evaluaties)';
      }
    }
  }
+ // Always provide a usable, explicitly labelled fallback for quality workouts.
+ // Garmin interval evidence takes priority; otherwise retain the original
+ // schema and apply only the conservative correction from confirmed feedback.
+ if(['interval','tempo'].includes(runType)&&schemaPace&&!source.includes('betrouwbaarheid')){
+   const fast=Number(schemaPace.fastSecondsPerKm),slow=Number(schemaPace.slowSecondsPerKm);
+   if(Number.isFinite(fast)&&Number.isFinite(slow)&&fast>=150&&slow<=900&&fast<=slow){
+     text=pace(fast+a.seconds)+'–'+pace(slow+a.seconds)+'/km'+
+       (a.count?' (schematempo + evaluaties)':' (voorlopig schematempo)');
+     source=a.count
+       ?`Fallback: schematempo met ${a.count} ${runType}evaluatie(s), correctie ${a.seconds>=0?'+':''}${a.seconds} sec/km. Geen bruikbare Garmin-intervallen.`
+       :'Fallback: schematempo zonder evaluatiecorrectie. Geen bruikbare Garmin-intervallen.';
+   }
+ }
  return {zone,runType,base:null,correction:a.seconds,low:null,high:null,
   explanation:{goalPace:p.targetTime&&p.distanceKm?pace(secs(p.targetTime)/Number(p.distanceKm))+'/km':'niet beschikbaar',
    performance:observed?'Garmin-tempo en hartslag uit meerdere trainingen.':'Onvoldoende vergelijkbare trainingsdata voor een persoonlijk tempo.',feedback:a.source},
   text,source,schemaPace,schemaText:schemaPace?.label||'',
-  reliability:observed?evidence.confidence:a.count>=2?'laag':'onvoldoende',
-  note:'Doeltempo, schematempo en persoonlijk advies zijn verschillend. Een persoonlijk tempo wordt alleen getoond wanneer de gegevens dit ondersteunen.'};
+  reliability:source.startsWith('Fallback:')?'voorlopig':observed?evidence.confidence:a.count>=2?'laag':'onvoldoende',
+  note:source.startsWith('Fallback:')?'Dit richttempo is een fallback, niet een uit Garmin bewezen persoonlijk prestatietempo. Het schematempo is aangepast met alleen de beschikbare evaluaties. Eén slechte dag verandert het advies niet.':'Doeltempo, schematempo en persoonlijk advies zijn verschillend.'};
 }
 
 function phase(w,total){const r=w/total;if(r<=.25)return'Basis';if(r<=.67)return'Opbouw';if(r<=.9)return'Piek';return'Taper'}
