@@ -67,7 +67,12 @@
 
   function intervalDistanceMeters(title){const t=String(title||'').toLowerCase().replace(',','.');let m=t.match(/x\s*(\d+(?:\.\d+)?)\s*km/);if(m)return Number(m[1])*1000;m=t.match(/x\s*(\d+)\s*m\b/);return m?Number(m[1]):0}function intervalFraction(title){const m=intervalDistanceMeters(title);if(!m)return .985;if(m<=400)return 1.08;if(m<=800)return 1.01;if(m<=1200)return .985;if(m<=2000)return .94;return .90}
   function paceRange(distanceKm, goalTime, runType, week, workoutTitle) {
-    const vdot = vdotFromGoal(distanceKm, goalTime);
+    const targetVdot=vdotFromGoal(distanceKm,goalTime);
+    const current=global.RTYGPlanEngine?.performance?.();
+    const estimate=current?.available?Math.round(current.projected10):0;
+    const measuredVdot=estimate>0?vdotFromGoal(10,Math.floor(estimate/60)+':'+String(estimate%60).padStart(2,'0')):NaN;
+    const progress=Math.max(0,Math.min(1,(week-1)/Math.max(1,GOAL_MATRIX[distanceKm].weeks-1)));
+    const vdot=Number.isFinite(measuredVdot)&&measuredVdot>10?measuredVdot+(targetVdot-measuredVdot)*Math.min(.35,progress*.35):targetVdot;
     const racePace = parseTime(goalTime) / distanceKm;
     const taper = week === GOAL_MATRIX[distanceKm].weeks;
     let center;
@@ -80,7 +85,7 @@
       slow: Math.round(center + 3),
       label: `${formatPace(center - 3).replace('/km','')}-${formatPace(center + 3)}`,
       vdot: Math.round(vdot * 10) / 10,
-      method: 'daniels-gilbert-goal-v1'
+      method: Number.isFinite(measuredVdot)?'daniels-profile-conservative-v1':'daniels-gilbert-goal-v1'
     };
   }
 

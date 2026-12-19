@@ -12,11 +12,43 @@ function profile(){return window.RTS40State?.get?.().profile||{}}
 function goal(p=profile()){if(p.goalKey&&GOALS[p.goalKey])return p.goalKey;if(p.goalType==='fitness')return'fitness';if(p.terrain==='trail'&&p.distanceKm>=70)return'ultra';if(p.terrain==='trail'&&p.distanceKm>=42)return'trail50';if(p.distanceKm>=40)return'marathon';if(p.distanceKm>=18)return'half';if(p.distanceKm>=8)return p.goalType==='time'?'tenK':'tenKFinish';if(p.distanceKm>0)return p.goalType==='time'?'fiveK':'first5k';return'fitness'}
 function secs(v){const a=String(v||'').split(':').map(Number);return a.length===3?a[0]*3600+a[1]*60+a[2]:a.length===2?a[0]*60+a[1]:0}
 function pace(s){s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
-function currentPace(p=profile()){if(p.recentRaceTime&&p.recentRaceDistance)return secs(p.recentRaceTime)/p.recentRaceDistance;if(p.pr10k)return secs(p.pr10k)/10;if(p.targetTime&&p.distanceKm)return secs(p.targetTime)/p.distanceKm;return 360}
+// Accepted profile performances only. Segment bests are treated as provisional, not race PBs.
+const PERFORMANCE_DISTANCES={pr1k:1,prMile:1.609344,pr3k:3,pr5k:5,pr10k:10,prHalf:21.0975,prMarathon:42.195};
+function performance(p=profile()){
+ const observations=[];
+ for(const [key,km] of Object.entries(PERFORMANCE_DISTANCES)){
+  const t=secs(p[key]);if(t>0&&t/km>=125&&t/km<=1200){
+   const projected10=t*Math.pow(10/km,1.06);
+   observations.push({key,km,time:t,projected10,weight:km<2?.35:km<5?.7:km>21? .65:1});
+  }
+ }
+ if(!observations.length)return {available:false,confidence:'none',observations:[],pace10:null};
+ // Robust weighted median limits a single unusually fast or slow Garmin segment.
+ const sorted=observations.slice().sort((a,b)=>a.projected10-b.projected10);
+ const total=sorted.reduce((v,x)=>v+x.weight,0);let sum=0,median=sorted.at(-1).projected10;
+ for(const x of sorted){sum+=x.weight;if(sum>=total/2){median=x.projected10;break}}
+ const accepted=sorted.filter(x=>Math.abs(x.projected10/median-1)<=.18);
+ const weight=accepted.reduce((v,x)=>v+x.weight,0);
+ const estimate=accepted.reduce((v,x)=>v+x.projected10*x.weight,0)/weight;
+ const range=sorted.at(-1).projected10/sorted[0].projected10-1;
+ return {available:true,confidence:accepted.length>=2&&range<.12?'medium':'low',observations,pace10:estimate/10,projected10:estimate,excluded:sorted.length-accepted.length};
+}
+function loadCapacity(p=profile(),week=1){
+ const base=Number(p.currentKm),longest=Number(p.longestKm),frequency=Number(p.runsPerWeek);
+ if(!(base>0))return {available:false,weeklyKm:null,longKm:null,reason:'Geen betrouwbare weekomvang ingevuld'};
+ const w=Math.max(1,Math.min(30,Math.floor(Number(week)||1)));
+ const recovery=w%4===0?.85:1;
+ const weekly=base*Math.pow(1.035,w-1)*recovery;
+ // Long run stays proportional to weekly volume, and cannot leap beyond recent experience.
+ const longBase=longest>0?Math.min(longest,base*.45):base*.3;
+ const longKm=Math.min(weekly*.4,longBase*Math.pow(1.04,w-1)*recovery);
+ return {available:true,weeklyKm:+weekly.toFixed(1),longKm:+Math.max(2,longKm).toFixed(1),frequency:frequency||null,reason:'Voorzichtige opbouw op basis van opgegeven weekomvang'};
+}
+function currentPace(p=profile()){if(p.recentRaceTime&&p.recentRaceDistance)return secs(p.recentRaceTime)/p.recentRaceDistance;const estimate=performance(p);if(estimate.available)return estimate.pace10;if(p.pr10k)return secs(p.pr10k)/10;if(p.targetTime&&p.distanceKm)return secs(p.targetTime)/p.distanceKm;return 360}
 function goalPace(p=profile()){return p.targetTime&&p.distanceKm?secs(p.targetTime)/p.distanceKm:currentPace(p)}
 function vdot(distanceKm,timeSec){const t=timeSec/60,v=distanceKm*1000/t,vo2=-4.60+.182258*v+.000104*v*v,f=.8+.1894393*Math.exp(-.012778*t)+.2989558*Math.exp(-.1932605*t);return vo2/f}
 function velocity(vo2){return(-.182258+Math.sqrt(.182258**2-4*.000104*(-4.60-vo2)))/(2*.000104)}
-function zonePace(zone,p=profile()){const cp=currentPace(p),vd=vdot(p.recentRaceDistance||10,secs(p.recentRaceTime||p.pr10k)||cp*10),fraction={E:.68,M:.82,T:.88,I:1,R:1.08}[zone]||.88;const calc=vd>15?60000/velocity(vd*fraction):cp+({E:75,M:35,T:15,I:-10,R:-25}[zone]||0);const target=goalPace(p)+({E:75,M:35,T:10,I:-5,R:-20}[zone]||0);return calc*.7+target*.3}
+function zonePace(zone,p=profile()){const cp=currentPace(p),vd=vdot(p.recentRaceDistance||10,secs(p.recentRaceTime||p.pr10k)||cp*10),fraction={E:.68,M:.82,T:.88,I:1,R:1.08}[zone]||.88;const calc=vd>15?60000/velocity(vd*fraction):cp+({E:75,M:35,T:15,I:-10,R:-25}[zone]||0);const target=goalPace(p)+({E:75,M:35,T:10,I:-5,R:-20}[zone]||0);return performance(p).available?calc*.9+target*.1:calc*.7+target*.3}
 function feedback(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith('tempo-feedback-'))continue;try{const x=JSON.parse(localStorage.getItem(k));if(x?.saved&&x?.rating)out.push(x)}catch{}}return out.sort((a,b)=>String(a.savedAt||'').localeCompare(String(b.savedAt||'')))}
 function adaptive(zone,runType){
  const type=runType||(zone==='I'||zone==='R'?'interval':'tempo');
@@ -97,5 +129,5 @@ function install(){
  model.engine={goal,workout,advice,goals:GOALS};
 }
 
-window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install};install();
+window.RTYGPlanEngine={GOALS,goal,workout,advice,inferZone,phase,adaptive,install,performance,loadCapacity,currentPace,zonePace};install();
 })();
