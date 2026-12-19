@@ -83,7 +83,7 @@ function advice(label,week,explicitType){
    if(interval?.available){
      text=interval.fast+'–'+interval.slow+'/km (vergelijkbare Garmin-intervallen)';
      source=interval.source+'; betrouwbaarheid '+interval.confidence+'. '+a.source;
-   }else if(schemaPace&&a.count>=2){
+   }else if(schemaPace&&a.count>=2&&a.seconds!==0){
      const fast=Number(schemaPace.fastSecondsPerKm),slow=Number(schemaPace.slowSecondsPerKm);
      if(Number.isFinite(fast)&&Number.isFinite(slow))text=pace(fast+a.seconds)+'–'+pace(slow+a.seconds)+'/km (schema + evaluaties)';
      source=a.source;
@@ -92,7 +92,7 @@ function advice(label,week,explicitType){
    // Existing evaluations remain relevant; do not turn one PR or a target time
    // into a falsely precise personal training pace.
    source=a.source;
-   if(schemaPace&&a.count>=2){
+   if(schemaPace&&a.count>=2&&a.seconds!==0){
      const fast=Number(schemaPace.fastSecondsPerKm),slow=Number(schemaPace.slowSecondsPerKm);
      if(Number.isFinite(fast)&&Number.isFinite(slow)){
        text=pace(fast+a.seconds)+'–'+pace(slow+a.seconds)+'/km (schema + evaluaties)';

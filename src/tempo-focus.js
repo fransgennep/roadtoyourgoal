@@ -5,7 +5,7 @@ const TEMPO_ALTS=[['20 minuten tempoloop','20 minuten aaneengesloten op comforta
 const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}},set=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const week=()=>Number(document.querySelector('.weekSelect')?.value)||1,active=()=>[...document.querySelectorAll('.weekDay')].findIndex(x=>x.classList.contains('active')),schedule=()=>RTS40ProfilePlan?.schedule?.()||Array.from({length:7},()=>[]),tempoOrigins=()=>schedule().map((x,d)=>x.includes('tempoloop')||x.includes('interval')?d:-1).filter(d=>d>=0),moveKey=(w,o)=>MOVE+w+'.'+o,altKey=(w,o)=>ALT+w+'.'+o,feedbackKey=(w,o)=>`tempo-feedback-${w}-${o}`;
 function dateFor(w,d){const p=RTS40State?.get?.().profile;if(!p?.startDate)return null;const x=new Date(p.startDate+'T12:00:00');x.setDate(x.getDate()-((x.getDay()+6)%7)+(w-1)*7+d);x.setHours(0,0,0,0);return x}function today(){const x=new Date();x.setHours(0,0,0,0);return x}
-function qualityType(o){return(schedule()[o]||[]).includes('interval')?'interval':'tempo'}function tempoLabel(w,o){const rt=qualityType(o),alt=get(altKey(w,o));if(rt==='tempo'&&alt?.chosen){const label=alternativeWithPace(alt.index,o)?.title,a=window.RTYGPlanEngine?.advice(label,w,rt);return a?`${label.replace(/ @ .*\/km$/,'')} @ ${a.text}`:label}const item=window.RTYGPlanEngine?.workout?.(w,rt);return item?.label||(rt==='interval'?'Intervaltraining':'Tempoloop')}
+function qualityType(o){return(schedule()[o]||[]).includes('interval')?'interval':'tempo'}function tempoLabel(w,o){const rt=qualityType(o),alt=get(altKey(w,o));if(rt==='tempo'&&alt?.chosen){const label=alternativeWithPace(alt.index,o)?.title,a=window.RTYGPlanEngine?.advice(label,w,rt);return label?label.replace(/\s*@.*$/,''): 'Tempotraining'}const item=window.RTYGPlanEngine?.workout?.(w,rt);return item?.label||(rt==='interval'?'Intervaltraining':'Tempoloop')}
 function completionKey(w,o){return `act-${w}-${o}-0`}
 function effectiveDay(w,o){return get(moveKey(w,o))?.target??o}
 function tempoContext(w,d){for(const o of tempoOrigins()){if(effectiveDay(w,o)===d)return{origin:o,target:d,move:get(moveKey(w,o))}}return null}function meaningful(d){return(schedule()[d]||[]).some(x=>x&&x!=='rust')}function icon(c){return({kracht_leg_core:'🏋️',kracht_chest_arm:'🏋️',duurloop:'🏃',tempoloop:'🏃💨',interval:'⚡🏃',plyometrisch:'🤸',wandelen:'🚶',fietsen:'🚴',anders:'🏅',rust:'🛏️'})[c]||'📅'}
@@ -42,13 +42,22 @@ function alternativePool(origin){
 function alternativeWithPace(index,origin){const pool=alternativePool(origin);return pool.length?pool[index%pool.length]:null}
 function paceExplanation(w,o,label){
  const a=window.RTYGPlanEngine?.advice?.(label,w,qualityType(o));if(!a)return '';
- const info=a.explanation||{},goal=info.goalPace||'',performance=info.performance||'',feedback=info.feedback||'';
+ const info=a.explanation||{},goal=info.goalPace||'niet ingesteld';
+ const hasPersonal=Boolean(a.text&&a.text.trim());
+ const personal=hasPersonal?esc(a.text):'Nog niet berekend uit vergelijkbare Garmin-intervallen of voldoende evaluaties.';
+ const schema=a.schemaText?esc(a.schemaText):'niet beschikbaar';
+ const source=esc(a.source||'Geen onderbouwende bron beschikbaar');
+ const correction=Number.isFinite(a.correction)?Math.round(a.correction):0;
+ const reason=esc(a.note||'Een enkele training verandert je tempo niet automatisch.');
  return `<details class="tf-pace-why"><summary>Hoe is mijn tempo berekend?</summary>
- <p><b>Volg ${esc(a.text)}.</b> Dit is jouw persoonlijke richttempo in minuten per kilometer. Het schematempo (${esc(a.schemaText||'niet beschikbaar')}) is alleen een referentie en is niet het tempo dat je moet aanhouden.</p>
- <p>Doeltempo: ${esc(goal)}. ${esc(performance)} De berekening combineert een prestatie-indicatie (70%) met een doelgerichte tempo-indicatie (30%), passend bij de trainingszone. Het basistempo voor deze training is ${esc(pace(a.base))}/km.</p>
- <p>${esc(feedback)} De huidige feedbackcorrectie is ${a.correction>0?'+':''}${Math.round(a.correction)} seconden per kilometer. Een positieve correctie betekent rustiger lopen.</p>
- <p>De tempozone hangt af van de gekozen interval- of tempovorm. De referentie uit het basisschema wordt apart berekend en kan daarom afwijken.</p></details>`;
+ <p><b>Doeltempo:</b> ${esc(goal)}. Dit is je ambitie, niet automatisch je trainingstempo.</p>
+ <p><b>Schematempo:</b> ${schema}. Dit is het oorspronkelijke tempo voor deze trainingsvorm.</p>
+ <p><b>Persoonlijk richttempo:</b> ${personal}</p>
+ <p><b>Gebruikte gegevens:</b> ${source}.</p>
+ <p><b>Evaluaties:</b> ${esc(info.feedback||'Nog geen relevante evaluaties')}. Correctie: ${correction>0?'+':''}${correction} seconden/km (positief is langzamer).</p>
+ <p>${reason}</p></details>`;
 }
+
 function blue(w,o){const v=get(altKey(w,o)),pool=alternativePool(o),item=v?alternativeWithPace(v.index,o):null,type=qualityType(o),noun=type==='interval'?'intervaltraining':'tempotraining';
  const ratio=item?.loadRatio,minutes=item?.workMinutes;
  return `<section class="tf-sub tf-blue"><h4>Andere ${noun}</h4><p class="tf-altIntro">De hoofdactiviteit wordt voor je gepland. Alleen bibliotheektrainingen met een vergelijkbare actieve looptijd (75–125%) worden voorgesteld.</p>
@@ -120,7 +129,7 @@ function ensurePrimaryQualityActivity(w,d,ctx,card){
  if(!quality){quality=document.createElement('label');quality.className='activity tf-primaryQualityActivity';(card.querySelector('.motivation')||card.querySelector('.dayhead')||card).after(quality)}
  quality.classList.add('tf-primaryQualityActivity');
  const key=completionKey(w,o),done=get(key)===true;
- const cleanLabel=String(label||'').replace(/\s*@\s*(?:undefined|null|NaN)?\s*$/i,'').trim();
+ const cleanLabel=String(label||'').replace(/\s*@.*$/i,'').trim();
  const personal=typeof a?.text==='string'&&a.text.trim()?a.text.trim():'';
  const schema=typeof a?.schemaText==='string'&&a.schemaText.trim()?a.schemaText.trim():'';
  const paceDetails=personal
