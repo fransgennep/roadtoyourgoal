@@ -16,25 +16,6 @@ function weekForToday(){
 function extraIcon(x){const t=String(x?.libraryType||x?.category||x?.name||'').toLowerCase();return /kracht/.test(t)?'🏋️':/plyometr/.test(t)?'⚡':/thuisvideo|video/.test(t)?'🎬':/thuis/.test(t)?'🏠':/wandel/.test(t)?'🚶':/fiets/.test(t)?'🚴':/interval/.test(t)?'🏃':/tempo|duurloop|hardlop/.test(t)?'🏃':'🏅'}
 function selectedCategory(w,d){try{const saved=JSON.parse(localStorage.getItem('rtyg.swap.category.'+w+'.'+d)||'null');return saved?.type||null}catch{return null}}
 function categoryIcon(w,d,acts){const chosen=selectedCategory(w,d);if(chosen){return ({kracht:'🏋️',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',wandelen:'🚶',fietsen:'🚴',plyometrisch:'⚡',thuisvideo:'🎬',thuis:'🏠',rust:'💤'})[chosen]||'🏅'}if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0])){const x=newActivities(w,d);return x.length?extraIcon(x[0]):'💤'}const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',thuisvideo:'🎬',thuis:'🏠'})[cat]||'🏅'}
-function parseExerciseItems(detail){
- const parts=String(detail||'').split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean);
- const result=[];
- const dose=/^(?:\d+\s*[×xX]\s*\d|\d+\s*(?:sets?|herhalingen|reps?)\b|\d+\s*(?:sec|min)\b)/i;
- for(const part of parts){
-   if(dose.test(part)&&result.length){result[result.length-1]+=' · '+part;}
-   else result.push(part);
- }
- return result;
-}
-function exerciseGrid(detail){
- const items=parseExerciseItems(detail);
- if(!items.length)return '';
- const more=items.length>4;
- const shown=items.slice(0,more?3:4);
- const cells=shown.map(item=>{const name=item.split(/\s+·\s+/)[0].trim();return `<span class="rtyg-exercise-chip" title="${safe(item)}">${safe(name)}</span>`;});
- if(more)cells.push(`<span class="rtyg-exercise-more" title="${safe(items.slice(3).join(' · '))}">+${items.length-3} oefeningen</span>`);
- return `<span class="rtyg-exercise-grid" aria-label="${safe(items.join(', '))}">${cells.join('')}</span>`;
-}
 function shortDetail(text){return String(text||'').replace(/\s*[·|]\s*/g,' · ').slice(0,105)}
 function missed(w,d,acts){const active=acts?.some(x=>x&&!/^(rust|geen activiteit)/i.test(x));if(!active)return false;if(dayDone(w,d))return false;const date=dateFor(w,d);if(!date)return false;date.setHours(0,0,0,0);const now=new Date();now.setHours(0,0,0,0);return date<now}
 
@@ -91,7 +72,7 @@ function renderToday(){const host=document.getElementById('rtyg-today');if(!host
  <article class="rtyg-focus"><span class="rtyg-eyebrow">GEPLANDE WORKOUT · ${safe(DAYS[d])} ${safe(dayLabel(weekForToday(),d))}</span><h3>${activity?safe(activity):'Geen activiteit gepland'}</h3><p>${activity?(dayDone(currentWeek,d)?'✅ Afgerond. Goed gedaan!':'Bekijk je training en registreer je resultaat.'):'Een dag zonder geplande training hoort er ook bij.'}</p>${activity?'<span class="rtyg-focus-open">Tik om training te bekijken ›</span>':''}</article>
  <article class="rtyg-compact-rewards"><div><span class="rtyg-eyebrow">JOUW VOORTGANG</span><h3>${safe(level?.icon||'🌱')} Level ${levelNo}: ${safe(level?.name||'Beginner')}</h3><p>⭐ ${rewards.xp} XP ${next?'· Nog '+(next.xp-rewards.xp)+' XP tot '+safe(next.name):'· Hoogste level!'}</p></div><button id="rtyg-open-rewards">🏆 Mijn prestaties</button><div class="rtyg-mini-progress"><span style="width:${progress}%"></span></div></article>
  <article class="rtyg-week"><div class="rtyg-week-heading"><div><span class="rtyg-eyebrow">MIJN WEEK · WEEK ${w}</span><h3>${done} van ${total} activiteiten afgerond</h3></div><div class="rtyg-week-controls"><button id="rtyg-prev-week" ${w<=1?'disabled':''}>‹ Vorige week</button><button id="rtyg-next-week" ${w>=Math.max(1,Number(profile().weeks)||12)?'disabled':''}>Volgende week ›</button></div></div>
- <div class="rtyg-week-grid">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const empty=!acts.length;const rest=!empty&&/^(rust|geen activiteit)/i.test(acts[0]);return `<button class="${i===d?'current':''}" data-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}, ${empty?'geen activiteit':rest?'rust':safe(acts[0])}"><b>${name}</b><small class="rtyg-day-date">${safe(dayLabel(w,i))}</small><span>${categoryIcon(w,i,acts)}</span><small>${empty?'Geen activiteit':rest?'Rust':dayDone(w,i)?'Klaar':daySkipped(w,i)?'SKIP':'Gepland'}</small></button>`}).join('')}</div><button id="rtyg-add-activity" class="rtyg-add-activity">＋ Activiteit toevoegen</button></article> <article class="rtyg-week-details"><div class="rtyg-week-heading"><div><span class="rtyg-eyebrow">DEZE WEEK</span><h3>Mijn weekplanning</h3></div><div class="rtyg-week-controls"><button type="button" data-plan-prev ${w<=1?'disabled':''}>‹ Vorige week</button><button type="button" data-plan-next ${w>=Math.max(1,Number(profile().weeks)||12)?'disabled':''}>Volgende week ›</button></div></div><div class="rtyg-week-detail-list rtyg-week-table" role="list">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const extras=window.RTYGWeekExerciseDetails?.(w,i)||[];const added=newActivities(w,i);const rest=!acts.length||/^(rust|geen activiteit)/i.test(acts[0]);const promoted=rest&&added.length>0;const summary=weekTrainingSummary(w,i,acts,extras);const isToday=w===weekForToday()&&i===todayIndex();const restOnly=rest&&!promoted;const restDate=dateFor(w,i);const nowDate=new Date();nowDate.setHours(0,0,0,0);if(restDate)restDate.setHours(0,0,0,0);const legacySkip=false;const done=!legacySkip&&!restOnly&&(dayDone(w,i)||added.some(x=>x.completed===true));const status=done?'✓':legacySkip||missed(w,i,acts)?'✕':'';const exercise=/^(Kracht|Plyometrisch)$/.test(summary.title)&&!!summary.detail;const description=shortDetail(summary.detail||'');return `<button type="button" role="listitem" class="rtyg-week-detail-row rtyg-clean-row ${exercise?'rtyg-exercise-row':''} ${isToday?'rtyg-detail-today':''}" data-detail-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}: ${safe(summary.title)}${status?' '+(done?'afgerond':'gemist'):''}"><span class="rtyg-clean-date"><b>${name}</b><small>${safe(dayLabel(w,i))}</small></span><span class="rtyg-clean-activity"><strong>${safe(summary.title)}</strong>${exercise?exerciseGrid(summary.detail):description?`<small title="${safe(summary.detail)}">${safe(description)}</small>`:''}</span><span class="rtyg-clean-type" aria-hidden="true">${categoryIcon(w,i,acts)}</span><span class="rtyg-clean-status ${done?'is-done':status?'is-missed':''}" aria-label="${done?'Afgerond':status?'Gemist':'Geen status'}">${status}</span></button>`}).join('')}</div></article>
+ <div class="rtyg-week-grid">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const empty=!acts.length;const rest=!empty&&/^(rust|geen activiteit)/i.test(acts[0]);return `<button class="${i===d?'current':''}" data-day="${i}" aria-label="${name} ${safe(dayLabel(w,i))}, ${empty?'geen activiteit':rest?'rust':safe(acts[0])}"><b>${name}</b><small class="rtyg-day-date">${safe(dayLabel(w,i))}</small><span>${categoryIcon(w,i,acts)}</span><small>${empty?'Geen activiteit':rest?'Rust':dayDone(w,i)?'Klaar':daySkipped(w,i)?'SKIP':'Gepland'}</small></button>`}).join('')}</div><button id="rtyg-add-activity" class="rtyg-add-activity">＋ Activiteit toevoegen</button></article> <article class="rtyg-week-details"><div class="rtyg-week-heading"><div><span class="rtyg-eyebrow">DEZE WEEK</span><h3>Mijn weekplanning</h3></div><div class="rtyg-week-controls"><button type="button" data-plan-prev ${w<=1?'disabled':''}>‹ Vorige week</button><button type="button" data-plan-next ${w>=Math.max(1,Number(profile().weeks)||12)?'disabled':''}>Volgende week ›</button></div></div><div class="rtyg-week-detail-list rtyg-week-table" role="list">${DAYS.map((name,i)=>{const acts=schedule[i]||[];const extras=window.RTYGWeekExerciseDetails?.(w,i)||[];const added=newActivities(w,i);const rest=!acts.length||/^(rust|geen activiteit)/i.test(acts[0]);const promoted=rest&&added.length>0;const summary=weekTrainingSummary(w,i,acts,extras);const isToday=w===weekForToday()&&i===todayIndex();const restOnly=rest&&!promoted;const restDate=dateFor(w,i);const nowDate=new Date();nowDate.setHours(0,0,0,0);if(restDate)restDate.setHours(0,0,0,0);const legacySkip=false;const done=!legacySkip&&!restOnly&&(dayDone(w,i)||added.some(x=>x.completed===true));const hcMonday=i===0?dateFor(w,0):null;const hcKey=hcMonday?hcMonday.getFullYear()+'-'+String(hcMonday.getMonth()+1).padStart(2,'0')+'-'+String(hcMonday.getDate()).padStart(2,'0'):'';const hcDone=hcKey&&window.RTYGWeeklyHealthcheck?.completed(hcKey);const status=i===0?(hcDone?'✓':''):done?'✓':legacySkip||missed(w,i,acts)?'✕':'';const description=shortDetail(summary.detail||'');return `<button type="button" role="listitem" class="rtyg-week-detail-row rtyg-clean-row ${isToday?'rtyg-detail-today':''}" data-detail-day="${i}" ${i===0?`data-health-monday="${hcKey}"`:""} aria-label="${name} ${safe(dayLabel(w,i))}: ${safe(summary.title)}${status?' '+(done?'afgerond':'gemist'):''}"><span class="rtyg-clean-date"><b>${name}</b><small>${safe(dayLabel(w,i))}</small></span><span class="rtyg-clean-activity"><strong>${safe(summary.title)}</strong>${i===0?`<span class="rtyg-hc-status ${hcDone?'done':'open'}">${hcDone?'✓ Healthcheck klaar':'● Healthcheck open'}</span>`:''}${description?`<small title="${safe(summary.detail)}">${safe(description)}</small>`:''}</span><span class="rtyg-clean-type" aria-hidden="true">${categoryIcon(w,i,acts)}</span><span class="rtyg-clean-status ${done?'is-done':status?'is-missed':''}" aria-label="${done?'Afgerond':status?'Gemist':'Geen status'}">${status}</span></button>`}).join('')}</div></article>
 `;
  host.querySelector('#rtyg-open-nutrition')?.addEventListener('click',()=>{const day=selectedDay;const week=w;foodWeek.value=week;foodDay.value=day;renderFood();switchPage('food');document.getElementById('rtyg-food-back')?.remove();const back=document.createElement('button');back.id='rtyg-food-back';back.type='button';back.textContent='‹ Terug naar Mijn Week';back.onclick=()=>switchPage('week');document.getElementById('food')?.prepend(back)});
  host.querySelector('.rtyg-focus')?.addEventListener('click',()=>openDetails(d,w));
@@ -163,16 +144,67 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 .rtyg-week-table .rtyg-clean-status{font-size:20px!important;font-weight:750!important;text-align:center!important;color:transparent!important}
 .rtyg-week-table .rtyg-clean-status.is-done{color:#07845b!important}
 .rtyg-week-table .rtyg-clean-status.is-missed{color:#c73939!important}
-
- .rtyg-week-table .rtyg-exercise-row{height:65px!important;min-height:65px!important;padding-top:5px!important;padding-bottom:5px!important}
- .rtyg-week-table .rtyg-exercise-row .rtyg-clean-activity{gap:2px!important;overflow:hidden}
- .rtyg-week-table .rtyg-exercise-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:15px;gap:3px 8px;min-width:0;max-height:32px;overflow:hidden}
- .rtyg-week-table .rtyg-exercise-chip{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:5px;padding:0 5px;background:#f6f9fb;color:#526f81;font-size:10px;line-height:15px}
- .rtyg-week-table .rtyg-exercise-more{font-size:10px;line-height:15px;color:#53778b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .rtyg-week-table .rtyg-exercise-row:has(.rtyg-clean-activity strong:first-child) .rtyg-exercise-chip{box-sizing:border-box}
- .rtyg-week-table .rtyg-exercise-row .rtyg-clean-activity strong{line-height:16px!important}
- @media(max-width:380px){.rtyg-week-table .rtyg-exercise-grid{gap:2px 3px}.rtyg-week-table .rtyg-exercise-chip{padding:0 2px;font-size:9px}}
 @media(max-width:380px){.rtyg-week-table .rtyg-clean-row{grid-template-columns:53px minmax(0,1fr) 23px 19px!important;gap:6px!important;padding:9px 8px!important}}
 `;document.head.append(style)})();
 
 (()=>{const st=document.createElement("style");st.textContent="#trainingDays .rtyg-missed-badge{display:none!important}";document.head.append(st)})();
+
+/* Weekly Monday healthcheck: one compact status, editable in Monday day detail. */
+(()=>{'use strict';
+ const prefix='rtyg.healthcheck.';
+ const dateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const mondayOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return dateKey(x)};
+ function records(){return window.RTS40State?.get?.()?.preferences||{}}
+ function read(monday){const x=records()[prefix+monday];return x&&typeof x==='object'?x:null}
+ function completed(monday){const x=read(monday);return !!(x&&Number.isFinite(Number(x.weightKg))&&Number(x.weightKg)>=20&&Number(x.weightKg)<=350&&x.completedAt)}
+ function save(monday,weight,vo2){const previous=records(),item={weightKg:weight,vo2max:vo2,weekOf:monday,completedAt:new Date().toISOString()};
+   window.RTS40State?.update?.('preferences',{...previous,[prefix+monday]:item});
+   // Persist via existing authenticated application state and sync, not shared browser storage.
+   window.RTS40Sync?.uploadNow?.().catch(e=>console.warn('Healthcheck synchronisatie uitgesteld',e));
+   window.dispatchEvent(new CustomEvent('rtyg:healthcheck-saved',{detail:{monday}}));
+ }
+ window.RTYGWeeklyHealthcheck={completed,read,mondayOf};
+ const style=document.createElement('style');style.textContent=`
+ .rtyg-week-table .rtyg-hc-status{display:inline-block;margin-left:9px;font-size:10px;font-weight:650;white-space:nowrap;vertical-align:middle}
+ .rtyg-week-table .rtyg-hc-status.open{color:#b76a16}.rtyg-week-table .rtyg-hc-status.done{color:#09835a}
+ #trainingDays .rtyg-hc-card{margin:10px 0;padding:12px 14px;border:1px solid #d7e5ec;border-radius:13px;background:#fff}
+ #trainingDays .rtyg-hc-card summary{cursor:pointer;font-weight:700;color:#173c50;list-style:revert}
+ #trainingDays .rtyg-hc-card .rtyg-hc-note{font-size:12px;color:#627b8d;margin:6px 0}
+ #trainingDays .rtyg-hc-card form{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+ #trainingDays .rtyg-hc-card label{font-size:12px;font-weight:650;color:#25475d}
+ #trainingDays .rtyg-hc-card input{display:block;width:100%;box-sizing:border-box;border:1px solid #c5d8e2;border-radius:8px;padding:8px;margin-top:4px;font-size:14px}
+ #trainingDays .rtyg-hc-card button{grid-column:1/-1;border:0;border-radius:9px;padding:9px 12px;background:#087d62;color:white;font-weight:700;cursor:pointer}
+ @media(max-width:380px){.rtyg-week-table .rtyg-hc-status{margin-left:4px;font-size:9px}#trainingDays .rtyg-hc-card form{grid-template-columns:1fr}}
+ `;document.head.append(style);
+ function decorate(){
+   const card=document.querySelector('#trainingDays .dayDetail[data-training-date]');
+   if(!card)return;
+   const raw=card.dataset.trainingDate;
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return;
+   const date=new Date(raw+'T12:00:00');if(date.getDay()!==1)return;
+   const monday=dateKey(date),existing=card.querySelector('.rtyg-hc-card');
+   if(existing&&existing.dataset.monday===monday)return;
+   existing?.remove();
+   const item=read(monday),done=completed(monday);
+   const details=document.createElement('details');details.className='rtyg-hc-card';details.dataset.monday=monday;
+   const summary=document.createElement('summary');summary.textContent=done?'✓ Wekelijkse healthcheck · bekijken / aanpassen':'● Wekelijkse healthcheck · invullen';
+   const note=document.createElement('p');note.className='rtyg-hc-note';note.textContent='Gewicht is verplicht; VO₂max is optioneel. Ook na maandag kun je deze week alsnog afronden.';
+   const form=document.createElement('form');
+   const weightLabel=document.createElement('label');weightLabel.textContent='Gewicht (kg) *';
+   const weight=document.createElement('input');weight.type='number';weight.required=true;weight.min='20';weight.max='350';weight.step='0.1';weight.inputMode='decimal';weight.value=item?.weightKg??'';weightLabel.append(weight);
+   const vo2Label=document.createElement('label');vo2Label.textContent='VO₂max (optioneel)';
+   const vo2=document.createElement('input');vo2.type='number';vo2.min='10';vo2.max='100';vo2.step='0.1';vo2.inputMode='decimal';vo2.value=item?.vo2max??'';vo2Label.append(vo2);
+   const button=document.createElement('button');button.type='submit';button.textContent=done?'Wijzigingen opslaan':'Healthcheck opslaan';
+   form.append(weightLabel,vo2Label,button);details.append(summary,note,form);
+   form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;
+     const w=Number(weight.value),v=vo2.value.trim()===''?null:Number(vo2.value);
+     if(!Number.isFinite(w)||w<20||w>350||(v!==null&&(!Number.isFinite(v)||v<10||v>100)))return;
+     save(monday,w,v);const row=document.querySelector('.rtyg-week-table [data-health-monday=\"'+monday+'\"]');if(row){const badge=row.querySelector('.rtyg-hc-status');if(badge){badge.className='rtyg-hc-status done';badge.textContent='✓ Healthcheck klaar';}const status=row.querySelector('.rtyg-clean-status');if(status){status.classList.remove('is-missed');status.classList.add('is-done');status.textContent='✓';status.setAttribute('aria-label','Healthcheck voltooid');}}summary.textContent='✓ Wekelijkse healthcheck · bekijken / aanpassen';button.textContent='Wijzigingen opslaan';details.open=false;
+   });
+   const heading=card.querySelector('.rtyg-training-title');if(heading)heading.insertAdjacentElement('afterend',details);else card.append(details);
+ }
+ let queued=false;
+ function schedule(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;decorate()})}
+ const boot=()=>{new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});schedule()};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
