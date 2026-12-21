@@ -14,7 +14,20 @@ function player(row){const id=videoId(row.youtube_url);if(!id)return;const shade
 function videoEnabled(row){return row.active&&!!videoId(row.youtube_url)}
 const PERSONAL_VIDEOS='rtyg.personalVideos.v1';
 function personalVideos(){const v=window.RTS40State?.get?.()?.preferences?.[PERSONAL_VIDEOS];return Array.isArray(v)?v.filter(x=>x&&videoId(x.youtube_url)):[]}
-function videosFor(category){if(category!=='thuisvideo')return [];const enabled=exerciseConfig[category]?.enabled;return [...rows.filter(videoEnabled),...personalVideos()].filter(r=>!Array.isArray(enabled)||enabled.includes('video:'+r.id))}
+function videosFor(category){
+ if(category!=='thuisvideo')return [];
+ const enabled=exerciseConfig[category]?.enabled;
+ // Fail closed: no personal selection loaded means no videos are eligible.
+ // This prevents another account's/default library from entering a plan.
+ if(!Array.isArray(enabled))return [];
+ const allowed=new Set(enabled);
+ const unique=new Map();
+ for(const r of [...rows.filter(videoEnabled),...personalVideos()]){
+   const id=videoId(r.youtube_url);
+   if(id&&allowed.has('video:'+r.id)&&!unique.has(id))unique.set(id,r);
+ }
+ return [...unique.values()];
+}
 
 function renderExercises(category,w,d,count){const pool=videosFor(category);const n=Math.min(count,pool.length);if(!n)return '';return Array.from({length:n},(_,i)=>{const r=pool[((w-1)*3+d+i)%pool.length];return '<article class="exerciseGuide rtyg-video-exercise"><button type="button" class="rtyg-video-play" data-rtyg-video="'+escape(r.id)+'"><img class="rtyg-video-thumb" src="https://img.youtube.com/vi/'+videoId(r.youtube_url)+'/hqdefault.jpg" alt="Thumbnail '+escape(r.title)+'"><span>▶</span></button><div class="exerciseGuideBody"><h4>'+escape(r.title)+'</h4></div></article>'}).join('')}
 function renderSection(){return ''}
@@ -41,9 +54,9 @@ async function loadExerciseConfig(){
   return false;
  }
 }
-let variantHydrationPromise=null;
+let variantHydrationPromise=null;let hydratedUserId=null;
 async function ensureActivityVariantsReady(){
- if(variantHydrationPromise)return variantHydrationPromise;
+ const activeId=await currentUserId();if(hydratedUserId!==activeId){variantHydrationPromise=null;hydratedUserId=activeId;exerciseConfig={};customExercises=[];}if(variantHydrationPromise)return variantHydrationPromise;
  variantHydrationPromise=(async()=>{
   const loaded=await loadExerciseConfig();
   if(!loaded)throw new Error(exerciseSettingsLoadError||'Persoonlijke instellingen konden niet worden geladen.');
