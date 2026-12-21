@@ -31,7 +31,7 @@ function exerciseGrid(detail){
  if(!items.length)return '';
  const more=items.length>4;
  const shown=items.slice(0,more?3:4);
- const cells=shown.map(item=>`<span class="rtyg-exercise-chip" title="${safe(item)}">${safe(item)}</span>`);
+ const cells=shown.map(item=>{const name=item.split(/\s+·\s+/)[0].trim();return `<span class="rtyg-exercise-chip" title="${safe(item)}">${safe(name)}</span>`;});
  if(more)cells.push(`<span class="rtyg-exercise-more" title="${safe(items.slice(3).join(' · '))}">+${items.length-3} oefeningen</span>`);
  return `<span class="rtyg-exercise-grid" aria-label="${safe(items.join(', '))}">${cells.join('')}</span>`;
 }
@@ -166,8 +166,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
  .rtyg-week-table .rtyg-exercise-row{height:65px!important;min-height:65px!important;padding-top:5px!important;padding-bottom:5px!important}
  .rtyg-week-table .rtyg-exercise-row .rtyg-clean-activity{gap:2px!important;overflow:hidden}
- .rtyg-week-table .rtyg-exercise-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:15px;gap:2px 5px;min-width:0;max-height:32px;overflow:hidden}
- .rtyg-week-table .rtyg-exercise-chip{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:0 4px;background:#eef6fa;color:#527187;font-size:10px;line-height:15px}
+ .rtyg-week-table .rtyg-exercise-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:15px;gap:3px 8px;min-width:0;max-height:32px;overflow:hidden}
+ .rtyg-week-table .rtyg-exercise-chip{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:5px;padding:0 5px;background:#f6f9fb;color:#526f81;font-size:10px;line-height:15px}
  .rtyg-week-table .rtyg-exercise-more{font-size:10px;line-height:15px;color:#53778b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .rtyg-week-table .rtyg-exercise-row:has(.rtyg-clean-activity strong:first-child) .rtyg-exercise-chip{box-sizing:border-box}
  .rtyg-week-table .rtyg-exercise-row .rtyg-clean-activity strong{line-height:16px!important}
