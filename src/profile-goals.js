@@ -176,15 +176,22 @@ function repairVideoDays(w,days,p){
       </form>
     </div>`;
     document.body.appendChild(m); var f=document.getElementById('pgForm');if(fromSchemaMenu){
-      m.querySelector('h2').textContent='Schema genereren';
-      // Keep form controls present so the existing generator can read profile settings.
-      // Only the two regeneration options and actions are visible in this mode.
+      const existing=!!window.RTS40State?.get?.()?.trainingPlan?.generatedAt;
+      m.querySelector('h2').textContent=existing?'Schema beheren':'Schema maken';
       [...f.children].forEach(el=>{if(!el.classList.contains('pg-actions')&&!el.classList.contains('pg-regenerate')&&el.id!=='pgStatus')el.style.display='none'});
-      m.querySelector('.pg-regenerate').style.display='block';
-      const options=m.querySelector('.pg-regenerate');
-      options.querySelector('label:has(input[value="all"])').innerHTML='<input type="radio" name="regenerateMode" value="all"> Hele schema opnieuw genereren (<strong>Reset alle data</strong>)';
-      const desc=options.querySelector('p');
-      if(desc)desc.remove();
+      const options=m.querySelector('.pg-regenerate');options.style.display='block';
+      options.querySelector('legend').textContent=existing?'Kies een actie':'Nieuw trainingsschema';
+      options.querySelectorAll('label,p').forEach(x=>x.remove());
+      const choices=existing?[
+        ['future','Maak nieuw schema vanaf vandaag'],
+        ['all','Maak nieuw schema en reset alle data'],
+        ['reset','Reset alle data']
+      ]:[['create','Creëer schema']];
+      for(const [value,text] of choices){
+        const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='regenerateMode';input.value=value;input.checked=value===choices[0][0];
+        label.append(input,document.createTextNode(' '+text));options.append(label);
+      }
+      f.querySelector('.pg-actions .primary').textContent=existing?'Toepassen':'Schema maken';
     }else{m.querySelector('.pg-regenerate').style.display='none'}
 
     ['raceTitle','pr10k','startDate','goalType','distanceKm','targetTime','weeks','currentKm','longestKm'].forEach(function(k){f.elements[k].value=p[k]??''});
@@ -226,7 +233,13 @@ function repairVideoDays(w,days,p){
         window.dispatchEvent(new Event('rtyg:menu-settings-changed'));
         close();return;
       }
-var overlay=showGenerationProgress();try{const previous=load();generationStep('Profiel controleren…',15);await new Promise(function(r){setTimeout(r,140)});var o=Object.fromEntries(new FormData(f)),st=document.getElementById('pgStatus');if(!o.goalType||!o.startDate||!o.weeks){st.textContent='Vul eerst je trainingsdoel, startdatum en aantal weken in.';overlay.remove();return}if(o.goalType!=='fitness'&&Number(o.distanceKm)<=0){st.textContent='Vul een geldige afstand in.';return}var selected=DAYS.map(function(_,i){return[o['a'+i]].filter(Boolean)}).flat();var ruleError=window.RTYGRequirements?.validate(o.goalType,selected);if(ruleError){st.textContent=ruleError;return}if(o.goalType==='time'){var gv=window.SchemaPaceEngine?SchemaPaceEngine.validateGoal(Number(o.distanceKm),o.targetTime):{ok:false,message:'Schema-engine niet geladen.'};if(!gv.ok){st.textContent=gv.message;return}o.weeks=String(gv.weeks);}if(o.pr10k&&!validTime(o.pr10k,false)){st.textContent='Gebruik voor PR mm:ss.';return}var oldProfile=load(),existingPlan=window.RTS40State?.get?.().trainingPlan||{},firstGeneration=!existingPlan.generatedAt,mode=firstGeneration?'all':(fromSchemaMenu?(o.regenerateMode||'future'):'future'),keep={};if(mode==='future'){var through=currentWeek(oldProfile);for(var fw=1;fw<through;fw++)keep[fw]=plan(fw)}if(firstGeneration){keep={};localStorage.removeItem(FROZEN)}if(mode==='all'&&!firstGeneration){try{await window.RTS40Sync.resetPersonalProgress()}catch(err){st.textContent='Reset niet uitgevoerd: '+err.message;overlay.remove();return}}if(mode==='all'){const remove=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k.startsWith('act-')||k.startsWith('result-')||k.startsWith('tempo-feedback-')||k.startsWith('rtyg.tempoMove.')||k.startsWith('rtyg.tempoAlt.')||k.startsWith('run-alt-')||k.startsWith('replan-')))remove.push(k)}remove.forEach(k=>localStorage.removeItem(k));if(window.RTS40State){const state=RTS40State.get(),results={...(state.results||{})},preferences={...(state.preferences||{})};Object.keys(results).forEach(k=>{if(k.startsWith('act-')||k.startsWith('result-')||k.startsWith('tempo-feedback-'))delete results[k]});Object.keys(preferences).forEach(k=>{if(k.startsWith('rtyg.tempoMove.')||k.startsWith('rtyg.tempoAlt.')||k.startsWith('run-alt-')||k.startsWith('replan-'))delete preferences[k]});RTS40State.update('results',results);RTS40State.update('preferences',preferences)}}p={raceTitle:o.raceTitle||'RoadToYourGoal',pr10k:hasRunning()?o.pr10k:'',startDate:o.startDate,goalType:o.goalType,distanceKm:Number(o.distanceKm)||10,targetTime:o.goalType==='time'?o.targetTime:'',terrain:previous.terrain||'road',weeks:Math.max(6,Math.min(30,Number(o.weeks)||12)),currentKm:Number(o.currentKm)||0,longestKm:Number(o.longestKm)||0,schedule:DAYS.map(function(_,i){return[o['a'+i]].filter(Boolean).slice(0,1)})};generationStep('Trainingen selecteren…',55);
+var overlay=showGenerationProgress();try{const previous=load();generationStep('Profiel controleren…',15);await new Promise(function(r){setTimeout(r,140)});var o=Object.fromEntries(new FormData(f)),st=document.getElementById('pgStatus');if(!o.goalType||!o.startDate||!o.weeks){st.textContent='Vul eerst je trainingsdoel, startdatum en aantal weken in.';overlay.remove();return}if(o.goalType!=='fitness'&&Number(o.distanceKm)<=0){st.textContent='Vul een geldige afstand in.';return}var selected=DAYS.map(function(_,i){return[o['a'+i]].filter(Boolean)}).flat();var ruleError=window.RTYGRequirements?.validate(o.goalType,selected);if(ruleError){st.textContent=ruleError;return}if(o.goalType==='time'){var gv=window.SchemaPaceEngine?SchemaPaceEngine.validateGoal(Number(o.distanceKm),o.targetTime):{ok:false,message:'Schema-engine niet geladen.'};if(!gv.ok){st.textContent=gv.message;return}o.weeks=String(gv.weeks);}if(o.pr10k&&!validTime(o.pr10k,false)){st.textContent='Gebruik voor PR mm:ss.';return}var oldProfile=load(),existingPlan=window.RTS40State?.get?.().trainingPlan||{},firstGeneration=!existingPlan.generatedAt,mode=firstGeneration?'create':(fromSchemaMenu?(o.regenerateMode||'future'):'future'),keep={};
+if(mode==='reset'){
+ st.textContent='Reset zonder nieuw schema is nog niet veilig beschikbaar. Er zijn geen gegevens verwijderd.';
+ return;
+}
+if(mode==='all'&&!firstGeneration&&!window.confirm('Alle persoonlijke voortgang verwijderen en een nieuw schema maken? Dit kan niet ongedaan worden gemaakt.'))return;
+if(mode==='future'){var through=currentWeek(oldProfile);for(var fw=1;fw<through;fw++)keep[fw]=plan(fw)}if(firstGeneration){keep={};localStorage.removeItem(FROZEN)}if(mode==='all'&&!firstGeneration){try{await window.RTS40Sync.resetPersonalProgress()}catch(err){st.textContent='Reset niet uitgevoerd: '+err.message;overlay.remove();return}}if(mode==='all'){const remove=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&(k.startsWith('act-')||k.startsWith('result-')||k.startsWith('tempo-feedback-')||k.startsWith('rtyg.tempoMove.')||k.startsWith('rtyg.tempoAlt.')||k.startsWith('run-alt-')||k.startsWith('replan-')))remove.push(k)}remove.forEach(k=>localStorage.removeItem(k));if(window.RTS40State){const state=RTS40State.get(),results={...(state.results||{})},preferences={...(state.preferences||{})};Object.keys(results).forEach(k=>{if(k.startsWith('act-')||k.startsWith('result-')||k.startsWith('tempo-feedback-'))delete results[k]});Object.keys(preferences).forEach(k=>{if(k.startsWith('rtyg.tempoMove.')||k.startsWith('rtyg.tempoAlt.')||k.startsWith('run-alt-')||k.startsWith('replan-'))delete preferences[k]});RTS40State.update('results',results);RTS40State.update('preferences',preferences)}}p={raceTitle:o.raceTitle||'RoadToYourGoal',pr10k:hasRunning()?o.pr10k:'',startDate:o.startDate,goalType:o.goalType,distanceKm:Number(o.distanceKm)||10,targetTime:o.goalType==='time'?o.targetTime:'',terrain:previous.terrain||'road',weeks:Math.max(6,Math.min(30,Number(o.weeks)||12)),currentKm:Number(o.currentKm)||0,longestKm:Number(o.longestKm)||0,schedule:DAYS.map(function(_,i){return[o['a'+i]].filter(Boolean).slice(0,1)})};generationStep('Trainingen selecteren…',55);
 try{
  if(!window.RTYGActivityPreferences?.ensureReady)throw new Error('De oefeningenbibliotheek is nog niet beschikbaar.');
  await window.RTYGActivityPreferences.ensureReady();
