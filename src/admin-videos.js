@@ -1,8 +1,9 @@
 (()=>{'use strict';
-const ADMINS=new Set(['fjwhteunissen@gmail.com','test@hotmail.com','test@gmail.com']), TABLE='exercise_videos';
+const ADMINS=new Set(['fjwhteunissen@gmail.com']), TABLE='exercise_videos';
 let exerciseConfig={};let customExercises=[];let videoChoices={};const categories=Object.fromEntries(window.RTYGCategories.all().map(x=>[x.id,x.label]));
 window.RTYGExerciseSettings={videoCount:(category)=>category==='thuisvideo'?Math.max(0,Number(exerciseConfig[category]?.video_count)||0):0,count:(category,fallback)=>{if(['interval','tempoloop','duurloop','wandelen','thuisvideo','fietsen'].includes(category))return 1;if(['kracht','plyometrisch'].includes(category)){const n=Number(exerciseConfig[category]?.suggestion_count);return Number.isInteger(n)&&n>=1&&n<=12?n:3;}const raw=exerciseConfig[category]?.suggestion_count;const n=Number(raw);return raw!==null&&raw!==undefined&&Number.isInteger(n)&&n>=0?n:fallback},allowed:(category,items)=>{const enabled=exerciseConfig[category]?.enabled;if(!Array.isArray(enabled))return items;return items.filter(x=>enabled.includes(x.name))},mode:()=>exerciseConfig.media_mode||'both'};
-let rows=[], ready=false, isAdmin=false, dialog=null;
+let rows=[], ready=false, isAdmin=false, dialog=null;const globalVideoKey=r=>'video:'+r.id;
+const isNewGlobalVideo=(r,category)=>category==='thuisvideo'&&r.global===true&&!!r.created_at&&(!exerciseConfig.thuisvideo?.updated_at||Date.parse(r.created_at)>Date.parse(exerciseConfig.thuisvideo.updated_at));
 const goalTypes=['fitness','distance','time'], exerciseTypes=window.RTYGCategories.all().map(x=>x.id);let requirements={fitness:[],distance:[],time:[]};
 window.RTYGRequirements={get:(type)=>requirements[type]||[],validate:(type,selected)=>{const missing=(requirements[type]||[]).filter(t=>t!=='rust'&&!(t==='kracht'&&selected.some(s=>s==='kracht'||s==='kracht_leg_core'||s==='kracht_chest_arm'))&&!selected.includes(t));return missing.length?'Verplichte trainingen ontbreken: '+missing.join(', '):''}};
 const client=()=>window.roadToSub40Supabase?.client;
@@ -13,8 +14,9 @@ function adminChanged(){localStorage.setItem('rtyg.adminChangedAt',new Date().to
 function player(row){const id=videoId(row.youtube_url);if(!id)return;const shade=document.createElement('div');shade.className='rtyg-video-shade';const box=document.createElement('div');box.className='rtyg-video-player';const title=document.createElement('h3');title.textContent=row.title;box.append(title,button('✕ Sluiten',()=>shade.remove()));const frame=document.createElement('iframe');frame.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1';frame.title=row.title;frame.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';box.append(frame);shade.append(box);shade.addEventListener('click',e=>{if(e.target===shade)shade.remove()});document.body.append(shade)}
 function videoEnabled(row){return row.active&&!!videoId(row.youtube_url)}
 const PERSONAL_VIDEOS='rtyg.personalVideos.v1';
+function unpublishedPersonalVideos(){const globalIds=new Set(rows.map(r=>videoId(r.youtube_url)).filter(Boolean));return personalVideos().filter(r=>!globalIds.has(videoId(r.youtube_url)));}
 function personalVideos(){const v=window.RTS40State?.get?.()?.preferences?.[PERSONAL_VIDEOS];return Array.isArray(v)?v.filter(x=>x&&videoId(x.youtube_url)):[]}
-function videosFor(category){if(category!=='thuisvideo')return [];const enabled=exerciseConfig[category]?.enabled;return [...rows.filter(videoEnabled),...personalVideos()].filter(r=>!Array.isArray(enabled)||enabled.includes('video:'+r.id))}
+function videosFor(category){if(category!=='thuisvideo')return [];const enabled=exerciseConfig[category]?.enabled;return [...rows.filter(videoEnabled),...unpublishedPersonalVideos()].filter(r=>!Array.isArray(enabled)||enabled.includes('video:'+r.id)||isNewGlobalVideo(r,category))}
 
 function renderExercises(category,w,d,count){const pool=videosFor(category);const n=Math.min(count,pool.length);if(!n)return '';return Array.from({length:n},(_,i)=>{const r=pool[((w-1)*3+d+i)%pool.length];return '<article class="exerciseGuide rtyg-video-exercise"><button type="button" class="rtyg-video-play" data-rtyg-video="'+escape(r.id)+'"><img class="rtyg-video-thumb" src="https://img.youtube.com/vi/'+videoId(r.youtube_url)+'/hqdefault.jpg" alt="Thumbnail '+escape(r.title)+'"><span>▶</span></button><div class="exerciseGuideBody"><h4>'+escape(r.title)+'</h4></div></article>'}).join('')}
 function renderSection(){return ''}
@@ -30,10 +32,10 @@ async function loadExerciseConfig(){
  try{
   const uid=await currentUserId();
   const {data,error}=await client().from('user_exercise_preferences')
-    .select('category,enabled,suggestion_count,video_count').eq('user_id',uid);
+    .select('category,enabled,suggestion_count,video_count,updated_at').eq('user_id',uid);
   if(error)throw error;
   const next={};
-  for(const row of data||[]){next[row.category]={enabled:row.enabled,suggestion_count:row.suggestion_count,video_count:row.video_count}}
+  for(const row of data||[]){next[row.category]={enabled:row.enabled,suggestion_count:row.suggestion_count,video_count:row.video_count,updated_at:row.updated_at}}
   exerciseConfig=next;exerciseSettingsLoadError=null;return true;
  }catch(error){
   exerciseSettingsLoadError=error.message;
@@ -72,7 +74,7 @@ async function saveExerciseSelection(category,chosen,n){
  return data;
 }
 function refreshViews(){if(typeof window.renderTraining==='function')window.renderTraining()}
-async function load(){if(!client())return;const {data,error}=await client().from(TABLE).select('id,title,description,category,exercise_name,youtube_url,active').order('created_at',{ascending:true});if(error){console.warn('Videobibliotheek niet beschikbaar:',error.message);return}rows=data||[];ready=true;refreshViews()}
+async function load(){if(!client())return;const {data,error}=await client().from(TABLE).select('id,title,description,category,exercise_name,youtube_url,active,created_at').order('created_at',{ascending:true});if(error){console.warn('Videobibliotheek niet beschikbaar:',error.message);return}rows=(data||[]).map(r=>({...r,global:true}));ready=true;refreshViews()}
 function field(label,value='',type='text'){const wrap=document.createElement('label');wrap.className='rtyg-admin-field';wrap.textContent=label;const input=document.createElement('input');input.type=type;input.value=value??'';wrap.append(input);return [wrap,input]}
 function edit(row){const editing=!!row;const form=document.createElement('form');form.className='rtyg-admin-form';const [titleL,title]=field('Titel',row?.title);title.required=true;const [urlL,url]=field('YouTube-link',row?.youtube_url,'url');url.required=true;const cat={value:'thuisvideo'};const activeL=document.createElement('label');activeL.className='rtyg-admin-checkbox';const active=document.createElement('input');active.type='checkbox';active.checked=row?.active!==false;activeL.append(active,document.createTextNode('Actief'));const status=document.createElement('p');status.setAttribute('role','status');form.append(titleL,urlL,activeL,status,button('Annuleren',()=>renderAdmin('variations','thuisvideo')));const submit=document.createElement('button');submit.type='submit';submit.textContent='Opslaan';form.append(submit);form.addEventListener('submit',async e=>{e.preventDefault();if(!videoId(url.value)){status.textContent='Gebruik een geldige YouTube-video-URL.';return}const payload={title:title.value.trim(),youtube_url:url.value.trim(),category:'thuisvideo',active:active.checked};if(!payload.title)return;submit.disabled=true;const query=editing?client().from(TABLE).update(payload).eq('id',row.id):client().from(TABLE).insert(payload);const {error}=await query;if(error){status.textContent='Opslaan mislukt: '+error.message+(error.code==='42501'||/row-level security/i.test(error.message)?' Controleer de admin INSERT-policy voor exercise_videos in Supabase.':'');submit.disabled=false;return}await load();adminChanged();renderAdmin('variations','thuisvideo')});dialog.querySelector('.rtyg-admin-body').replaceChildren(form)}
 async function remove(row){if(!confirm('Video "'+row.title+'" verwijderen?'))return;const {error}=await client().from(TABLE).delete().eq('id',row.id);if(error){alert('Verwijderen mislukt: '+error.message);return}await load();adminChanged();renderAdmin()}
@@ -159,8 +161,8 @@ async function openPersonalLibrary(){
  try{if(!client())throw Error('Niet ingelogd');await loadExerciseConfig();await loadCustomExercises();await load()}catch(e){alert('Bibliotheek laden mislukt: '+e.message);return}
  document.getElementById('rtyg-personal-library')?.remove();const overlay=document.createElement('div');overlay.id='rtyg-personal-library';overlay.style.cssText='position:fixed;inset:0;z-index:99998;background:#0a2435aa;display:grid;place-items:center;padding:12px';const panel=document.createElement('section');panel.style.cssText='background:#f6fbf8;color:#17364b;width:min(700px,100%);max-height:90vh;overflow:auto;border-radius:16px;padding:20px';const close=button('Sluiten',()=>overlay.remove());const title=document.createElement('h2');title.textContent='Mijn configuratie';const note=document.createElement('p');note.textContent='Kies per trainingstype jouw oefeningen. Voor kracht en plyometrisch bepaal je ook hoeveel oefeningen je per training ziet. Je keuzes worden opgeslagen voor jouw account.';const select=document.createElement('select');select.id='rtyg-training-type';select.setAttribute('aria-label','Kies een trainingstype');for(const c of window.RTYGCategories.all()){const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.label;select.append(opt)}const picker=document.createElement('div');picker.className='rtyg-type-picker';const pickerLabel=document.createElement('label');pickerLabel.htmlFor='rtyg-training-type';pickerLabel.textContent='Kies je trainingstype';const pickerHelp=document.createElement('small');pickerHelp.textContent='Wissel hier tussen wandelen, hardlopen, kracht, plyometrisch en andere trainingen.';picker.append(pickerLabel,pickerHelp,select);const host=document.createElement('div');panel.append(close,title,note,picker,host);overlay.append(panel);document.body.append(overlay);overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
  async function draw(){host.replaceChildren();const category=select.value;if(['interval','tempoloop','duurloop'].includes(category)){window.RTYGRunningLibrary?.render(host,category==='tempoloop'?'tempo':category);return}
- const catalog=window.RTYGExerciseCatalog||{};const base=category==='kracht'?[...(catalog['leg-core']||[]),...(catalog['chest-arm']||[]),...(catalog.core||[])]:catalog[category]||[];const variants=window.RTYGActivityVariants?.variants(category)||[];const videos=category==='thuisvideo'?[...rows.filter(r=>r.active&&videoId(r.youtube_url)),...personalVideos()].map(r=>({name:r.title,key:'video:'+r.id,description:r.description||''})):[];const all=[...new Map([...base,...variants,...customExercises.filter(x=>x.active&&x.category===category),...videos].map(x=>[x.key||x.name,x])).values()];const current=exerciseConfig[category]?.enabled;const boxes=[];
- for(const item of all){const row=document.createElement('label');row.className='rtyg-personal-exercise-row';const cb=document.createElement('input');cb.type='checkbox';cb.value=item.key||item.name;cb.checked=Array.isArray(current)?current.includes(cb.value):true;boxes.push(cb);const text=document.createElement('span');text.className='rtyg-exercise-text';const name=document.createElement('span');name.textContent=item.name;text.append(name);
+ const catalog=window.RTYGExerciseCatalog||{};const base=category==='kracht'?[...(catalog['leg-core']||[]),...(catalog['chest-arm']||[]),...(catalog.core||[])]:catalog[category]||[];const variants=window.RTYGActivityVariants?.variants(category)||[];const videos=category==='thuisvideo'?[...rows.filter(r=>r.active&&videoId(r.youtube_url)),...unpublishedPersonalVideos()].map(r=>({name:r.title,key:'video:'+r.id,description:r.description||'',global:!!r.global,created_at:r.created_at})):[];const all=[...new Map([...base,...variants,...customExercises.filter(x=>x.active&&x.category===category),...videos].map(x=>[x.key||x.name,x])).values()];const current=exerciseConfig[category]?.enabled;const boxes=[];
+ for(const item of all){const row=document.createElement('label');row.className='rtyg-personal-exercise-row';const cb=document.createElement('input');cb.type='checkbox';cb.value=item.key||item.name;cb.checked=Array.isArray(current)?current.includes(cb.value)||isNewGlobalVideo(item,category):true;boxes.push(cb);const text=document.createElement('span');text.className='rtyg-exercise-text';const name=document.createElement('span');name.textContent=item.name;text.append(name);
  const plyo=category==='plyometrisch'?window.RTS40ActivityLibrary?.plyometric?.find(x=>x.name===item.name):null;const description=String(item.how||item.description||plyo?.how||item.focus||plyo?.focus||'').trim();
  if(description){const help=document.createElement('small');help.className='rtyg-exercise-help';help.textContent=description.length>125?description.slice(0,122)+'…':description;help.title=description;text.append(help)}
  row.append(cb,text);host.append(row)}const configurable=['kracht','plyometrisch'].includes(category);
@@ -173,6 +175,34 @@ async function openPersonalLibrary(){
  const chosenCount=()=>{if(!configurable)return 1;const n=Number(countInput.value);if(!Number.isInteger(n)||n<1||n>12)throw new Error('Kies een heel aantal van 1 tot en met 12 oefeningen.');return n};const status=document.createElement('p');status.setAttribute('role','status');const save=button('Configuratie opslaan',async()=>{save.disabled=true;try{const saved=await saveExerciseSelection(category,boxes.filter(x=>x.checked).map(x=>x.value),chosenCount());exerciseConfig[category]={...exerciseConfig[category],...saved};status.textContent='✓ Opgeslagen';const state=window.RTS40State?.get?.();if(state){window.RTS40State.update('preferences',{...(state.preferences||{}),'rtyg.libraryReviewed.v1':'true'});window.RTS40Sync?.uploadNow?.().catch(console.error)}localStorage.setItem('rtyg.libraryReviewed.v1','true');refreshViews()}catch(e){status.textContent='Opslaan mislukt: '+e.message}finally{save.disabled=false}});host.append(info,status);
  if(category!=='thuisvideo'){const add=button('＋ Oefening toevoegen',()=>{host.querySelector('form')?.remove();const form=document.createElement('form');const name=document.createElement('input');name.placeholder='Naam';name.required=true;name.maxLength=160;const desc=document.createElement('input');desc.placeholder='Omschrijving';const submit=document.createElement('button');submit.type='submit';submit.textContent='Toevoegen';form.append(name,desc,submit);form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;try{const uid=await currentUserId();const title=name.value.trim();if(!title)throw Error('Naam ontbreekt');const {error}=await client().from('custom_exercises').insert({user_id:uid,category,name:title,description:desc.value.trim()});if(error)throw error;await loadCustomExercises();const selected=[...new Set([...boxes.filter(x=>x.checked).map(x=>x.value),title])];const selectedCount=chosenCount();await saveExerciseSelection(category,selected,selectedCount);exerciseConfig[category]={enabled:selected,suggestion_count:selectedCount};await draw()}catch(err){status.textContent=err.message;submit.disabled=false}};host.append(form)});host.append(add)}
  host.append(save);
+  if(category==='thuisvideo'&&isAdmin){
+    const publish=button('Publiceer mijn eigen video’s voor iedereen',async()=>{
+      const personal=[...new Map(unpublishedPersonalVideos().map(v=>[videoId(v.youtube_url),v])).values()];
+      if(!personal.length){status.textContent='Er zijn geen ongepubliceerde persoonlijke video’s.';return;}
+      if(!confirm('Publiceer '+personal.length+' video’s in de gedeelde bibliotheek voor alle gebruikers?'))return;
+      publish.disabled=true;
+      let published=0;
+      try{
+        const user=await client().auth.getUser();
+        if(user.error||!ADMINS.has(user.data?.user?.email?.toLowerCase()))throw Error('Alleen de beheerder kan publiceren.');
+        for(const video of personal){
+          if(!videoId(video.youtube_url))continue;
+          const payload={title:video.title,youtube_url:video.youtube_url,category:'thuisvideo',active:true,description:video.description||''};
+          const {error}=await client().from(TABLE).insert(payload);
+          if(error)throw Error('Publiceren van '+video.title+' mislukt: '+error.message);
+          published++;
+        }
+        await load();
+        const shared=rows.filter(videoEnabled);
+        const chosen=[...new Set([...(exerciseConfig.thuisvideo?.enabled||[]),...shared.map(globalVideoKey)])];
+        const saved=await saveExerciseSelection('thuisvideo',chosen,1);
+        exerciseConfig.thuisvideo={...exerciseConfig.thuisvideo,...saved};
+        status.textContent=published+' video’s gepubliceerd voor iedereen. De gedeelde video’s staan standaard aan.';
+        await draw();
+      }catch(error){status.textContent=error.message+' ('+published+' gepubliceerd).';publish.disabled=false;}
+    });
+    host.append(publish);
+  }
  if(category==='thuisvideo'){
    const add=button('＋ YouTube-video toevoegen',()=>{
      host.querySelector('.rtyg-video-add-form')?.remove();
@@ -184,7 +214,13 @@ async function openPersonalLibrary(){
      form.append(name,desc,url,submit);host.append(form);
      form.addEventListener('submit',async e=>{e.preventDefault();const id=videoId(url.value.trim());if(!id){status.textContent='Vul een geldige YouTube-link in.';return}
        submit.disabled=true;try{await currentUserId();const state=window.RTS40State?.get?.();if(!state)throw Error('Gebruikersopslag niet beschikbaar');
-       const video={id:'personal-'+id,title:name.value.trim(),description:desc.value.trim(),youtube_url:url.value.trim(),active:true};
+       if(isAdmin){
+          const payload={title:name.value.trim(),description:desc.value.trim(),youtube_url:url.value.trim(),category:'thuisvideo',active:true};
+          const {error}=await client().from(TABLE).insert(payload);
+          if(error)throw Error('Publiceren voor alle gebruikers mislukt: '+error.message);
+          await load();await draw();return;
+        }
+        const video={id:'personal-'+id,title:name.value.trim(),description:desc.value.trim(),youtube_url:url.value.trim(),active:true};
        const previous=personalVideos();const next=[...previous.filter(v=>v.id!==video.id),video];
        window.RTS40State.update('preferences',{...(state.preferences||{}),[PERSONAL_VIDEOS]:next});
        const enabled=[...new Set([...(exerciseConfig.thuisvideo?.enabled||[...rows.filter(videoEnabled),...previous].map(v=>'video:'+v.id)),'video:'+video.id])];
