@@ -234,7 +234,7 @@ window.RTYGOpenPersonalLibrary=openPersonalLibrary;
 
 async function init(){const b=document.getElementById('adminBtn');if(!b)return;try{const {data}=await client().auth.getUser();isAdmin=ADMINS.has(data?.user?.email?.trim().toLowerCase());b.hidden=!isAdmin;if(isAdmin){b.style.setProperty('display','block','important');b.addEventListener('click',async()=>{try{const loaded=await loadExerciseConfig();if(!loaded)throw Error(exerciseSettingsLoadError||'Instellingen niet geladen');await loadCustomExercises();for(const category of ['wandelen','fietsen'])window.RTYGActivityVariants?.configure(category,customExercises,exerciseConfig[category]?.enabled);renderAdmin()}catch(e){console.error(e);alert('Oefeningen konden niet volledig worden geladen: '+e.message)}})}}catch(e){console.warn(e)}await Promise.all([load(),loadRequirements(),ensureActivityVariantsReady()]);window.dispatchEvent(new Event('rtyg:videos-loaded'))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rtyg-video]');if(!b)return;const row=[...rows,...personalVideos()].find(r=>String(r.id)===b.dataset.rtygVideo&&r.active);if(row)player(row)});
-window.addEventListener('rtyg:sync-ready',()=>{window.dispatchEvent(new Event('rtyg:videos-loaded'))});
+window.addEventListener('rtyg:sync-ready',async()=>{try{await ensureActivityVariantsReady();await load()}catch(e){console.warn('Video selectie na sync:',e)}});
 window.RTYGActivityPreferences={ensureReady:ensureActivityVariantsReady};
 window.RTYGVideoLibrary={renderSection,renderExercises,selected:category=>videosFor(category),hasVideos:category=>videosFor(category).length>0,videoCount:category=>videosFor(category).length,load};window.addEventListener('load',init);
 })();
