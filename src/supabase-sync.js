@@ -151,7 +151,7 @@ const PREFIX='rtyg.swap.category.';
 const key=(w,d)=>PREFIX+w+'.'+d;
 const read=(w,d)=>{try{return JSON.parse(localStorage.getItem(key(w,d))||'null')}catch{return null}};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const options=[['duurloop','Duurloop'],['interval','Intervaltraining'],['tempoloop','Tempoloop'],['kracht','Kracht'],['wandelen','Wandelen'],['fietsen','Fietsen'],['plyometrisch','Plyometrisch'],['thuisvideo','Thuis Video Training'],['rust','Rust / herstel']];
+const options=[['duurloop','Duurloop'],['interval','Intervaltraining'],['tempoloop','Tempoloop'],['kracht','Kracht'],['wandelen','Wandelen'],['fietsen','Fietsen'],['plyometrisch','Plyometrisch'],['thuisvideo','Video Training'],['rust','Rust / herstel']];
 const difficult=t=>/interval|tempoloop/.test(t);
 const easy=t=>/duurloop|wandelen|fietsen|rust|kracht|thuisvideo/.test(t);
 function weekDay(){const w=Number(document.querySelector('.weekSelect')?.value)||1;const buttons=[...document.querySelectorAll('#trainingDays .weekDay')];return {w,d:buttons.findIndex(x=>x.classList.contains('active'))}}
