@@ -123,7 +123,7 @@ const style=document.createElement('style');style.textContent=`
 #rtyg-plan-guide .guide-track{height:9px;background:#d9e7e7;border-radius:20px;overflow:hidden;margin:12px 0}#rtyg-plan-guide .guide-fill{height:100%;background:#0b9976}
 #rtyg-plan-guide .guide-step{background:#fff;border:1px solid #d7e5e9;border-radius:12px;padding:14px;margin:10px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #rtyg-plan-guide .guide-step strong{display:block}#rtyg-plan-guide .guide-step small{display:block;color:#506b7a}#rtyg-plan-guide .guide-text{flex:1;min-width:150px}
-#rtyg-plan-guide .guide-step button{background:#087d62;color:white;border:0;border-radius:8px;padding:10px;cursor:pointer}#rtyg-plan-guide .guide-step{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 24px;align-items:center;cursor:pointer}#rtyg-plan-guide .guide-step .guide-text{grid-column:1;min-width:0}#rtyg-plan-guide .guide-step .guide-status{grid-column:2;justify-self:center;margin:0;pointer-events:none}#rtyg-plan-guide .guide-step button{position:absolute;inset:0;width:100%;height:100%;padding:0;margin:0;opacity:0;z-index:2}#rtyg-plan-guide .guide-step:focus-within{outline:2px solid #087d62;outline-offset:2px}#rtyg-plan-guide .guide-step:has(button:disabled){cursor:not-allowed}#rtyg-plan-guide .guide-step:has(button:disabled) button{cursor:not-allowed}#rtyg-plan-guide button:disabled{opacity:.5;cursor:not-allowed}#rtyg-plan-guide .guide-status{font-size:21px;font-weight:800;align-self:center;margin-left:7px}#rtyg-plan-guide .guide-note{font-size:13px;color:#466577}#rtyg-plan-guide .guide-confirm{display:none!important}
+#rtyg-plan-guide .guide-step button{background:#087d62;color:white;border:0;border-radius:8px;padding:10px;cursor:pointer}#rtyg-plan-guide button:disabled{opacity:.5;cursor:not-allowed}#rtyg-plan-guide .guide-status{font-size:21px;font-weight:800;align-self:center;margin-left:7px}#rtyg-plan-guide .guide-note{font-size:13px;color:#466577}#rtyg-plan-guide .guide-confirm{display:none!important}
 `;document.head.append(style);
 function profileReady(){const p=window.RTS40ProfilePlan?.profile?.()||{};return !!(p.goalType&&p.startDate&&Number(p.weeks)>0&&localStorage.getItem('rtyg.profileConfigured.v1')==='true')}
 function hasPlan(){const s=window.RTS40State?.get?.();return !!(s?.trainingPlan?.generatedAt||localStorage.getItem('rtyg.frozenPlan.v1'))}
@@ -179,4 +179,17 @@ window.RTYGOpenPlanGuide=open;
  window.addEventListener('rtyg:menu-settings-changed',update);
  setInterval(update,500);
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',check);else check();
+})();
+
+/* Return from configuration to the three-step plan, not the welcome gate. */
+(()=>{'use strict';
+ document.addEventListener('click',event=>{
+   const button=event.target.closest?.('#rtyg-personal-library button');
+   if(!button||button.textContent.trim()!=='Sluiten')return;
+   // The configuration's own handler closes its overlay first.
+   setTimeout(()=>{
+     if(document.getElementById('rtyg-personal-library'))return;
+     if(typeof window.RTYGOpenPlanGuide==='function')window.RTYGOpenPlanGuide();
+   },0);
+ });
 })();
