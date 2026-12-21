@@ -16,13 +16,23 @@ function weekForToday(){
 function extraIcon(x){const t=String(x?.libraryType||x?.category||x?.name||'').toLowerCase();return /kracht/.test(t)?'🏋️':/plyometr/.test(t)?'⚡':/thuisvideo|video/.test(t)?'🎬':/thuis/.test(t)?'🏠':/wandel/.test(t)?'🚶':/fiets/.test(t)?'🚴':/interval/.test(t)?'🏃':/tempo|duurloop|hardlop/.test(t)?'🏃':'🏅'}
 function selectedCategory(w,d){try{const saved=JSON.parse(localStorage.getItem('rtyg.swap.category.'+w+'.'+d)||'null');return saved?.type||null}catch{return null}}
 function categoryIcon(w,d,acts){const chosen=selectedCategory(w,d);if(chosen){return ({kracht:'🏋️',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',wandelen:'🚶',fietsen:'🚴',plyometrisch:'⚡',thuisvideo:'🎬',thuis:'🏠',rust:'💤'})[chosen]||'🏅'}if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0])){const x=newActivities(w,d);return x.length?extraIcon(x[0]):'💤'}const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',thuisvideo:'🎬',thuis:'🏠'})[cat]||'🏅'}
+function parseExerciseItems(detail){
+ const parts=String(detail||'').split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean);
+ const result=[];
+ const dose=/^(?:\d+\s*[×xX]\s*\d|\d+\s*(?:sets?|herhalingen|reps?)\b|\d+\s*(?:sec|min)\b)/i;
+ for(const part of parts){
+   if(dose.test(part)&&result.length){result[result.length-1]+=' · '+part;}
+   else result.push(part);
+ }
+ return result;
+}
 function exerciseGrid(detail){
- const items=String(detail||'').split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean);
+ const items=parseExerciseItems(detail);
  if(!items.length)return '';
- const visible=items.slice(0,items.length>4?3:4),extra=items.length-visible.length;
- // Keep four actual exercises visible; overflow is announced without changing row height.
- const cells=visible.map((item,i)=>`<span class="rtyg-exercise-chip" title="${safe(item)}"><span>${safe(item)}</span></span>`);
- if(extra)cells.push(`<span class="rtyg-exercise-more" aria-label="${extra} extra oefeningen">+${extra}</span>`);
+ const more=items.length>4;
+ const shown=items.slice(0,more?3:4);
+ const cells=shown.map(item=>`<span class="rtyg-exercise-chip" title="${safe(item)}">${safe(item)}</span>`);
+ if(more)cells.push(`<span class="rtyg-exercise-more" title="${safe(items.slice(3).join(' · '))}">+${items.length-3} oefeningen</span>`);
  return `<span class="rtyg-exercise-grid" aria-label="${safe(items.join(', '))}">${cells.join('')}</span>`;
 }
 function shortDetail(text){return String(text||'').replace(/\s*[·|]\s*/g,' · ').slice(0,105)}
@@ -158,7 +168,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  .rtyg-week-table .rtyg-exercise-row .rtyg-clean-activity{gap:2px!important;overflow:hidden}
  .rtyg-week-table .rtyg-exercise-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:15px;gap:2px 5px;min-width:0;max-height:32px;overflow:hidden}
  .rtyg-week-table .rtyg-exercise-chip{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:4px;padding:0 4px;background:#eef6fa;color:#527187;font-size:10px;line-height:15px}
- .rtyg-week-table .rtyg-exercise-row:has(.rtyg-clean-activity strong:first-child) .rtyg-exercise-more{font-size:10px;line-height:15px;color:#53778b}
+ .rtyg-week-table .rtyg-exercise-more{font-size:10px;line-height:15px;color:#53778b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .rtyg-week-table .rtyg-exercise-row:has(.rtyg-clean-activity strong:first-child) .rtyg-exercise-chip{box-sizing:border-box}
  .rtyg-week-table .rtyg-exercise-row .rtyg-clean-activity strong{line-height:16px!important}
  @media(max-width:380px){.rtyg-week-table .rtyg-exercise-grid{gap:2px 3px}.rtyg-week-table .rtyg-exercise-chip{padding:0 2px;font-size:9px}}
