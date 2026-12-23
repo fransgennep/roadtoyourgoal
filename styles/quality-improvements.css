@@ -1,0 +1,20 @@
+/* Compact, mobile-first refinements for week, coach and achievements. */
+#rtyg-week-page .rtyg-week-detail-row.rtyg-detail-today .rtyg-clean-date b{color:#087f65}
+#rtyg-week-page .rtyg-week-detail-row.rtyg-detail-today{box-shadow:inset 3px 0 #0c9b79}
+#rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-status.is-done){background:#f4fbf8!important}
+#rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-status.is-missed) .rtyg-clean-status{color:#c73939!important}
+#rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-status.is-skipped) .rtyg-clean-status{font-size:10px!important;color:#8a6d39!important}
+#rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-activity strong:first-child) {transition:background-color .15s ease}
+#rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-activity strong){outline-offset:-2px}
+#rtyg-week-page .rtyg-coach-insight{margin:12px 0 16px;border:1px solid #c8e4db;border-radius:14px;background:#f2faf7;padding:13px 15px;color:#183e38}
+.rtyg-coach-insight-head{display:flex;align-items:center;gap:9px;font-size:14px}.rtyg-coach-insight p{font-size:13px;line-height:1.55;margin:7px 0 0;color:#41675e}
+#rtyg-achievements .rtyg-rewards-summary{gap:14px}#rtyg-achievements #rtyg-level-roadmap[hidden]{display:none!important}
+#rtyg-achievements #rtyg-level-roadmap:not([hidden]) .rtyg-level:not(.current){opacity:.72}
+#rtyg-achievements #rtyg-levels-toggle{margin:12px 0}
+@media(max-width:420px){#rtyg-week-page .rtyg-coach-insight{padding:11px 12px}#rtyg-week-page .rtyg-week-detail-row{min-width:0}}
+
+#rtyg-achievements .rtyg-level-preview{display:grid;gap:5px;margin:10px 0}
+#rtyg-achievements .rtyg-preview-level{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-bottom:1px solid #e4edf0;font-size:13px;color:#466174}
+#rtyg-achievements .rtyg-preview-level.current{border-radius:8px;background:#e4f6ee;color:#103e31;font-weight:800}
+#rtyg-achievements .rtyg-preview-level small{white-space:nowrap}
+#rtyg-achievements .rtyg-level-preview:has(+ #rtyg-levels-toggle + #rtyg-level-roadmap:not([hidden])){display:none}
