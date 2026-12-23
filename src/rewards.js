@@ -5,8 +5,8 @@ const adminStyle=document.createElement('style');adminStyle.textContent='\n/* Ro
 
 const defaults={points:{wandelen:20,fietsen:25,kracht:30,plyometrisch:30,duurloop:30,interval:35,tempoloop:35,extra:15},weekBonus:50,nutrition:{snacksNo:2,snacksYes:-3,alcoholNo:2,alcoholYes:-3},levels:[{name:'Beginner',xp:0,icon:'🌱'},{name:'Starter',xp:100,icon:'👟'},{name:'Doorzetter',xp:250,icon:'🔥'},{name:'Volhouder',xp:500,icon:'💪'},{name:'Energiebundel',xp:850,icon:'⚡'},{name:'Uitblinker',xp:1300,icon:'🏅'},{name:'Grenzenverlegger',xp:1900,icon:'🚀'},{name:'Elite',xp:2700,icon:'💎'},{name:'Kampioen',xp:3700,icon:'🦁'},{name:'Goal Master',xp:5000,icon:'👑'}]};
 const copy=x=>JSON.parse(JSON.stringify(x));
-function config(){try{const saved=JSON.parse(localStorage.getItem(SETTINGS)||'null');if(saved&&saved.points&&Array.isArray(saved.levels)&&saved.levels.length)return saved}catch{}return copy(defaults)}
-function saveConfig(value){localStorage.setItem(SETTINGS,JSON.stringify(value));draw()}
+function config(){const stored=window.RTS40State?.get?.()?.preferences?.[SETTINGS];if(stored&&stored.points&&Array.isArray(stored.levels))return copy(stored);return copy(defaults)}
+function saveConfig(value){const state=window.RTS40State?.get?.();if(!state)throw Error('Accountgegevens niet geladen');window.RTS40State.update('preferences',{...(state.preferences||{}),[SETTINGS]:copy(value)});draw();return window.RTS40Sync?.uploadNow?.()||Promise.reject(Error('Cloudopslag niet beschikbaar'))} 
 const get=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function schedule(){return window.RTS40ProfilePlan?.schedule?.()||[]}
@@ -83,7 +83,7 @@ function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},w
    weekTotal++;total++;
    if(isCompleted(w,d)){
     weekDone++;done++;
-    xp+=Math.max(0,Number(cfg.points[cat])||0);
+    xp+=Number(cfg.points[cat])||0;
    }
   }
   if(weekTotal&&weekDone===weekTotal){completedWeeks++;xp+=Math.max(0,Number(cfg.weekBonus)||0)}
@@ -119,14 +119,14 @@ function addAdmin(){
  const pointGrid=document.createElement('div');pointGrid.className='rtyg-reward-grid';
  Object.entries(cfg.points).forEach(([key,value])=>{
    const label=document.createElement('label');label.textContent=window.RTYGCategories?.label(key)||key;
-   const input=document.createElement('input');input.type='number';input.min='0';input.max='1000';input.value=value;input.dataset.point=key;
+   const input=document.createElement('input');input.type='number';input.min='-1000';input.max='1000';input.value=value;input.dataset.point=key;
    label.append(input);pointGrid.append(label);
  });
  const bonus=document.createElement('label');bonus.textContent='Bonus volledige week';
  const bonusInput=document.createElement('input');bonusInput.type='number';bonusInput.min='0';bonusInput.value=cfg.weekBonus;bonus.append(bonusInput);pointGrid.append(bonus);
  points.append(pointGrid);
  const pointsSave=document.createElement('button');pointsSave.type='submit';pointsSave.textContent='XP-instellingen opslaan';points.append(pointsSave);
- points.onsubmit=e=>{e.preventDefault();const next=config();points.querySelectorAll('[data-point]').forEach(input=>next.points[input.dataset.point]=Math.max(0,Number(input.value)||0));next.weekBonus=Math.max(0,Number(bonusInput.value)||0);saveConfig(next);alert('XP-instellingen opgeslagen in deze browser.')};
+ points.onsubmit=e=>{e.preventDefault();const next=config();points.querySelectorAll('[data-point]').forEach(input=>next.points[input.dataset.point]=Number(input.value)||0);next.weekBonus=Math.max(0,Number(bonusInput.value)||0);Promise.resolve(saveConfig(next)).then(ok=>alert(ok?'XP-instellingen opgeslagen.':'Cloudopslag niet bevestigd.')).catch(err=>alert('Opslaan mislukt: '+err.message))};
  const levels=document.createElement('form');levels.className='rtyg-reward-card';
  levels.innerHTML='<h4>🏆 Levels beheren</h4><p>Stel namen en benodigde totale XP in. De grenzen moeten oplopen.</p>';
  const headings=document.createElement('div');headings.className='rtyg-level-headings';headings.innerHTML='<b>Level</b><b>Naam</b><b>XP vanaf</b>';levels.append(headings);
