@@ -15,7 +15,7 @@
   function makeGroup(title, id) {
     const section = document.createElement('section');
     section.className = 'rtyg-menu-group'; section.dataset.menuGroup = id;
-    const label = document.createElement('div'); label.className = 'rtyg-menu-heading'; label.textContent = title;
+    const label = document.createElement('div'); label.className = 'rtyg-menu-heading'; label.textContent = title; if (!title) label.hidden = true;
     section.append(label); return section;
   }
   function decorate(button, title, subtitle) {
@@ -50,7 +50,7 @@
     if (!menu.querySelector('[data-menu-group="plan"]')) {
       const plan = makeGroup('MIJN TRAININGSPLAN', 'plan');
       const progress = makeGroup('MIJN VOORTGANG', 'progress');
-      const other = makeGroup('OVERIG', 'other');
+      const other = makeGroup('', 'other');
       menu.append(progress, other);
       // Legacy actions are detached after first setup.
       const manage=document.createElement('button');manage.type='button';manage.id='rtyg-manage-plan';/* Plan is accessed through the week overview instead. */
@@ -128,6 +128,7 @@ const style=document.createElement('style');style.textContent=`
 function profileReady(){const p=window.RTS40ProfilePlan?.profile?.()||{};return !!(p.goalType&&p.startDate&&Number(p.weeks)>0&&localStorage.getItem('rtyg.profileConfigured.v1')==='true')}
 function hasPlan(){const s=window.RTS40State?.get?.();return !!(s?.trainingPlan?.generatedAt||localStorage.getItem('rtyg.frozenPlan.v1'))}
 function reviewed(){return !!(window.RTS40State?.get?.()?.preferences?.[KEY]==='true'||localStorage.getItem(KEY)==='true'||hasPlan())}
+function configNeedsPlan(){if(!hasPlan())return false;const state=window.RTS40State?.get?.()||{};const changed=Date.parse(state.preferences?.['rtyg.configChangedAt.v1']||localStorage.getItem('rtyg.configChangedAt.v1')||'')||0;const generated=Date.parse(state.trainingPlan?.generatedAt||'')||0;return changed>generated;}
 function open(){document.querySelector('#rtyg-plan-guide')?.remove();const modal=document.createElement('section');modal.id='rtyg-plan-guide';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label','Mijn trainingsplan beheren');
 const card=document.createElement('div');card.className='guide-card';const close=document.createElement('button');close.type='button';close.className='guide-close';close.textContent='×';close.setAttribute('aria-label','Sluiten');close.onclick=()=>modal.remove();card.append(close);
 const title=document.createElement('h2');title.textContent='📅 Mijn trainingsplan';card.append(title);
@@ -135,7 +136,7 @@ const desc=document.createElement('p');desc.textContent=hasPlan()?'Je kunt je do
 const progress=document.createElement('p');progress.setAttribute('aria-live','polite');const track=document.createElement('div');track.className='guide-track';const fill=document.createElement('div');fill.className='guide-fill';track.append(fill);card.append(progress,track);
 function step(label,help,action){const row=document.createElement('div');row.className='guide-step';const text=document.createElement('div');text.className='guide-text';const heading=document.createElement('strong');heading.textContent=label;const sub=document.createElement('small');sub.textContent=help;text.append(heading,sub);const button=document.createElement('button');button.type='button';button.textContent=action;row.append(text,button);card.append(row);return {row,button,heading}}
 const one=step('1. Mijn profiel','Je doel, huidige niveau en beschikbare trainingsdagen.','Profiel aanpassen');const two=step('2. Mijn configuratie','Kies per trainingstype welke oefeningen je wilt doen.','Configuratie bekijken');card.querySelectorAll('.guide-confirm').forEach(el=>el.remove());const three=step('3. Mijn trainingsschema','Maak je schema of vernieuw je toekomstige planning.','Schema maken');const note=document.createElement('p');note.className='guide-note';note.setAttribute('role','status');card.append(note);
-function update(){const statuses=[profileReady(),reviewed(),hasPlan()];const n=statuses.filter(Boolean).length;progress.textContent=n+' van 3 onderdelen gereed';fill.style.width=(n/3*100)+'%';[one,two,three].forEach((step,i)=>{let indicator=step.row.querySelector('.guide-status');if(!indicator){indicator=document.createElement('span');indicator.className='guide-status';indicator.setAttribute('aria-label','Status');step.row.append(indicator)}indicator.textContent=statuses[i]?'✓':'✕';indicator.style.color=statuses[i]?'#078665':'#bc4141';indicator.title=statuses[i]?'Gereed':'Nog niet gereed'});three.button.disabled=!profileReady()||(!reviewed()&&!hasPlan());three.button.textContent=hasPlan()?'Schema vernieuwen':'Schema maken'}
+function update(){const statuses=[profileReady(),reviewed(),hasPlan()&&!configNeedsPlan()];const n=statuses.filter(Boolean).length;progress.textContent=n+' van 3 onderdelen gereed';fill.style.width=(n/3*100)+'%';[one,two,three].forEach((step,i)=>{let indicator=step.row.querySelector('.guide-status');if(!indicator){indicator=document.createElement('span');indicator.className='guide-status';indicator.setAttribute('aria-label','Status');step.row.append(indicator)}indicator.textContent=statuses[i]?'✓':'✕';indicator.style.color=statuses[i]?'#078665':'#bc4141';indicator.title=statuses[i]?'Gereed':'Nog niet gereed'});three.button.disabled=!profileReady()||(!reviewed()&&!hasPlan());three.button.textContent=hasPlan()?'Schema vernieuwen':'Schema maken';note.textContent=configNeedsPlan()?'Je configuratie is gewijzigd. Vernieuw je trainingsschema om de wijzigingen toe te passen. Je bestaande schema blijft tot die tijd behouden.':''}
 one.button.onclick=()=>{modal.remove();window.RTS40OpenProfile?.()};two.button.onclick=()=>{const b=document.querySelector('#rtyg-legacy-plan-actions [data-action="config"]');modal.remove();if(b)b.click();else window.RTYGMenuFeedback?.('Trainingsbibliotheek niet beschikbaar.')};
 three.button.onclick=()=>{modal.remove();const b=document.querySelector('#rtyg-schema-menu');if(b)b.click();else window.RTS40OpenProfile?.()};modal.append(card);document.body.append(modal);modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});close.focus();update()}
 document.addEventListener('click',e=>{if(e.target.closest?.('#rtyg-manage-plan')){e.preventDefault();open()}});

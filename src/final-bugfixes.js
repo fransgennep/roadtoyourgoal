@@ -7,7 +7,7 @@ function needsRegeneration(){const generated=planGeneratedAt();if(!generated)ret
  const plan=window.RTS40State?.get?.()?.trainingPlan||{};
  const fingerprint=plan.profileFingerprint;
  if(fingerprint){try{const old=JSON.parse(fingerprint);if(['startDate','goalType','weeks','schedule'].some(k=>JSON.stringify(old[k])!==JSON.stringify(profile[k])))return true}catch{}}
- if(Date.parse(localStorage.getItem('rtyg.adminChangedAt')||'')>generated)return true;
+ if(Date.parse(localStorage.getItem('rtyg.adminChangedAt')||'')>generated)return true;if(Date.parse(window.RTS40State?.get?.()?.preferences?.['rtyg.configChangedAt.v1']||localStorage.getItem('rtyg.configChangedAt.v1')||'')>generated)return true;
  for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key?.startsWith('tempo-feedback-'))continue;try{const value=JSON.parse(localStorage.getItem(key));if(value?.saved&&!!value.rating&&Date.parse(value.savedAt||'')>generated)return true}catch{}}
  return false;
 }
