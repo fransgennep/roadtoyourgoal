@@ -1,7 +1,7 @@
 /* Compact, mobile-first refinements for week, coach and achievements. */
 #rtyg-week-page .rtyg-week-detail-row.rtyg-detail-today .rtyg-clean-date b{color:#087f65}
 #rtyg-week-page .rtyg-week-detail-row.rtyg-detail-today{box-shadow:inset 3px 0 #0c9b79}
-#rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-status.is-done){background:#f4fbf8!important}
+#rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-status.is-done):not(.rtyg-detail-today){background:#fff!important}
 #rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-status.is-missed) .rtyg-clean-status{color:#c73939!important}
 #rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-status.is-skipped) .rtyg-clean-status{font-size:10px!important;color:#8a6d39!important}
 #rtyg-week-page .rtyg-week-detail-row:has(.rtyg-clean-activity strong:first-child) {transition:background-color .15s ease}
