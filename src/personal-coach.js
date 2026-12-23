@@ -21,5 +21,5 @@ function render(){const host=document.getElementById('rtyg-week-page');if(!host)
 let queued=false;function queue(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;render()})}
 function init(){const host=document.getElementById('rtyg-week-page');if(host)new MutationObserver(queue).observe(host,{childList:true});queue()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-window.addEventListener('rtyg:sync-ready',queue);window.addEventListener('rts40:state-changed',queue);window.addEventListener('rtyg:plan-updated',queue);
+window.addEventListener('rtyg:sync-ready',queue);window.addEventListener('rts40:state-changed',queue);window.addEventListener('rtyg:plan-updated',queue);window.addEventListener('rtyg:week-rendered',queue);
 })();
