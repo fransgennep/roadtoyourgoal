@@ -35,49 +35,40 @@
     generate.classList.toggle('rtyg-menu-locked', !ready);
   }
   function arrange() {
-    const menu = document.querySelector(menuSelector);
-    if (!menu) return;
-    const profile = menu.querySelector('[data-action="profile"]')||document.querySelector('#rtyg-legacy-plan-actions [data-action="profile"]');
-    let generate = menu.querySelector('#rtyg-schema-menu')||document.querySelector('#rtyg-legacy-plan-actions #rtyg-schema-menu');
-    if (!generate) { generate = document.createElement('button'); generate.id = 'rtyg-schema-menu'; generate.type = 'button'; menu.append(generate); }
-    const rewards = menu.querySelector('[data-go="rewards"]');
-    const tests = menu.querySelector('[data-go="tests"]');
-    const adventures = menu.querySelector('[data-go="progress"]');
-    const config = menu.querySelector('[data-action="config"]');
-    const food=menu.querySelector('[data-go="food"]');
-    const logout = menu.querySelector('[data-action="logout"]');
-    if (![profile, generate, rewards, tests, adventures, config, logout].every(Boolean)) return;
-    if (!menu.querySelector('[data-menu-group="plan"]')) {
-      const plan = makeGroup('MIJN TRAININGSPLAN', 'plan');
-      const progress = makeGroup('MIJN VOORTGANG', 'progress');
-      const other = makeGroup('', 'other');
-      menu.append(progress, other);
-      // Legacy actions are detached after first setup.
-      const manage=document.createElement('button');manage.type='button';manage.id='rtyg-manage-plan';/* Plan is accessed through the week overview instead. */
-      progress.append(rewards, tests, adventures);
-      other.append(logout);
-        const guide=document.createElement('button');guide.type='button';guide.id='rtyg-coach-guide-button';
-        decorate(guide,'📖 Zo werkt jouw coach','Uitleg over je schema, trainingskeuzes en voortgang.');
-        other.prepend(guide);
-      decorate(rewards, '🏆 Mijn prestaties', '');
-      decorate(tests, '⏱️ Mijn meetmomenten', '');
-      decorate(adventures, '🗺️ Mijn avonturen', '');
-      decorate(logout, '🚪 Uitloggen', '');
-    }
-    const manage=menu.querySelector('#rtyg-manage-plan');if(manage)decorate(manage,'📅 Mijn trainingsplan',existingPlan()?'Bekijk of wijzig je trainingsplan.':'Maak je trainingsplan in drie stappen.');
-    const planGroup=menu.querySelector('[data-menu-group="plan"]');
-    const otherGroup=menu.querySelector('[data-menu-group="other"]');
-    const planManageButton=menu.querySelector('#rtyg-manage-plan');
-    if(planGroup)planGroup.remove();if(planManageButton)planManageButton.remove();
-    // Detach legacy entries from the visible menu: CSS in the app overrides [hidden].
-    // Keep their handlers available for the three-step plan flow.
+    const menu=document.querySelector(menuSelector);
+    if(!menu)return;
     let legacy=document.getElementById('rtyg-legacy-plan-actions');
     if(!legacy){legacy=document.createElement('div');legacy.id='rtyg-legacy-plan-actions';legacy.style.setProperty('display','none','important');document.body.append(legacy)}
-    if(profile&&profile.parentElement!==legacy)legacy.append(profile);
-    if(generate&&generate.parentElement!==legacy)legacy.append(generate);
-    if(config&&config.parentElement!==legacy)legacy.append(config);
-    if(logout&&otherGroup)otherGroup.append(logout);
-    if(food)food.remove();
+    const profile=menu.querySelector('[data-action="profile"]')||legacy.querySelector('[data-action="profile"]');
+    let generate=menu.querySelector('#rtyg-schema-menu')||legacy.querySelector('#rtyg-schema-menu');
+    if(!generate){generate=document.createElement('button');generate.id='rtyg-schema-menu';generate.type='button';legacy.append(generate)}
+    const config=menu.querySelector('[data-action="config"]')||legacy.querySelector('[data-action="config"]');
+    const rewards=menu.querySelector('[data-go="rewards"]');
+    const tests=menu.querySelector('[data-go="tests"]');
+    const adventures=menu.querySelector('[data-go="progress"]');
+    const logout=menu.querySelector('[data-action="logout"]')||legacy.querySelector('[data-action="logout"]');
+    if(!profile||!config||!rewards||!tests||!adventures||!logout)return;
+    // Rebuild only the menu layout; preserve original button nodes and their listeners.
+    let progress=menu.querySelector('[data-menu-group="progress"]');
+    let other=menu.querySelector('[data-menu-group="other"]');
+    if(!progress){progress=makeGroup('MIJN VOORTGANG','progress');menu.append(progress)}
+    if(!other){other=makeGroup('','other');menu.append(other)}
+    const otherHeading=other.querySelector('.rtyg-menu-heading');if(otherHeading)otherHeading.remove();
+    menu.querySelector('[data-menu-group="plan"]')?.remove();
+    menu.querySelector('#rtyg-manage-plan')?.remove();
+    menu.querySelector('[data-go="food"]')?.remove();
+    progress.append(rewards,tests,adventures);
+    let guide=other.querySelector('#rtyg-coach-guide-button');
+    if(!guide){guide=document.createElement('button');guide.type='button';guide.id='rtyg-coach-guide-button';other.append(guide)}
+    decorate(guide,'📖 Zo werkt jouw coach','Uitleg over je schema, trainingskeuzes en voortgang.');
+    decorate(rewards,'🏆 Mijn prestaties','');
+    decorate(tests,'⏱️ Mijn meetmomenten','');
+    decorate(adventures,'🗺️ Mijn avonturen','');
+    decorate(logout,'🚪 Uitloggen','');
+    other.append(logout);
+    if(profile.parentElement!==legacy)legacy.append(profile);
+    if(generate.parentElement!==legacy)legacy.append(generate);
+    if(config.parentElement!==legacy)legacy.append(config);
     refresh(menu);
   }
   // Capture before the existing schema handler, without interfering with profile editing.
@@ -137,7 +128,7 @@ const progress=document.createElement('p');progress.setAttribute('aria-live','po
 function step(label,help,action){const row=document.createElement('div');row.className='guide-step';const text=document.createElement('div');text.className='guide-text';const heading=document.createElement('strong');heading.textContent=label;const sub=document.createElement('small');sub.textContent=help;text.append(heading,sub);const button=document.createElement('button');button.type='button';button.textContent=action;row.append(text,button);card.append(row);return {row,button,heading}}
 const one=step('1. Mijn profiel','Je doel, huidige niveau en beschikbare trainingsdagen.','Profiel aanpassen');const two=step('2. Mijn configuratie','Kies per trainingstype welke oefeningen je wilt doen.','Configuratie bekijken');card.querySelectorAll('.guide-confirm').forEach(el=>el.remove());const three=step('3. Mijn trainingsschema','Maak je schema of vernieuw je toekomstige planning.','Schema maken');const note=document.createElement('p');note.className='guide-note';note.setAttribute('role','status');card.append(note);
 function update(){const statuses=[profileReady(),reviewed(),hasPlan()&&!configNeedsPlan()];const n=statuses.filter(Boolean).length;progress.textContent=n+' van 3 onderdelen gereed';fill.style.width=(n/3*100)+'%';[one,two,three].forEach((step,i)=>{let indicator=step.row.querySelector('.guide-status');if(!indicator){indicator=document.createElement('span');indicator.className='guide-status';indicator.setAttribute('aria-label','Status');step.row.append(indicator)}indicator.textContent=statuses[i]?'✓':'✕';indicator.style.color=statuses[i]?'#078665':'#bc4141';indicator.title=statuses[i]?'Gereed':'Nog niet gereed'});three.button.disabled=!profileReady()||(!reviewed()&&!hasPlan());three.button.textContent=hasPlan()?'Schema vernieuwen':'Schema maken';note.textContent=configNeedsPlan()?'Je configuratie is gewijzigd. Vernieuw je trainingsschema om de wijzigingen toe te passen. Je bestaande schema blijft tot die tijd behouden.':''}
-one.button.onclick=()=>{modal.remove();window.RTS40OpenProfile?.()};two.button.onclick=()=>{const b=document.querySelector('#rtyg-legacy-plan-actions [data-action="config"]');modal.remove();if(b)b.click();else window.RTYGMenuFeedback?.('Trainingsbibliotheek niet beschikbaar.')};
+one.button.onclick=()=>{modal.remove();window.RTS40OpenProfile?.()};two.button.onclick=()=>{modal.remove();if(typeof window.RTYGOpenPersonalLibrary==='function')window.RTYGOpenPersonalLibrary();else window.RTYGMenuFeedback?.('Configuratie wordt nog geladen. Ververs de pagina en probeer opnieuw.')};
 three.button.onclick=()=>{modal.remove();const b=document.querySelector('#rtyg-schema-menu');if(b)b.click();else window.RTS40OpenProfile?.()};modal.append(card);document.body.append(modal);modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});close.focus();update()}
 document.addEventListener('click',e=>{if(e.target.closest?.('#rtyg-manage-plan')){e.preventDefault();open()}});
 window.RTYGOpenPlanGuide=open;
