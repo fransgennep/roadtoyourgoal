@@ -1,0 +1,8 @@
+/* Nutrition and redundant plan menu are retired without erasing stored user data. */
+.tabs [data-tab="food"], #food, .rtyg-nutrition, .rtyg-more [data-go="food"], .rtyg-more [data-menu-group="plan"], #rtyg-manage-plan {display:none!important}
+#rtyg-achievements #rtyg-rewards-back{display:inline-flex;align-items:center;margin:12px 0 16px;padding:9px 12px;border:1px solid #c5dce7;border-radius:9px;background:#fff;color:#143b56;font-weight:700;cursor:pointer}
+#rtyg-personal-library .rtyg-personal-exercise-row{display:flex!important;align-items:center}
+#rtyg-personal-library .rtyg-personal-exercise-row .rtyg-exercise-text{flex:1;min-width:0}
+#rtyg-personal-library .rtyg-personal-delete{flex:none;margin-left:auto;padding:0 5px!important;min-width:25px;min-height:25px;border:0;background:transparent;color:#9b4141;font-size:19px;cursor:pointer}
+#rtyg-regenerate-notice{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:8px 10px;border:1px solid #f2dba8;border-radius:9px;background:#fffaf0;color:#674c16;font-size:12px}
+#rtyg-regenerate-notice button{padding:6px 9px;border:1px solid #dfc17a;border-radius:7px;background:#fff;color:#664813;font-size:12px;font-weight:700}
