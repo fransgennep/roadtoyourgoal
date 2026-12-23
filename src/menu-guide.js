@@ -51,9 +51,9 @@
       const plan = makeGroup('MIJN TRAININGSPLAN', 'plan');
       const progress = makeGroup('MIJN VOORTGANG', 'progress');
       const other = makeGroup('OVERIG', 'other');
-      menu.append(plan, progress, other);
+      menu.append(progress, other);
       // Legacy actions are detached after first setup.
-      const manage=document.createElement('button');manage.type='button';manage.id='rtyg-manage-plan';plan.prepend(manage);
+      const manage=document.createElement('button');manage.type='button';manage.id='rtyg-manage-plan';/* Plan is accessed through the week overview instead. */
       progress.append(rewards, tests, adventures);
       other.append(logout);
         const guide=document.createElement('button');guide.type='button';guide.id='rtyg-coach-guide-button';
@@ -68,7 +68,7 @@
     const planGroup=menu.querySelector('[data-menu-group="plan"]');
     const otherGroup=menu.querySelector('[data-menu-group="other"]');
     const planManageButton=menu.querySelector('#rtyg-manage-plan');
-    if(planGroup&&planManageButton)planGroup.append(planManageButton);
+    if(planGroup)planGroup.remove();if(planManageButton)planManageButton.remove();
     // Detach legacy entries from the visible menu: CSS in the app overrides [hidden].
     // Keep their handlers available for the three-step plan flow.
     let legacy=document.getElementById('rtyg-legacy-plan-actions');
@@ -77,7 +77,7 @@
     if(generate&&generate.parentElement!==legacy)legacy.append(generate);
     if(config&&config.parentElement!==legacy)legacy.append(config);
     if(logout&&otherGroup)otherGroup.append(logout);
-    if(otherGroup&&food)otherGroup.append(food);
+    if(food)food.remove();
     refresh(menu);
   }
   // Capture before the existing schema handler, without interfering with profile editing.

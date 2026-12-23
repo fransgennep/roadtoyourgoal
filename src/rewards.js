@@ -88,24 +88,6 @@ function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},w
   }
   if(weekTotal&&weekDone===weekTotal){completedWeeks++;xp+=Math.max(0,Number(cfg.weekBonus)||0)}
  }
- // Extra activities are independent of planned-workout completion and week bonuses.
- // Use the adventure completion record for distance activities, or the explicit
- // completion flag for activities without a distance field. No cumulative XP writes.
- const adventureEntries=window.RTYGAdventures?.state?.()?.entries||{};
- for(let w=1;w<=weeks;w++){
-  const extras=get(`weekly-extra-${w}`);
-  if(!Array.isArray(extras))continue;
-  extras.forEach((item,i)=>{
-   if(!item||typeof item!=='object')return;
-   const category=String(item.libraryType||item.category||item.name||'').trim().toLowerCase();
-   const normalized=category==='intervaltraining'?'interval':category;
-   const isDistance=window.RTYGAdventures?.state?.()?.enabled!==false && window.RTYGAdventures?.accepts?.(normalized)===true;
-   const finished=isDistance?!!adventureEntries[`extra-${w}-${i}`]:item.completed===true;
-   if(!finished)return;
-   const value=Number(cfg.points[normalized]??cfg.points.extra??0);
-   if(Number.isFinite(value))xp+=Math.max(0,value);
-  });
- }
  // Nutrition is optional. Only explicitly answered questions affect XP.
  for(let w=1;w<=weeks;w++)for(let d=0;d<7;d++){
   const v=nutritionEntry(w,d);if(!v)continue;
@@ -115,7 +97,7 @@ function tally(){const cfg=config(),p=window.RTS40ProfilePlan?.profile?.()||{},w
 function currentLevel(xp){const levels=[...config().levels].sort((a,b)=>a.xp-b.xp);let i=0;levels.forEach((l,j)=>{if(xp>=l.xp)i=j});return {levels,i,level:levels[i],next:levels[i+1]};}
 let previous=null;
 function celebration(points,levelUp){if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;const box=document.createElement('div');box.className='rtyg-celebrate';box.setAttribute('role','status');box.innerHTML=`<div class="rtyg-celebrate-card"><div class="rtyg-sparkles">🎉 ✨ 🎊</div><h2>${levelUp?'🏆 LEVEL UP!':'Geweldig gedaan!'}</h2><p>Activiteit afgerond</p><strong>+${points} XP</strong>${levelUp?`<p>Nieuw level: ${safe(levelUp.icon)} ${safe(levelUp.name)}</p>`:''}<button type="button">Verder</button></div>`;box.querySelector('button').onclick=()=>box.remove();document.body.append(box);setTimeout(()=>box.remove(),4300)}
-function draw(){const host=document.getElementById('rtyg-rewards');if(!host)return;if(!nutritionLoaded){host.textContent='XP en dagregistraties laden…';return;}const t=tally(),lev=currentLevel(t.xp),max=lev.next?.xp??t.xp,percent=lev.next?Math.max(0,Math.min(100,Math.round((t.xp-lev.level.xp)/(max-lev.level.xp)*100))):100;
+function draw(){const host=document.getElementById('rtyg-rewards');if(!host)return;const t=tally(),lev=currentLevel(t.xp),max=lev.next?.xp??t.xp,percent=lev.next?Math.max(0,Math.min(100,Math.round((t.xp-lev.level.xp)/(max-lev.level.xp)*100))):100;
  host.innerHTML=`<div class="rtyg-rewards-summary"><div><small>MIJN VOORTGANG</small><h2>${safe(lev.level.icon)} Level ${lev.i+1}: ${safe(lev.level.name)}</h2><p>${t.done} van ${t.total} activiteiten afgerond</p></div><div class="rtyg-xp"><strong>⭐ ${t.xp} XP</strong><small>${lev.next?'Nog '+(lev.next.xp-t.xp)+' XP tot '+safe(lev.next.name):'Hoogste level bereikt!'}</small></div></div><div class="rtyg-xpbar"><span style="width:${percent}%"></span></div><button id="rtyg-levels-toggle" type="button">🏆 Bekijk alle levels</button><div id="rtyg-level-roadmap" hidden>${lev.levels.map((l,i)=>`<div class="rtyg-level ${i===lev.i?'current':''}"><span>${safe(l.icon)} Level ${i+1}: ${safe(l.name)}</span><span>${i<lev.i?'✓ Behaald':i===lev.i?'⭐ Huidig':'🔒 '+l.xp+' XP'}</span></div>`).join('')}</div>`;
  host.querySelector('#rtyg-levels-toggle').onclick=()=>{const el=host.querySelector('#rtyg-level-roadmap');el.hidden=!el.hidden};
  if(previous!==null&&t.done>previous.done){const old=currentLevel(previous.xp);celebration(t.xp-previous.xp,lev.i>old.i?lev.level:null)}previous=t;
@@ -190,7 +172,7 @@ function addAdmin(){
  const nutrition=document.createElement('section');nutrition.id='rtyg-nutrition-config';nutrition.innerHTML='<h3>Nutrition XP</h3><p>Vul positieve en negatieve punten in. Bijvoorbeeld +2 voor niet gesnoept en -3 voor wel gesnoept.</p>';
  const fields=[['snacksNo','Niet gesnoept'],['snacksYes','Wel gesnoept'],['alcoholNo','Geen alcohol'],['alcoholYes','Wel alcohol']];
  fields.forEach(([key,label])=>{const row=document.createElement('label');row.className='rtyg-nutrition-points';row.textContent=label;const input=document.createElement('input');input.type='number';input.step='1';input.dataset.nutrition=key;input.value=config().nutrition?.[key]??defaults.nutrition[key];row.append(input);nutrition.append(row)});
- const saveNutrition=document.createElement('button');saveNutrition.type='button';saveNutrition.textContent='XP-instellingen opslaan';saveNutrition.onclick=()=>{const next=config();next.nutrition={...(next.nutrition||defaults.nutrition)};nutrition.querySelectorAll('[data-nutrition]').forEach(el=>next.nutrition[el.dataset.nutrition]=Number(el.value));saveConfig(next);window.RTS40Sync?.uploadNow?.().catch(console.error);alert('Nutrition XP opgeslagen')};nutrition.append(saveNutrition);other.append(nutrition);
+ const saveNutrition=document.createElement('button');saveNutrition.type='button';saveNutrition.textContent='XP-instellingen opslaan';saveNutrition.onclick=()=>{const next=config();next.nutrition={...(next.nutrition||defaults.nutrition)};nutrition.querySelectorAll('[data-nutrition]').forEach(el=>next.nutrition[el.dataset.nutrition]=Number(el.value));saveConfig(next);window.RTS40Sync?.uploadNow?.().catch(console.error);alert('Nutrition XP opgeslagen')};nutrition.append(saveNutrition);/* Nutrition configuration retired. */
  body.append(other);const otherBtn=document.createElement('button');otherBtn.className='rtyg-admin-home-card';otherBtn.type='button';otherBtn.textContent='⚙️ Overige instellingen';otherBtn.onclick=()=>show('other');landing.append(otherBtn);body.prepend(landing);
  modules.push(other);
  show(null);
@@ -211,7 +193,7 @@ function menu(){
  wrapper.append(toggle,dropdown);header.append(wrapper);
  document.addEventListener('click',e=>{if(!wrapper.contains(e.target))close()});
 }
-function init(){const header=document.querySelector('#goalStats');if(header&&!document.getElementById('rtyg-rewards')){const div=document.createElement('section');div.id='rtyg-rewards';header.insertAdjacentElement('afterend',div)}menu();draw();loadNutrition().catch(err=>{console.error('Nutrition laden mislukt',err);const host=document.getElementById('rtyg-rewards');if(host)host.textContent='⚠ XP niet beschikbaar: voedingsregistraties konden niet worden geladen.'});const training=document.getElementById('trainingDays');if(training){new MutationObserver(()=>{const now=tally();if(previous&&now.done!==previous.done)draw()}).observe(training,{childList:true})}const admin=document.getElementById('adminBtn');admin?.addEventListener('click',()=>setTimeout(addAdmin,100));}
+function init(){const header=document.querySelector('#goalStats');if(header&&!document.getElementById('rtyg-rewards')){const div=document.createElement('section');div.id='rtyg-rewards';header.insertAdjacentElement('afterend',div)}menu();draw();const training=document.getElementById('trainingDays');if(training){new MutationObserver(()=>{const now=tally();if(previous&&now.done!==previous.done)draw()}).observe(training,{childList:true})}const admin=document.getElementById('adminBtn');admin?.addEventListener('click',()=>setTimeout(addAdmin,100));}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 function celebrateNutrition(delta,total){const el=document.createElement('div');el.className='rtyg-nutrition-xp-toast';el.setAttribute('role','status');el.textContent=`${delta>0?'⭐ +':''}${delta} XP · Je hebt nu ${total} XP`;document.body.append(el);setTimeout(()=>el.remove(),3800)}
 window.RTYGRewards={tally,config,saveConfig,draw,celebrateNutrition,loadNutrition,saveNutrition,nutritionEntry,nutritionReady};
