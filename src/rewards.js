@@ -26,10 +26,10 @@ function categoryFor(w,d){
  return scheduled||null;
 }
 function isCompleted(w,d){
+ const plan=window.RTYGGetDisplayedPlan?.(w)||window.RTS40ProfilePlan?.plan?.(w)||[];
+ if(window.RTYGTrainingStatus)return window.RTYGTrainingStatus.resolve(w,d,plan[d]||[])==='done';
  if(get(`act-${w}-${d}-0`)===true)return true;
- // Interval and tempo may be finalized through the result form rather than a checkbox.
- const result=get(`tempo-feedback-${w}-${d}`);
- return result?.saved===true&&!!result.rating;
+ const result=get(`tempo-feedback-${w}-${d}`);return result?.saved===true&&!!result.rating;
 }
   // User-scoped cloud nutrition cache. Never use another user's localStorage food-* values.
   let nutritionUser=null,nutritionRows=new Map(),nutritionLoaded=false,nutritionPromise=null;
@@ -98,7 +98,7 @@ function currentLevel(xp){const levels=[...config().levels].sort((a,b)=>a.xp-b.x
 let previous=null;
 function celebration(points,levelUp){if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;const box=document.createElement('div');box.className='rtyg-celebrate';box.setAttribute('role','status');box.innerHTML=`<div class="rtyg-celebrate-card"><div class="rtyg-sparkles">🎉 ✨ 🎊</div><h2>${levelUp?'🏆 LEVEL UP!':'Geweldig gedaan!'}</h2><p>Activiteit afgerond</p><strong>+${points} XP</strong>${levelUp?`<p>Nieuw level: ${safe(levelUp.icon)} ${safe(levelUp.name)}</p>`:''}<button type="button">Verder</button></div>`;box.querySelector('button').onclick=()=>box.remove();document.body.append(box);setTimeout(()=>box.remove(),4300)}
 function draw(){const host=document.getElementById('rtyg-rewards');if(!host)return;const t=tally(),lev=currentLevel(t.xp),max=lev.next?.xp??t.xp,percent=lev.next?Math.max(0,Math.min(100,Math.round((t.xp-lev.level.xp)/(max-lev.level.xp)*100))):100;
- host.innerHTML=`<div class="rtyg-rewards-summary"><div><small>MIJN VOORTGANG</small><h2>${safe(lev.level.icon)} Level ${lev.i+1}: ${safe(lev.level.name)}</h2><p>${t.done} van ${t.total} activiteiten afgerond</p></div><div class="rtyg-xp"><strong>⭐ ${t.xp} XP</strong><small>${lev.next?'Nog '+(lev.next.xp-t.xp)+' XP tot '+safe(lev.next.name):'Hoogste level bereikt!'}</small></div></div><div class="rtyg-xpbar"><span style="width:${percent}%"></span></div><button id="rtyg-levels-toggle" type="button">🏆 Bekijk alle levels</button><div id="rtyg-level-roadmap" hidden>${lev.levels.map((l,i)=>`<div class="rtyg-level ${i===lev.i?'current':''}"><span>${safe(l.icon)} Level ${i+1}: ${safe(l.name)}</span><span>${i<lev.i?'✓ Behaald':i===lev.i?'⭐ Huidig':'🔒 '+l.xp+' XP'}</span></div>`).join('')}</div>`;
+ host.innerHTML=`<div class="rtyg-rewards-summary"><div><small>MIJN VOORTGANG</small><h2>${safe(lev.level.icon)} Level ${lev.i+1}: ${safe(lev.level.name)}</h2><p>${t.done} van ${t.total} activiteiten afgerond</p></div><div class="rtyg-xp"><strong>⭐ ${t.xp} XP</strong><small>${lev.next?'Nog '+(lev.next.xp-t.xp)+' XP tot '+safe(lev.next.name):'Hoogste level bereikt!'}</small></div></div><div class="rtyg-xpbar"><span style="width:${percent}%"></span></div><div class="rtyg-level-preview">${lev.levels.map((l,i)=>({l,i})).filter(x=>x.i>=Math.max(0,lev.i-1)&&x.i<=Math.min(lev.levels.length-1,lev.i+2)).map(({l,i})=>`<div class="rtyg-preview-level ${i===lev.i?'current':''}"><span>${safe(l.icon)} ${safe(l.name)}</span><small>${i<lev.i?'✓ Behaald':i===lev.i?'⭐ Huidig':l.xp+' XP'}</small></div>`).join('')}</div><button id="rtyg-levels-toggle" type="button">🏆 Bekijk alle levels</button><div id="rtyg-level-roadmap" hidden>${lev.levels.map((l,i)=>`<div class="rtyg-level ${i===lev.i?'current':''}"><span>${safe(l.icon)} Level ${i+1}: ${safe(l.name)}</span><span>${i<lev.i?'✓ Behaald':i===lev.i?'⭐ Huidig':'🔒 '+l.xp+' XP'}</span></div>`).join('')}</div>`;
  host.querySelector('#rtyg-levels-toggle').onclick=()=>{const el=host.querySelector('#rtyg-level-roadmap');el.hidden=!el.hidden};
  if(previous!==null&&t.done>previous.done){const old=currentLevel(previous.xp);celebration(t.xp-previous.xp,lev.i>old.i?lev.level:null)}previous=t;
 }
