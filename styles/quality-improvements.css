@@ -18,3 +18,13 @@
 #rtyg-achievements .rtyg-preview-level.current{border-radius:8px;background:#e4f6ee;color:#103e31;font-weight:800}
 #rtyg-achievements .rtyg-preview-level small{white-space:nowrap}
 #rtyg-achievements .rtyg-level-preview:has(+ #rtyg-levels-toggle + #rtyg-level-roadmap:not([hidden])){display:none}
+
+/* Correct legacy dashboard.css forcing hidden roadmap visible. */
+#rtyg-achievements #rtyg-rewards #rtyg-level-roadmap[hidden]{display:none!important}
+#rtyg-achievements #rtyg-rewards .rtyg-level-preview[hidden]{display:none!important}
+#rtyg-achievements #rtyg-rewards #rtyg-levels-toggle{display:inline-flex!important;align-items:center;justify-content:center;width:auto;min-height:36px;padding:9px 13px!important;background:#f3faf7!important;color:#174b3e!important;border:1px solid #a8d4c6!important;border-radius:9px!important;opacity:1!important;font-weight:750!important;cursor:pointer!important}
+#rtyg-achievements #rtyg-rewards #rtyg-levels-toggle:focus-visible{outline:2px solid #087f65;outline-offset:2px}
+#rtyg-achievements #rtyg-rewards #rtyg-level-roadmap:not([hidden]){display:block!important}
+#rtyg-achievements #rtyg-rewards .rtyg-level-preview:not([hidden]){display:grid!important}
+#rtyg-achievements #rtyg-rewards-back{margin-bottom:3px!important}
+#rtyg-achievements .rtyg-section-heading{padding-top:0!important}
