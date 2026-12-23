@@ -1,0 +1,9 @@
+/* Explicit styling; do not depend on legacy menu-guide.css selectors. */
+.rtyg-nav .rtyg-more{box-sizing:border-box!important;position:absolute!important;top:calc(100% + 8px)!important;right:0!important;left:auto!important;width:min(270px,calc(100vw - 40px))!important;min-width:0!important;padding:12px!important;background:#fff!important;border:1px solid #d7e6ed!important;border-radius:14px!important;box-shadow:0 12px 28px #0d304124!important;z-index:1000!important;max-height:75vh;overflow-y:auto}
+.rtyg-nav .rtyg-more[hidden]{display:none!important}
+.rtyg-nav .rtyg-more .rtyg-menu-group{display:flex!important;flex-direction:column!important;gap:2px!important;padding:9px 0!important;border-bottom:1px solid #e2edf0!important;margin:0!important}
+.rtyg-nav .rtyg-more .rtyg-menu-group:last-child{border-bottom:0!important}
+.rtyg-nav .rtyg-more .rtyg-menu-heading{display:block!important;color:#008b68!important;font-size:11px!important;font-weight:850!important;letter-spacing:1px!important;padding:4px 9px 8px!important}
+.rtyg-nav .rtyg-more .rtyg-menu-group>button{position:static!important;display:block!important;width:100%!important;margin:0!important;padding:10px 9px!important;text-align:left!important;border:0!important;border-radius:8px!important;background:transparent!important;color:#15354d!important;font-size:13px!important;line-height:1.35!important;font-weight:650!important;cursor:pointer!important;white-space:normal!important}
+.rtyg-nav .rtyg-more .rtyg-menu-group>button:hover,.rtyg-nav .rtyg-more .rtyg-menu-group>button:focus-visible{background:#eaf7f2!important;outline:2px solid transparent}
+#rtyg-legacy-plan-actions{display:none!important}
