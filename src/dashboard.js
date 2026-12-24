@@ -36,7 +36,7 @@ function trainingRows(w,d,acts,extras,added){
  if(!all.length)all.push({title:'Rust / herstel',detail:'',icon:'💤',rest:true,done:(original||[]).some((x,i)=>x&&!/^(rust|geen activiteit)/i.test(String(x))&&!!generalMove(w,d,i))});
  return all.map(t=>`<div class="rtyg-training-entry"><span class="rtyg-training-text"><strong>${safe(t.title)}</strong>${t.grid?compactExerciseGrid(t.detail):t.detail?`<small title="${safe(t.detail)}">${safe(shortDetail(t.detail))}</small>`:''}</span><span class="rtyg-training-icon" aria-hidden="true">${t.icon}</span><span class="rtyg-training-check ${t.done?'done':''}" aria-label="${t.done?'Afgerond':'Niet afgerond'}">${t.done?'✓':''}</span></div>`).join('')}
 
-function shortDetail(text){return String(text||'').replace(/\s*[·|]\s*/g,' · ').slice(0,105)}
+function shortDetail(text){return String(text||'').replace(/\s*\([^()]*\)/g,'').replace(/\s*[·|]\s*/g,' · ').trim().slice(0,105)}
 function missed(w,d,acts){const active=acts?.some(x=>x&&!/^(rust|geen activiteit)/i.test(x));if(!active)return false;if(dayDone(w,d))return false;const date=dateFor(w,d);if(!date)return false;date.setHours(0,0,0,0);const now=new Date();now.setHours(0,0,0,0);return date<now}
 
 function changeWeek(delta){const max=Math.max(1,Number(profile().weeks)||12);selectedWeek=Math.min(max,Math.max(1,selectedWeek+delta));const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(selectedWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}renderToday()}
