@@ -205,11 +205,11 @@ function renderTraining(){let w=+document.querySelector('.weekSelect').value,p=w
 let d=selectedDay,acts=p[d];if(rtygCompletedDay(w,d)&&['swap','move'].includes(rtygTrainingSubview))rtygTrainingSubview=null;let html=`<article class="card dayDetail" data-training-date="${extraDate(w,d)}"><div class="dayhead"><h3>${acts.length?(/Kracht/i.test(acts[0])?'🏋️':/Thuis/i.test(acts[0])?'🏠':/Plyometrisch/i.test(acts[0])?'⚡':/Rust/i.test(acts[0])?'🌿':'🏃'):''} ${D[d]} <small>${fullDateLabel(w,d)}</small></h3><span class="pill">week ${w}</span></div><h2 class="rtyg-training-title">Mijn Training</h2>${acts.length?'':'<div class="details noTraining">Geen training gepland. Het schema is op deze datum nog niet gestart.</div>'}`;if(!acts.length){rtygTrainingSubview=null;html+=`</article>`;trainingDays.innerHTML=overview+html;return}if(!rtygTrainingSubview)html+=rtygEnduranceAlternativeNotice(w,d,acts);
  if(!rtygTrainingSubview)acts.forEach((a,i)=>{
  const generalMove=rtygGeneralMoveFor(w,d,i);
- if(generalMove && generalMove.target!==d){html+=`<div class="activity" style="padding:12px;border:1px solid #cbdde7;border-radius:10px;color:#496477">↪ ${esc(a)} verplaatst naar ${D[generalMove.target]}</div>`;return;}
+ if(generalMove && generalMove.target!==d){return;}
  let k=`act-${w}-${d}-${i}`,ok=get(k,false),shown=i===0?a:a;const category=window.RTS40ProfilePlan?.categoriesForDay(d)?.[0];const simple=category==='wandelen'||category==='fietsen';const variant=simple?window.RTYGActivityVariants?.pick(category,w,d):null;const title=simple?window.RTYGCategories?.label(category)||category:shown;const details=simple?a:null;html+=`<div class="activity rtyg-planned-display"><div class="${ok?'done':''}"><b>${esc(/^(rust|geen activiteit)/i.test(shown)?'Rust / herstel':title)}</b>${simple?(details?`<div class="details">${esc(details)}</div>`:''):(d===2?'<div class="details">10–15 min inlopen + kern + uitlopen · max. 60 min</div>':'')}</div></div>`});if(!rtygTrainingSubview){for(const moved of rtygGeneralMovesArriving(w,d)){
  const done=get(`act-${w}-${moved.origin}-${moved.index}`,false);
  const cat=window.RTS40ProfilePlan?.categoriesForDay(moved.origin)?.[0]||'';
- html+=`<div class="activity" style="border:1px solid #b4d7c8;border-radius:10px;padding:12px;margin:8px 0"><div><b>${esc(moved.label)}</b><div class="details">Verplaatst vanaf ${D[moved.origin]} · telt één keer mee</div></div></div>`;
+ html+=`<div class="activity rtyg-moved-arrival"><div><b>${esc(moved.label)}</b><div class="details">Verplaatst vanaf ${D[moved.origin]}</div></div>${done?'<span class="rtyg-moved-done">✓ Afgerond</span>':`<button type="button" class="rtyg-moved-finish" onclick="rtygFinishMoved(${w},${moved.origin},${moved.index},${d})">✓ Training afronden</button>`}</div>`;
  }}
  if(!rtygTrainingSubview && (isPastTrainingDay(w,d)||rtygCompletedDay(w,d)) && acts.some(a=>a&&!/^(rust|geen activiteit)/i.test(a))){
  const completed=rtygCompletedDay(w,d);
@@ -494,7 +494,7 @@ function rtygToggleTool(kind){
 // General activity moves are an overlay on the plan, never a plan regeneration.
 // Completion remains keyed to the original activity, avoiding double counts and XP.
 function rtygGeneralMoveKey(w,origin,index){return 'rtyg.general.move.'+w+'-'+origin+'-'+index}
-function rtygGeneralMoveFor(w,origin,index){const v=get(rtygGeneralMoveKey(w,origin,index),null);return v&&Number.isInteger(v.target)&&v.target>=0&&v.target<7&&v.target!==origin?v:null}
+function rtygGeneralMoveFor(w,origin,index){const key=rtygGeneralMoveKey(w,origin,index);const raw=localStorage.getItem(key)??window.RTS40State?.get?.()?.preferences?.[key];let v=null;try{v=typeof raw==='string'?JSON.parse(raw):raw}catch{};return v&&Number.isInteger(v.target)&&v.target>=0&&v.target<7&&v.target!==origin?v:null}
 function rtygGeneralMovesArriving(w,d){const result=[];const weekPlan=plan(w);for(let origin=0;origin<7;origin++){
  if(origin===d)continue;(weekPlan[origin]||[]).forEach((label,index)=>{const move=rtygGeneralMoveFor(w,origin,index);if(move?.target===d)result.push({origin,index,label:String(label)})});
  }return result;}
@@ -505,15 +505,33 @@ function rtygGeneralMoveBox(w,d){const activities=(plan(w)[d]||[]).map((label,in
  const current=rtygGeneralMoveFor(w,d,a.index);
  return `<div style="margin:12px 0"><b>${esc(a.label)}</b>${current?`<p>Verplaatst naar ${D[current.target]}</p><button type="button" onclick="rtygClearGeneralMove(${w},${d},${a.index})">Herstellen</button>`:''}<div class="replanActions">${choices.map(target=>`<button type="button" class="secondary" onclick="rtygSetGeneralMove(${w},${d},${a.index},${target})">${D[target]}</button>`).join('')}</div></div>`}).join('')}</div>`;
 }
+function rtygSaveGeneralMove(w,origin,index,value){
+ const key=rtygGeneralMoveKey(w,origin,index),serialized=JSON.stringify(value);
+ localStorage.setItem(key,serialized);
+ const state=window.RTS40State?.get?.();if(state)window.RTS40State.update('preferences',{...(state.preferences||{}),[key]:serialized});
+ window.dispatchEvent(new Event('rtyg:plan-updated'));
+}
+function rtygFinishMoved(w,origin,index,target){
+ const move=rtygGeneralMoveFor(w,origin,index);
+ if(!move||move.target!==target)return alert('Deze training is niet meer naar deze dag verplaatst.');
+ const key=`act-${w}-${origin}-${index}`;
+ if(get(key,false)===true)return;
+ if(!confirm('De verplaatste training als afgerond registreren?'))return;
+ localStorage.setItem(key,'true');
+ const state=window.RTS40State?.get?.();if(state)window.RTS40State.update('results',{...(state.results||{}),[key]:'true'});
+ window.dispatchEvent(new Event('rtyg:plan-updated'));
+ window.RTS40Sync?.uploadNow?.().catch(console.error);
+ rtygTrainingSubview=null;renderTraining();
+}
 function rtygSetGeneralMove(w,origin,index,target){
  if(!Number.isInteger(target)||target<0||target>6||target===origin||isPastTrainingDay(w,target))return alert('Kies een geldige toekomstige dag in dezelfde week.');
  if(get(`act-${w}-${origin}-${index}`,false))return alert('Een afgeronde training kun je niet verplaatsen.');
  const destination=plan(w)[target]||[];
  if(destination.some(x=>/kracht|plyometrisch|tempo|interval/i.test(String(x)))&&!confirm('Op deze dag staat al een mogelijk zware training. Toch verplaatsen?'))return;
- set(rtygGeneralMoveKey(w,origin,index),{target,updatedAt:new Date().toISOString()});
+ rtygSaveGeneralMove(w,origin,index,{target,updatedAt:new Date().toISOString()});
  rtygTrainingSubview=null;renderTraining();window.RTS40Sync?.uploadNow?.().catch(console.warn);
 }
-function rtygClearGeneralMove(w,origin,index){set(rtygGeneralMoveKey(w,origin,index),null);rtygTrainingSubview=null;renderTraining();window.RTS40Sync?.uploadNow?.().catch(console.warn)}
+function rtygClearGeneralMove(w,origin,index){rtygSaveGeneralMove(w,origin,index,null);rtygTrainingSubview=null;renderTraining();window.RTS40Sync?.uploadNow?.().catch(console.warn)}
 
 function rtygSimpleEvaluation(w,d){
  const acts=window.RTYGGetDisplayedPlan?.(w)?.[d]||plan(w)[d]||[];
@@ -677,3 +695,5 @@ function rtygEnduranceAlternativeNotice(w,d,acts){
 function rtygSaveExtraManualDistance(w,d,i){const el=document.getElementById(`rtyg-extra-manual-${w}-${d}-${i}`);const km=Number(el?.value);if(!el||!Number.isFinite(km)||km<=0||km>1000){alert('Vul een geldige afstand in kilometers in.');return}const k=extraDayKey(w,d),items=get(k,[]);if(!items[i])return;items[i].distanceKm=km;items[i].distanceSource='manual';items[i].completed=true;set(k,items);window.dispatchEvent(new Event('rtyg:plan-updated'));window.RTS40Sync?.uploadNow?.().catch(console.warn);renderTraining()}
 
 function rtygSaveReplacementDistance(w,d,i){const input=document.getElementById(`rtyg-fallback-km-${w}-${d}-${i}`);const km=Number(input?.value);if(!input||!Number.isFinite(km)||km<=0||km>1000){alert('Vul een geldige afstand in kilometers in.');return}localStorage.setItem(`rtyg.manual.distance.${w}-${d}-${i}`,String(km));localStorage.setItem(`act-${w}-${d}-${i}`,'true');window.dispatchEvent(new Event('rtyg:plan-updated'));window.RTS40Sync?.uploadNow?.().catch(console.warn);renderTraining()}
+
+(()=>{const style=document.createElement('style');style.textContent=`#trainingDays .rtyg-moved-arrival{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border:1px solid #b4d7c8;border-radius:10px;padding:12px;margin:8px 0;min-width:0}#trainingDays .rtyg-moved-arrival>div{min-width:0;flex:1 1 180px}#trainingDays .rtyg-moved-arrival b{overflow-wrap:normal;word-break:normal}#trainingDays .rtyg-moved-finish{border:1px solid #a9d5c4;border-radius:9px;padding:9px 12px;background:#e8f6ef;color:#075d48;font-weight:700;cursor:pointer}#trainingDays .rtyg-moved-done{color:#087e60;font-weight:700}`;document.head.append(style)})();
