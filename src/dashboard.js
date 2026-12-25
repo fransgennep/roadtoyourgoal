@@ -17,7 +17,7 @@ function weekForToday(){
 }
 function extraIcon(x){const t=String(x?.libraryType||x?.category||x?.name||'').toLowerCase();return /kracht/.test(t)?'🏋️':/plyometr/.test(t)?'⚡':/thuisvideo|video/.test(t)?'🎬':/thuis/.test(t)?'🏠':/wandel/.test(t)?'🚶':/fiets/.test(t)?'🚴':/interval/.test(t)?'🏃':/tempo|duurloop|hardlop/.test(t)?'🏃':'🏅'}
 function selectedCategory(w,d){try{const saved=JSON.parse(localStorage.getItem('rtyg.swap.category.'+w+'.'+d)||'null');return saved?.type||null}catch{return null}}
-function categoryIcon(w,d,acts){const chosen=selectedCategory(w,d);if(chosen){return ({kracht:'🏋️',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',wandelen:'🚶',fietsen:'🚴',plyometrisch:'⚡',thuisvideo:'🎬',thuis:'🏠',rust:'💤'})[chosen]||'🏅'}if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0])){const x=newActivities(w,d);return x.length?extraIcon(x[0]):'💤'}const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',thuisvideo:'🎬',thuis:'🏠'})[cat]||'🏅'}
+function categoryIcon(w,d,acts){const chosen=selectedCategory(w,d);if(chosen){return ({kracht:'🏋️',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',wandelen:'🚶',fietsen:'🚴',plyometrisch:'⚡',thuisvideo:'🎬',thuis:'🏠',rust:'💤'})[chosen]||'🏅'}if(!acts?.length)return '';if(/^(rust|geen activiteit)/i.test(acts[0])){const x=newActivities(w,d);return x.length?extraIcon(x[0]):'💤'}const text=String(acts?.join(' ')||'').toLowerCase();if(/\bkm\b|duurloop|rustig/.test(text))return '🏃';if(/kracht/.test(text))return '🏋️';if(/plyometr/.test(text))return '⚡';if(/interval/.test(text))return '🏃';const cat=window.RTS40ProfilePlan?.schedule?.()?.[d]?.[0]||'';return ({wandelen:'🚶',fietsen:'🚴',kracht:'🏋️',plyometrisch:'⚡',interval:'🏃',tempoloop:'🏃',duurloop:'🏃',thuisvideo:'🎬',thuis:'🏠'})[cat]||'🏅'}
 function exerciseGrid(detail){
  const parts=String(detail||'').split(/\s+·\s+/).map(x=>x.trim()).filter(Boolean),items=[];
  const dose=/^(?:\d+\s*[×xX]\s*\d|\d+\s*(?:sets?|herhalingen|reps?)\b)/i;
@@ -33,7 +33,42 @@ function missed(w,d,acts){const active=acts?.some(x=>x&&!/^(rust|geen activiteit
 function changeWeek(delta){const max=Math.max(1,Number(profile().weeks)||12);selectedWeek=Math.min(max,Math.max(1,selectedWeek+delta));const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(selectedWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}renderToday()}
 function openDetails(day,targetWeek=week()){const selector=document.querySelector('.weekSelect');if(selector){selector.value=String(targetWeek);selector.dispatchEvent(new Event('change',{bubbles:true}))}switchPage('detail');const days=document.querySelectorAll('#trainingDays .weekDay');days[day]?.click();}
 function profile(){return window.RTS40ProfilePlan?.profile?.()||{}}
-function plan(w){if(!window.RTS40ProfilePlan?.isActive?.())return Array.from({length:7},()=>[]);return window.RTYGGetDisplayedPlan?.(w)||window.RTS40ProfilePlan.plan(w)||[]}
+function plan(w){
+ if(!window.RTS40ProfilePlan?.isActive?.())return Array.from({length:7},()=>[]);
+ const source=window.RTYGGetDisplayedPlan?.(w)||window.RTS40ProfilePlan.plan(w)||[];
+ const result=Array.from({length:7},(_,d)=>[...(source[d]||[])]);
+ // The training detail view stores a move against the ORIGINAL day and activity index.
+ // Apply these records only to the overview; do not modify the saved plan.
+ const saved=window.RTS40State?.get?.()?.results||{};
+ const read=key=>{
+  let value=Object.prototype.hasOwnProperty.call(saved,key)?saved[key]:null;
+  if(value==null){try{value=localStorage.getItem(key)}catch{}}
+  if(typeof value==='string'){try{return JSON.parse(value)}catch{return null}}
+  return value;
+ };
+ const moved=[];
+ for(let origin=0;origin<7;origin++)for(let i=0;i<(source[origin]||[]).length;i++){
+  const key=`rtyg.general.move.${w}-${origin}-${i}`;
+  const entry=read(key),target=Number(entry?.target);
+  if(!entry||!Number.isInteger(target)||target<0||target>6||target===origin)continue;
+  const activity=source[origin][i];
+  if(!activity||/^(rust|geen activiteit)/i.test(String(activity)))continue;
+  moved.push({origin,index:i,target,activity});
+ }
+ for(const item of moved){
+  // Remove by original index, descending so multiple moves do not shift indices.
+  const arr=result[item.origin];
+  const at=arr.indexOf(item.activity);
+  if(at>=0)arr.splice(at,1);
+ }
+ for(const item of moved){
+  const dest=result[item.target];
+  if(dest.length===1&&/^(rust|geen activiteit)/i.test(String(dest[0])))dest.length=0;
+  dest.push(item.activity);
+ }
+ for(let d=0;d<7;d++)if(!result[d].length)result[d]=['Rust / herstel'];
+ return result;
+}
 function newActivities(w,d){const date=dateFor(w,d);if(!date)return [];const key='extra-activity-'+date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');try{const items=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(items)?items:[]}catch{return []}}
 function beforeStart(w,d){const date=dateFor(w,d),start=profile().startDate?new Date(profile().startDate+'T12:00:00'):null;return !!(date&&start&&date<start)}
 function videoWeekDescription(w,d){
