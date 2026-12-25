@@ -24,6 +24,6 @@ function polish(){
 }
 let queued=false;
 const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;polish()})};
-const start=()=>{schedule();const page=root();if(page)new MutationObserver(schedule).observe(page,{childList:true,subtree:true});window.addEventListener('rtyg:week-rendered',schedule)};
+const start=()=>{schedule();const page=root();if(page)new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('.rtyg-week-details')||n.querySelector?.('.rtyg-week-details')))))schedule()}).observe(page,{childList:true,subtree:false});window.addEventListener('rtyg:week-rendered',schedule)};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
