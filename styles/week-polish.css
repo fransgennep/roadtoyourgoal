@@ -1,0 +1,11 @@
+/* Scope all refinements to the week overview. */
+#rtyg-week-page .rtyg-week-details .rtyg-week-heading h3{display:none!important}
+#rtyg-week-page .rtyg-week-details .rtyg-week-heading .rtyg-eyebrow{color:#0c9b79;letter-spacing:1.4px;font-weight:850}
+#rtyg-week-page .rtyg-week-table{gap:8px!important;border:0!important;background:transparent!important;overflow:visible!important}
+#rtyg-week-page .rtyg-week-table .rtyg-clean-row{border:1px solid #dbe7ed!important;border-radius:9px!important;overflow:hidden}
+#rtyg-week-page .rtyg-clean-activity strong.rtyg-polished-title{display:flex!important;align-items:center;gap:6px!important}
+#rtyg-week-page .rtyg-polished-title .rtyg-clean-type{display:inline-block!important;font-size:16px!important;line-height:1!important;flex:none}
+#rtyg-week-page .rtyg-polished-healthcheck{font-size:9px!important;line-height:1.2!important}
+#rtyg-week-page .rtyg-polished-healthcheck.is-complete{text-decoration:none!important}
+#rtyg-week-page .rtyg-exercise-chip{font-size:9px!important;line-height:14px!important;padding:0 4px!important}
+#rtyg-week-page .rtyg-exercise-grid{grid-auto-rows:14px!important;gap:2px 7px!important;max-height:30px!important}
