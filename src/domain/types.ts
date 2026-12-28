@@ -1,4 +1,5 @@
 import type { Category } from './categories';
+import type { TestRun } from './test-run';
 
 export type GoalType = 'fitness' | 'finish' | 'time';
 /** Alleen interval en tempo krijgen een richttempo. */
@@ -20,6 +21,8 @@ export interface Profile {
   longestKm: number;
   /** Zeven dagen, maandag eerst. */
   schedule: Category[];
+  /** Testlopen, uit het document. Worden niet bij het profiel zelf bewaard. */
+  tests?: TestRun[];
 }
 
 /** Verwijst naar een training in het schema: week vanaf 1, dag 0 = maandag. */

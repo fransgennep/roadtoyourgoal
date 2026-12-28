@@ -21,13 +21,13 @@ const km = (n: number) => `${n.toLocaleString('nl-NL', { maximumFractionDigits: 
 const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 
 /** Kijkt eerlijk of het schema bij het doel past. Dit zijn vuistregels, geen voorspelling. */
-export function reviewGoal(profile: Profile, plans: WeekPlan[]): GoalReview {
+export function reviewGoal(profile: Profile, plans: WeekPlan[], week = 1): GoalReview {
   const checks: GoalCheck[] = [];
   const { schedule, goalType, distanceKm, weeks } = profile;
   const runs = schedule.filter((c) => c === 'duurloop' || c === 'interval' || c === 'tempoloop').length;
   const interval = schedule.includes('interval'), tempo = schedule.includes('tempoloop');
 
-  const endurance = plans.map((week) => week.flat().map((label) => Number(label.match(/^(\d+(?:\.\d+)?) km/)?.[1] ?? 0)).filter(Boolean));
+  const endurance = plans.map((week) => week.flat().map((label) => Number(label.match(/^(\d+(?:\.\d+)?) km (?:trail )?rustig/)?.[1] ?? 0)).filter(Boolean));
   const weekKm = plans.map((labels, i) => endurance[i]!.reduce((a, b) => a + b, 0)
     + schedule.reduce((sum, c, day) => {
       if (c !== 'interval' && c !== 'tempoloop') return sum;
@@ -39,10 +39,10 @@ export function reviewGoal(profile: Profile, plans: WeekPlan[]): GoalReview {
 
   let level: GoalReview['level'] = null;
   if (goalType === 'time') {
-    const { current } = trainingLevel(profile, 1);
+    const { current, used } = trainingLevel(profile, week);
     if (current === null) checks.push({ state: 'warn', title: 'Je huidige niveau is onbekend', text: 'Zonder recente 10 km-tijd rekent het schema alsof je je doel al kunt lopen. Je tempo’s zijn dan waarschijnlijk te snel. Vul je 10 km-tijd in.' });
     else {
-      level = { now: raceTime(current, distanceKm), end: raceTime(trainingLevel(profile, weeks).used, distanceKm), goal: parseTime(profile.targetTime) };
+      level = { now: raceTime(used, distanceKm), end: raceTime(trainingLevel(profile, weeks).used, distanceKm), goal: parseTime(profile.targetTime) };
       const gap = level.now - level.goal, left = level.end - level.goal;
       checks.push(gap <= 0
         ? { state: 'good', title: 'Je doel ligt binnen bereik', text: `Op basis van je 10 km-tijd kun je ${profile.targetTime} nu al lopen. Misschien mag je doel wat scherper.` }

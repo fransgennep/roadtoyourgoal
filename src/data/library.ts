@@ -5,6 +5,7 @@ import { EXERCISES, chooseExercises, type Exercise } from '../domain/exercises';
 import { ALL_ACTIVITIES, DEFAULT_ACTIVITIES, type ActivityOptions } from '../domain/plan';
 import type { Slot } from '../domain/types';
 import { isObject, readKey, type UserDocument } from './document';
+import { testDistance } from '../domain/test-run';
 import { RACE_PROGRAMS, isRaceDistance } from '../domain/workouts';
 import { keys } from './keys';
 import { getProfile, storedCategories, storedWeek } from './read';
@@ -136,7 +137,7 @@ export function runItems(doc: UserDocument, type: RunType): RunItem[] {
       const categories = storedCategories(doc, profile, week);
       storedWeek(doc, week).forEach((labels, day) => {
         const title = categories[day] === category && plannedTitle(labels[0]);
-        if (title) planned.push(title);
+        if (title && !testDistance(title)) planned.push(title);
       });
     }
     for (const title of planned.length ? planned : RACE_PROGRAMS[profile.distanceKm][type]) {

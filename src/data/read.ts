@@ -5,6 +5,7 @@ import { plannedTitle } from '../domain/load';
 import { qualityWorkout, type QualityWorkout } from '../domain/pace';
 import { readProfile } from '../domain/profile';
 import { readRewardSettings, tally, type CountedTraining } from '../domain/rewards';
+import type { TestRun } from '../domain/test-run';
 import type { Feedback, Profile, QualityType, Slot, WeekPlan } from '../domain/types';
 import qualityAlternatives from '../content/quality-alternatives.json';
 import { decode, isObject, readKey, type UserDocument } from './document';
@@ -45,7 +46,18 @@ export interface DayView {
 
 export const QUALITY_TYPE: Partial<Record<Category, QualityType>> = { interval: 'interval', tempoloop: 'tempo' };
 
-export const getProfile = (doc: UserDocument) => readProfile(doc.profile);
+export function getProfile(doc: UserDocument): Profile | null {
+  const profile = readProfile(doc.profile);
+  return profile && { ...profile, tests: getTests(doc) };
+}
+
+/** Alle testlopen, oudste eerst. */
+export const getTests = (doc: UserDocument): TestRun[] =>
+  Object.keys(doc.results).sort().flatMap((key) => {
+    const date = key.match(/^test-(\d{4}-\d{2}-\d{2})$/)?.[1], raw = date ? readKey(doc, key) : null;
+    if (!date || !isObject(raw) || !(Number(raw.km) > 0) || !(Number(raw.seconds) > 0)) return [];
+    return [{ date, km: Number(raw.km), seconds: Number(raw.seconds), place: raw.place === 'treadmill' ? 'treadmill' : 'road', incline: Number(raw.incline) || 0, allOut: raw.allOut !== false, note: String(raw.note ?? ''), use: raw.use !== false }];
+  });
 
 export function storedWeek(doc: UserDocument, week: number): WeekPlan {
   const weeks = doc.trainingPlan?.frozenWeeks;
@@ -278,3 +290,10 @@ export const getCurrentWeek = (doc: UserDocument, today: string) => {
   const profile = getProfile(doc);
   return profile ? currentWeek(profile.startDate, profile.weeks, today) : 1;
 };
+
+/** De snelle training in een week waar een testloop voor in de plaats kan komen; bij voorkeur de interval. */
+export function testSlot(doc: UserDocument, week: number): (Slot & { category: Category }) | null {
+  const open = getWeek(doc, week, '').flatMap((d) => d.trainings).filter((t) => t.quality && t.status === 'planned');
+  const found = open.find((t) => t.category === 'interval') ?? open[0];
+  return found ? { ...found.slot, category: found.category } : null;
+}

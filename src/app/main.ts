@@ -18,6 +18,7 @@ import { libraryScreen } from '../screens/library';
 import { openGenerate, openPlan } from '../screens/plan';
 import { openProfile } from '../screens/profile';
 import { rewardsScreen } from '../screens/rewards';
+import { standingScreen } from '../screens/standing';
 import { trainingScreen } from '../screens/training/training';
 import { weekScreen } from '../screens/week';
 import '../styles/app.css';
@@ -92,6 +93,7 @@ async function start(user: User) {
     if (profile && location.hash === '#prestaties') show(head, rewardsScreen(session, toWeek));
     else if (profile && location.hash === '#oefeningen') show(head, libraryScreen(session, toWeek, render));
     else if (profile && hasPlan(store.document) && ['#doel', '#tempolijn'].includes(location.hash)) show(head, goalScreen(session, today(), toWeek));
+    else if (profile?.goalType === 'time' && hasPlan(store.document) && location.hash === '#tussenstand') show(head, standingScreen(session, today(), toWeek));
     else if (profile && hasPlan(store.document) && slot && slot.week >= 1 && slot.week <= profile.weeks) {
       week = slot.week;
       show(head, trainingScreen(session, slot, today(), toWeek, render));
@@ -158,7 +160,7 @@ function menuButton(session: Session): Node {
       item('📆', 'Mijn week', 'Je planning en trainingen', () => { location.hash = ''; }),
       item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }),
       ...(hasPlan(session.store.document) ? [item('🎯', 'Mijn doel', 'Past je schema bij je doel, en hoe ontstaan je tempo’s?', () => { location.hash = 'doel'; })] : []),
-      ...(hasPlan(session.store.document) && getProfile(session.store.document)?.goalType === 'time' ? [item('📈', 'Mijn tempolijn', 'Jouw tempo, en wat je beoordelingen doen', () => { location.hash = 'tempolijn'; })] : []),
+      ...(hasPlan(session.store.document) && getProfile(session.store.document)?.goalType === 'time' ? [item('📍', 'Mijn tussenstand', 'Testloop doen en zien hoe je ervoor staat', () => { location.hash = 'tussenstand'; }), item('📈', 'Mijn tempolijn', 'Jouw tempo, en wat je beoordelingen doen', () => { location.hash = 'tempolijn'; })] : []),
       item('💪', 'Mijn oefeningen', 'Kies wat je wel en niet wilt doen', () => { location.hash = 'oefeningen'; }),
       item('⚙️', 'Mijn trainingsplan', 'Je profiel en schema', () => openPlan(session)));
   };
@@ -182,7 +184,7 @@ function content(session: Session, profile: Profile | null, week: number, onWeek
   return [
     ...(planIsOutdated(doc) ? [prompt('Je profiel is gewijzigd sinds je schema is gemaakt.', 'Schema vernieuwen', () => openGenerate(session))] : []),
     weekScreen(session, week, today(), onWeek, onDay),
-    ...(profile.goalType === 'time' ? [h('button', { type: 'button', className: 'manage', onclick: () => { location.hash = 'tempolijn'; } }, '📈 Mijn tempolijn ›')] : []),
+    ...(profile.goalType === 'time' ? [h('button', { type: 'button', className: 'manage', onclick: () => { location.hash = 'tussenstand'; } }, '📍 Mijn tussenstand ›'), h('button', { type: 'button', className: 'manage', onclick: () => { location.hash = 'tempolijn'; } }, '📈 Mijn tempolijn ›')] : []),
   ];
 }
 

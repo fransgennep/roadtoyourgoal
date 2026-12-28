@@ -96,6 +96,12 @@ describe('doelcheck', () => {
     expect(weekKm).toHaveLength(weeks);
     expect(checks.length).toBeGreaterThan(1);
   });
+  it('telt kilometers van een tempoloop of testloop maar één keer', () => {
+    const p: Profile = { ...profile, distanceKm: 42.2, targetTime: '3:30:00', weeks: 12, pr10k: '46:00', currentKm: 50, longestKm: 22, schedule: ['rust', 'interval', 'duurloop', 'rust', 'tempoloop', 'rust', 'duurloop'] };
+    const { weekKm } = reviewGoal(p, Array.from({ length: 12 }, (_, i) => generateWeek(p, i + 1, NOW)));
+    expect(Math.max(...weekKm)).toBeLessThan(50 * 1.45);
+    weekKm.forEach((km, i) => { if (i && (i + 1) % 4 !== 1) expect(km / weekKm[i - 1]!, `week ${i + 1}`).toBeLessThan(1.15); });
+  });
   it('waarschuwt voor een marathon met te weinig kilometers', () => {
     const titles = review({ distanceKm: 42.2, targetTime: '3:30:00', weeks: 12, currentKm: 20, longestKm: 10, schedule: ['rust', 'interval', 'rust', 'rust', 'rust', 'rust', 'duurloop'] }).checks.map((c) => c.title);
     expect(titles).toContain('Je 10 km-tijd voorspelt nu te veel');

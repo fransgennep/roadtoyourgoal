@@ -1,5 +1,6 @@
 import { parseStructure } from './garmin/blocks';
 import { easyPace, expectedPace, raceTime, trainingLevel } from './pace';
+import { testTitle } from './test-run';
 import type { Profile, QualityType } from './types';
 import { RACE_PROGRAMS, type RaceDistance } from './workouts';
 
@@ -20,6 +21,16 @@ const TAPER = [0.65, 0.45] as const;
 const RUNNING = ['duurloop', 'interval', 'tempoloop'];
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x));
 const comma = (n: number) => String(n).replace('.', ',');
+
+/** Weken met een testloop: in een rustigere week, en nog één keer vóór het afbouwen. */
+export const testWeeks = (last: number) => (last > 8 ? [4, 8] : [4]);
+
+/** Kort genoeg om van te herstellen, lang genoeg om iets te zeggen over het doel. */
+export function testKm(p: Profile): number {
+  if (p.distanceKm <= 5) return 3;
+  if (p.longestKm < 5) return 3;
+  return p.distanceKm > 10 && p.longestKm >= 12 && raceTime(trainingLevel(p, 1).used, 10) <= 3300 ? 10 : 5;
+}
 
 export interface WeekLoad {
   weekKm: number;
@@ -55,18 +66,19 @@ export function raceWeek(p: Profile, week: number): WeekLoad {
   const weekKm = full * factor;
   const both = p.schedule.includes('interval') && p.schedule.includes('tempoloop');
   const minutes = (weekKm * easy) / 60;
-  const interval = intervalTitle(p, week, clamp(minutes * (both ? 0.08 : 0.1), taper ? 8 : 13, 35));
-  const tempo = tempoTitle(p, week, clamp(minutes * (both ? 0.1 : 0.12), taper ? 10 : 15, 40), weekKm);
-
-  // Een lang stuk op marathontempo is zelf al een zware lange training: dan is de duurloop korter.
-  const structure = parseStructure(tempo);
-  const heavy = p.schedule.includes('tempoloop') && /\bM-tempo/.test(tempo) && structure!.repeats * structure!.metres! >= 12_000;
-  const longKm = Math.max(3, half(long * factor * (heavy ? 0.85 : 1)));
+  const test = testWeeks(last).includes(week) ? testTitle(testKm(p)) : null, hasInterval = p.schedule.includes('interval');
+  // Naast een testloop hoort alleen een licht tempo; naast een lang stuk op wedstrijdtempo een korte interval.
+  const tempo = test && hasInterval ? `${Math.round(clamp(minutes * 0.05, 10, 15))} min licht tempo` : test ?? tempoTitle(p, week, clamp(minutes * (both ? 0.1 : 0.12), taper ? 10 : 15, 40), weekKm);
+  const atRacePace = both && /\bH?M-tempo/.test(tempo);
+  const interval = (hasInterval && test) || intervalTitle(p, week, clamp(minutes * (atRacePace ? 0.05 : both ? 0.08 : 0.1), taper || atRacePace ? 8 : 13, 35));
 
   const quality = count('interval') * qualityKm(p, week, 'interval', interval) + count('tempoloop') * qualityKm(p, week, 'tempo', tempo);
-  const others = Math.max(1, count('duurloop') - 1);
-  const shortest = Math.max(3, 1200 / easy);
-  const easyKm = half(clamp((weekKm - longKm - quality) / others, shortest, Math.max(shortest, Math.min(longKm * 0.75, 4500 / easy))));
+  const others = Math.max(0, count('duurloop') - 1), shortest = Math.max(3, 1200 / easy);
+  // Alles samen blijft binnen de omvang van de week. De lange duurloop geeft als eerste mee,
+  // maar wordt niet veel korter dan de loper gewend is.
+  const room = weekKm - quality - others * shortest;
+  const longKm = Math.max(3, half(Math.min(long * factor, Math.max(room, weekKm * 0.33, longStart * 0.9 * factor))));
+  const easyKm = half(clamp((weekKm - longKm - quality) / Math.max(1, others), shortest, Math.max(shortest, Math.min(longKm * 0.75, 4500 / easy))));
   return { weekKm, longKm, easyKm, interval, tempo };
 }
 

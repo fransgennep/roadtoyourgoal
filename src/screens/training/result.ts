@@ -5,6 +5,9 @@ import type { Session } from '../../app/session';
 import { finishTraining } from '../../data/actions';
 import { allFeedback, getAdventure, getResult, getRewardSettings, getTally, type PlannedTraining } from '../../data/read';
 import { categoryInfo } from '../../domain/categories';
+import { today } from '../../domain/calendar';
+import { testDistance } from '../../domain/test-run';
+import { openTest } from '../standing';
 import { feedbackCorrection } from '../../domain/pace';
 import { levelFor } from '../../domain/rewards';
 import type { Rating } from '../../domain/types';
@@ -14,7 +17,8 @@ import { RATINGS } from '../ratings';
 
 /** Afronden en beoordelen in één keer. Ook om een resultaat achteraf aan te passen. */
 export function openResult(session: Session, t: PlannedTraining, date: string) {
-  const { store } = session;
+  const { store } = session, testKm = t.quality && testDistance(t.quality.title);
+  if (testKm) return openTest(session, today(), { km: testKm, date, training: t });
   const result = getResult(store.document, t.slot);
   const { distance, label } = categoryInfo(t.category);
   // Gekoppelde Garmin-gegevens staan alvast ingevuld; aanpassen kan altijd.

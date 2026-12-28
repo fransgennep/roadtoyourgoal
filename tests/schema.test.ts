@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { parseStructure } from '../src/domain/garmin/blocks';
-import { plannedTitle, raceWeek } from '../src/domain/load';
+import { plannedTitle, qualityKm, raceWeek, testWeeks } from '../src/domain/load';
 import { easyPace, expectedPace, raceTime, trainingLevel, vdot } from '../src/domain/pace';
 import { generateWeek } from '../src/domain/plan';
+import { testDistance } from '../src/domain/test-run';
 import { formatTime, parseTime } from '../src/domain/time';
 import type { Profile } from '../src/domain/types';
 import { RACE_PROGRAMS, type RaceDistance } from '../src/domain/workouts';
@@ -26,7 +27,11 @@ describe.each(all)('%s km in %s', (km, time) => {
       const where = `week ${i + 1}: ${JSON.stringify(w)}`;
       expect(plannedTitle(w.interval), where).toBe(w.interval);
       expect(plannedTitle(w.tempo), where).toBe(w.tempo);
-      const fast = minutes(p, i + 1, 'interval', w.interval), tempo = minutes(p, i + 1, 'tempo', w.tempo);
+      // Een testloop vervangt de interval en heeft zijn eigen lengte.
+      const test = testDistance(w.interval);
+      expect(!!test, where).toBe(testWeeks(last).includes(i + 1));
+      if (test) expect(test, where).toBeLessThanOrEqual(Math.max(3, longestKm));
+      const fast = test ? 20 : minutes(p, i + 1, 'interval', w.interval), tempo = minutes(p, i + 1, 'tempo', w.tempo);
       expect(fast, where).toBeGreaterThanOrEqual(6);
       expect(fast, where).toBeLessThanOrEqual(42);
       expect(tempo, where).toBeGreaterThanOrEqual(9);
@@ -36,6 +41,11 @@ describe.each(all)('%s km in %s', (km, time) => {
       // Rustig opbouwen: na een gewone week hoogstens 10% erbij.
       const before = weeks[i - 1];
       if (before && i % 4 !== 0) expect(w.weekKm / before.weekKm, where).toBeLessThan(1.1);
+    });
+    // Met normale omvang klopt ook de optelsom van de losse trainingen, inclusief in- en uitlopen.
+    if (currentKm > 25) weeks.forEach((w, i) => {
+      const total = w.longKm + w.easyKm + qualityKm(p, i + 1, 'interval', w.interval) + qualityKm(p, i + 1, 'tempo', w.tempo);
+      expect(total / w.weekKm, `week ${i + 1}: ${total} ${JSON.stringify(w)}`).toBeLessThan(1.2);
     });
     const peak = Math.max(...weeks.map((w) => w.weekKm));
     expect(weeks[last - 1]!.weekKm / peak).toBeCloseTo(0.45, 1);

@@ -281,3 +281,13 @@ dialog::backdrop { background: #0a2435a8; }
 /* Account verwijderen */
 button.danger { background: var(--red); color: #fff; }
 button.plain.danger-text { background: none; color: var(--red); }
+
+/* Tussenstand */
+.chart .goal-line { fill: none; stroke: #6d4bb8; stroke-width: 2; stroke-dasharray: 2 4; stroke-linecap: round; }
+.chart .spread { stroke: var(--orange); stroke-width: 3; stroke-linecap: round; opacity: 0.45; }
+.chart-legend i.goal-key { border-top: 3px dotted #6d4bb8; }
+.targets { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.targets th, .targets td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line-soft); }
+.targets th { font-size: 0.8rem; color: var(--muted); }
+.check small { display: block; }
+.check .plain { margin-top: 8px; }

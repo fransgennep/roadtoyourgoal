@@ -13,7 +13,7 @@ import { openProfile } from './profile';
 /** Past het schema bij het doel, en waar komen de tempo's vandaan? */
 export function goalScreen(session: Session, today: string, back: () => void): Node {
   const doc = session.store.document, profile = getProfile(doc)!;
-  const review = reviewGoal(profile, Array.from({ length: profile.weeks }, (_, i) => storedWeek(doc, i + 1)));
+  const review = reviewGoal(profile, Array.from({ length: profile.weeks }, (_, i) => storedWeek(doc, i + 1)), getCurrentWeek(doc, today));
   const tile = (value: string, label: string) => h('div', { className: 'tile' }, h('strong', {}, value), h('small', {}, label));
   const max = Math.max(...review.weekKm, 1), week = getCurrentWeek(doc, today);
 
@@ -35,6 +35,7 @@ export function goalScreen(session: Session, today: string, back: () => void): N
       oldPlan && h('div', { className: 'check is-warn' }, h('strong', {}, '! Je schema is nog van de oude soort'), h('p', {}, 'Het houdt geen rekening met jouw omvang en tempo. Vernieuw je schema vanaf deze week; je voortgang blijft bewaard.'),
         h('button', { type: 'button', onclick: () => openGenerate(session) }, 'Schema vernieuwen')),
       ...review.checks.map((c) => h('div', { className: `check is-${c.state}` }, h('strong', {}, `${c.state === 'good' ? '✓' : '!'} ${c.title}`), h('p', {}, c.text))),
+      profile.goalType === 'time' && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'tussenstand'; } }, '📍 Mijn tussenstand en testlopen'),
       h('button', { type: 'button', className: 'plain', onclick: () => openProfile(session) }, 'Profiel en trainingsdagen aanpassen'),
       h('small', {}, 'Dit zijn vuistregels, geen voorspelling. Slaap, gezondheid en ervaring tellen net zo goed mee.')),
     !!lineCard && lineCard,
@@ -59,9 +60,9 @@ function paceCard(profile: Profile, week: number, feedback: Feedback[], thisWeek
 
   return h('section', { className: 'card goal' }, h('h2', {}, '⏱️ Zo ontstaan je tempo’s'), h('p', { className: 'muted' }, `Berekend voor week ${week}, met jouw eigen gegevens.`),
     h('ol', { className: 'steps' },
-      step('Je niveau nu', current === null ? 'Je hebt geen 10 km-tijd ingevuld. Daarom rekent de app met je doel. Dat is vaak te snel.' : `Je 10 km in ${profile.pr10k} wordt omgerekend naar een conditiescore (VDOT) van ${current.toFixed(1)}. Dat gebeurt met de formules van Daniels en Gilbert, die veel hardloopschema’s gebruiken.`),
+      step('Je niveau bij de start', current === null ? 'Je hebt geen 10 km-tijd ingevuld. Daarom rekent de app met je doel. Dat is vaak te snel.' : `Je 10 km in ${profile.pr10k} wordt omgerekend naar een conditiescore (VDOT) van ${current.toFixed(1)}. Dat gebeurt met de formules van Daniels en Gilbert, die veel hardloopschema’s gebruiken.`),
       step('Je doel', `${distance} in ${profile.targetTime} vraagt een score van ${goal.toFixed(1)}, ofwel ${pace(parseTime(profile.targetTime) / profile.distanceKm)}.`),
-      step(`Waar je in week ${week} op traint`, current === null ? `Score ${used.toFixed(1)}.` : `Score ${used.toFixed(1)}, gelijk aan ${distance} in ${time(used)}. Je begint op je huidige niveau. Daarna rekent het schema met hoogstens ${LEVEL_PER_WEEK.toLocaleString('nl-NL')} punt groei per week, tot je bij je doel bent. Dat is een vuistregel. Zo train je niet boven je kunnen.`),
+      step(`Waar je in week ${week} op traint`, current === null ? `Score ${used.toFixed(1)}.` : `Score ${used.toFixed(1)}, gelijk aan ${distance} in ${time(used)}. Je begint op je huidige niveau. Daarna rekent het schema met hoogstens ${LEVEL_PER_WEEK.toLocaleString('nl-NL')} punt groei per week, tot je bij je doel bent. Dat is een vuistregel. Een testloop past je niveau aan op wat je echt kunt. Zo train je niet boven je kunnen.`),
       step('Schematempo', 'Hoe langer één snel deel duurt, hoe rustiger het tempo. De inspanning volgt de zones van Daniels: herhalingen tot 2 minuten rond 105 tot 110% van je maximale zuurstofopname, 3 tot 5 minuten rond 100%, en een tempoloop rond 85 tot 88%. Dit geldt ook voor trainingen die je zelf toevoegt.', ...today.filter((x) => x.work.schema).map(({ label, work, planned }) => `${label} deze week: ${work.title} op ${formatPaceRange(work.schema!)}${planned ? '' : ' (staat niet in jouw week)'}.`)),
       step('Hoeveel je loopt', `Het schema vertrekt vanaf je huidige ${profile.currentKm} km per week en je langste loop van ${profile.longestKm} km. De omvang groeit in gewone weken hoogstens 6%, met af en toe een rustigere week. In de laatste twee weken loop je ongeveer de helft minder, op hetzelfde tempo.`, 'Interval en tempo zijn samen een klein deel van je week. Grenzen staan in minuten, omdat een uur lopen voor iedereen ongeveer even zwaar is en 10 km niet.'),
       step('Richttempo: dit loop je', 'Je eigen beoordelingen passen het schematempo aan. De laatste vijf trainingen van dezelfde soort tellen mee.', ...today.filter((x) => x.work.target).map(({ label, work: { target, correction } }) => {

@@ -11,6 +11,7 @@
 - [x] Training: afronden en beoordelen, verplaatsen, vervangen, overslaan, uitleg, extra training, gewichten noteren
 - [x] Menu, prestaties en punten per training
 - [x] Registreren, e-mailadres bevestigen, wachtwoord herstellen en wijzigen
+- [x] Mijn tussenstand: testlopen met verwachting, omrekening naar het doel en aanpassing van de tempo's
 - [x] Account verwijderen, inclusief de kopieën in de browser
 - [x] Garmin bij een training: route, grafieken, zones, herkende snelle delen en beoordeling
 - [x] Mijn oefeningen: kiezen wat je wel en niet doet, eigen oefeningen, looptrainingen en video's
@@ -22,7 +23,7 @@
 ## Nog te doen
 
 - [ ] Adventures
-- [ ] Meetmomenten, coach en uitleg
+- [ ] Coach en uitleg
 - [ ] Beheer van gedeelde video's en verplichte trainingen
 - [ ] Installeren als app en offline openen
 - [ ] Databasestructuur, toegangsregels en Garmin-functies in deze repository opnemen
@@ -48,6 +49,7 @@
 | M- en HM-tempo is het doeltempo | Wedstrijdtempo dat past bij het niveau van die week |
 | Iedereen met dezelfde afstand krijgt dezelfde trainingen en kilometers | Omvang en zwaarte volgen uit huidige kilometers, langste loop en tempo (`src/domain/load.ts`) |
 | Pas vanaf 3 keer groen of 2 keer rood verandert het tempo | Elke groene (−1) of rode (+2) beoordeling telt; patronen houden hun oude gewicht |
+| Meetmomenten: drie vaste tests zonder gevolg | Mijn tussenstand (`src/domain/test-run.ts`): testloop in week 4 en 8, met verwachting vooraf en effect op het niveau. Oude meetmomenten worden niet overgenomen |
 | Krachtregistraties en andere oefenkeuzes blijven op één apparaat | Worden gesynchroniseerd |
 | "Hele schema opnieuw" wist ook instellingen | Alleen voortgang wordt gewist |
 | Tijden op andere afstanden uit oude profielen tellen onzichtbaar mee | Alleen de 10 km-tijd uit het profiel telt |

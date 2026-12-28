@@ -5,10 +5,11 @@ import { generateWeek, type ActivityOptions } from '../domain/plan';
 import { validateProfile } from '../domain/profile';
 import type { RewardSettings } from '../domain/rewards';
 import { parseTime } from '../domain/time';
+import { testTitle, type TestRun } from '../domain/test-run';
 import type { Profile, Rating, Slot } from '../domain/types';
 import { decode, isObject, readKey, type UserDocument } from './document';
 import { extraEntry, isProgressKey, isResultKey, keys, oldMoveKeys, plannedEntry } from './keys';
-import { QUALITY_TYPE, getAdventure, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, type StrengthLog } from './read';
+import { QUALITY_TYPE, getAdventure, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, testSlot, type StrengthLog } from './read';
 
 /**
  * Alles wat een gebruiker kan wijzigen. Elke actie krijgt het huidige document en geeft een nieuw
@@ -167,9 +168,21 @@ export function saveWeight(doc: UserDocument, date: string, weight: number | nul
   return write(doc, { [keys.healthcheck]: { ...all, [date]: { ...previous, weight, saved: true, recordedAt: now } } });
 }
 
-export function saveTest(doc: UserDocument, week: number, time: string, note: string) {
-  if (time && !/^\d{1,2}:[0-5]\d$/.test(time)) throw new InputError('Gebruik tijd als mm:ss, bijvoorbeeld 11:45.');
-  return write(doc, { [keys.test(week)]: { time, note } });
+export function saveTest(doc: UserDocument, { date, ...run }: TestRun, today: string, replaces?: string) {
+  if (!isDate(date) || date > today) throw new InputError('Kies een datum tot en met vandaag.');
+  const pace = run.seconds / run.km;
+  if (!(pace >= 140 && pace <= 900)) throw new InputError('Controleer je tijd. Gebruik mm:ss, bijvoorbeeld 11:40.');
+  if (run.place === 'treadmill' && !(run.incline >= 0 && run.incline <= 10)) throw new InputError('Vul een helling in van 0 tot 10%.');
+  return write(doc, { ...(replaces && replaces !== date ? { [keys.test(replaces)]: undefined } : {}), [keys.test(date)]: { ...run, incline: run.place === 'treadmill' ? run.incline : 0, note: run.note.trim() } });
+}
+
+export const removeTest = (doc: UserDocument, date: string) => write(doc, { [keys.test(date)]: undefined });
+
+/** Zet een testloop op de plek van de interval- of tempotraining in die week. */
+export function planTest(doc: UserDocument, week: number, km: number, now: string) {
+  const slot = testSlot(doc, week);
+  if (!slot) throw new InputError('In die week staat geen interval of tempoloop meer open.');
+  return swapTraining(doc, slot, { type: slot.category, label: testTitle(km) }, now);
 }
 
 export function saveRewardSettings(doc: UserDocument, settings: RewardSettings) {
@@ -180,7 +193,7 @@ export function saveRewardSettings(doc: UserDocument, settings: RewardSettings) 
   return write(doc, { [keys.rewardSettings]: { ...(isObject(raw) ? raw : {}), ...settings } });
 }
 
-const toStoredProfile = (doc: UserDocument, profile: Profile) => ({ ...doc.profile, ...profile, schedule: profile.schedule.map((c) => [c]) });
+const toStoredProfile = (doc: UserDocument, { tests: _, ...profile }: Profile) => ({ ...doc.profile, ...profile, schedule: profile.schedule.map((c) => [c]) });
 
 /** Bewaart het profiel. Het bestaande schema verandert pas na `generatePlan`. */
 export function saveProfile(doc: UserDocument, profile: Profile, required: readonly Category[] = []): UserDocument {

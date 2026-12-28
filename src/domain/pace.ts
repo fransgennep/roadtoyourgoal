@@ -1,22 +1,12 @@
 import { parseStructure } from './garmin/blocks';
+import { estimate, testDistance, type TestRun } from './test-run';
 import { formatTime, parseTime } from './time';
+import { weekOf } from './calendar';
 import type { Feedback, Profile, QualityType } from './types';
+import { paceAt, raceTime, vdot } from './vdot';
 import { RACE_PROGRAMS, generalWorkout, isRaceDistance } from './workouts';
 
-/* Formules van Daniels & Gilbert: van een wedstrijdtijd naar een trainingstempo. */
-const oxygenCost = (metresPerMin: number) => -4.6 + 0.182258 * metresPerMin + 0.000104 * metresPerMin ** 2;
-const sustainableFraction = (min: number) =>
-  0.8 + 0.1894393 * Math.exp(-0.012778 * min) + 0.2989558 * Math.exp(-0.1932605 * min);
-
-export function vdot(distanceKm: number, seconds: number): number {
-  const minutes = seconds / 60;
-  return oxygenCost((distanceKm * 1000) / minutes) / sustainableFraction(minutes);
-}
-
-function paceAt(level: number, fraction: number): number {
-  const a = 0.000104, b = 0.182258, c = -4.6 - level * fraction;
-  return (60_000 * 2 * a) / (-b + Math.sqrt(b * b - 4 * a * c));
-}
+export { raceTime, vdot };
 
 /**
  * Inspanning als deel van de maximale zuurstofopname, afhankelijk van hoe lang één snel deel duurt.
@@ -75,23 +65,35 @@ function currentTenK(profile: Profile): number {
 /** Zoveel groeit het niveau waarmee het schema rekent hoogstens per week: ongeveer één punt per vijf weken. */
 export const LEVEL_PER_WEEK = 0.2;
 
-/** Je niveau (VDOT) nu, bij je doel en waarmee het schema in een bepaalde week rekent. */
-export function trainingLevel(profile: Profile, week: number) {
+/** Zo ver vóór de start van het schema telt een testloop nog mee voor week 1. */
+const EARLIEST_WEEK = -5;
+
+/**
+ * Je niveau (VDOT) bij de start, bij je doel en waarmee het schema in een bepaalde week rekent. Elke testloop
+ * trekt het niveau vanaf die week naar de uitslag toe; hoe zekerder de test, hoe sterker.
+ */
+export function trainingLevel(profile: Profile, week: number, tests: readonly TestRun[] = profile.tests ?? []) {
   const goal = vdot(profile.distanceKm, parseTime(profile.targetTime));
   const tenK = currentTenK(profile), measured = tenK ? vdot(10, tenK) : NaN;
-  const current = measured > 10 ? measured : null;
-  // Vertrek vanaf het huidige niveau en groei voorzichtig naar het doel. Wie al verder is, traint op zijn eigen niveau.
-  return { current, goal, used: current === null ? goal : Math.max(current, Math.min(goal, current + (week - 1) * LEVEL_PER_WEEK)) };
-}
-
-/** De wedstrijdtijd in seconden die bij een niveau hoort. */
-export function raceTime(level: number, distanceKm: number): number {
-  let low = distanceKm * 120, high = distanceKm * 900;
-  for (let i = 0; i < 40; i++) {
-    const middle = (low + high) / 2;
-    if (vdot(distanceKm, middle) > level) low = middle; else high = middle;
+  let current = measured > 10 ? measured : null;
+  let used = current ?? goal, from = 1;
+  // Groei voorzichtig naar het doel. Wie al verder is, traint op zijn eigen niveau.
+  const grow = (until: number) => {
+    if (current !== null) used = Math.max(used, Math.min(goal, used + Math.max(0, until - from) * LEVEL_PER_WEEK));
+    from = Math.max(from, until);
+  };
+  for (const test of [...tests].filter((x) => x.use).sort((a, b) => a.date.localeCompare(b.date))) {
+    const at = weekOf(profile.startDate, test.date);
+    if (at < EARLIEST_WEEK || Math.max(1, at) > week) continue;
+    grow(Math.max(1, at));
+    const { level, weight } = estimate(test);
+    // Niet voluit gelopen: je kunt minstens dit, dus alleen een betere uitslag zegt iets.
+    if (!test.allOut && current !== null && level <= used) continue;
+    used = current === null ? level : used + weight * (level - used);
+    current ??= level;
   }
-  return high;
+  grow(week);
+  return { current, goal, used };
 }
 
 const isHill = (title: string) => /heuvel/i.test(title);
@@ -106,6 +108,9 @@ export function expectedPace(profile: Profile, week: number, type: QualityType, 
   // Heuvelop en bij sprints zegt een tempo per kilometer niets: daar telt de inspanning.
   if (isHill(title) || isSprint(title)) return null;
   const level = trainingLevel(profile, week).used, { distanceKm } = profile;
+  // Een testloop loop je zo snel als je over die afstand kunt.
+  const testKm = testDistance(title);
+  if (testKm) return raceTime(level, testKm) / testKm;
   // Wedstrijdtempo volgt uit het niveau van deze week, zodat niemand boven zijn kunnen traint.
   if (usesRacePace(distanceKm, title)) return raceTime(level, distanceKm) / distanceKm;
   return paceAt(level, type === 'interval' ? intervalFraction(level, title) : tempoFraction(level, title));
@@ -152,9 +157,11 @@ export const correctionHistory = (feedback: readonly Feedback[], type: QualityTy
 
 /** De persoonlijke tempolijn: het tempo bij een snel deel van zoveel seconden. */
 export function paceLine(profile: Profile, week: number, feedback: readonly Feedback[]) {
+  // Dezelfde lijn voor iemand die het doel nu al kan lopen.
+  const goalLevel: Profile = { ...profile, pr10k: '', tests: [] };
   const point = (type: QualityType) => (seconds: number) => {
-    const schema = expectedPace(profile, week, type, `${type === 'interval' ? '4 x ' : ''}${seconds} sec`)!;
-    return { type, seconds, schema, own: schema + feedbackCorrection(feedback, type).seconds };
+    const title = `${type === 'interval' ? '4 x ' : ''}${seconds} sec`, schema = expectedPace(profile, week, type, title)!;
+    return { type, seconds, schema, own: schema + feedbackCorrection(feedback, type).seconds, goal: expectedPace(goalLevel, week, type, title)! };
   };
   return [...[30, 45, 60, 90, 120, 180, 240, 300, 400, 500].map(point('interval')), ...[900, 1200, 1800, 2400, 3000, 3600].map(point('tempo'))];
 }
@@ -171,6 +178,7 @@ export interface QualityWorkout {
 
 /** Aanwijzing als er geen richttempo is: bij sprints, heuvels en zonder tijdsdoel. */
 export function effortText({ title, type }: Pick<QualityWorkout, 'title' | 'type'>): string {
+  if (testDistance(title)) return 'Zo snel als je over deze afstand kunt. Begin beheerst en versnel in de laatste kilometer.';
   if (isSprint(title)) return 'Bijna voluit (9 op 10), met ontspannen schouders. Wandel tussendoor 1 tot 3 minuten, tot je weer helemaal fris bent.';
   if (isHill(title)) return 'Stuur op inspanning: 7 à 8 op 10. Wandel of dribbel rustig terug naar beneden.';
   const seconds = parseStructure(title)?.seconds ?? 0;
@@ -193,7 +201,8 @@ export function qualityWorkout(
   const program = profile.goalType === 'time' && isRaceDistance(profile.distanceKm) ? RACE_PROGRAMS[profile.distanceKm] : null;
   const title = chosenTitle ?? program?.[type][week - 1] ?? generalWorkout(profile, week);
   const schema = schemaPace(profile, week, type, title);
-  const correction = feedbackCorrection(feedback, type);
+  // Een testloop meet wat je kunt; beoordelingen van trainingen horen daar niet bij.
+  const correction = testDistance(title) ? { seconds: 0, count: 0 } : feedbackCorrection(feedback, type);
   const target = schema && { fast: schema.fast + correction.seconds, slow: schema.slow + correction.seconds };
   return { type, title, schema, target, correction };
 }

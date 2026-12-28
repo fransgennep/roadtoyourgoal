@@ -14,7 +14,8 @@ export const keys = {
   exerciseVariant: (kind: string, { week, day }: Slot) => `rtyg.exercise.alt.${kind}.${week}.${day}`,
   strengthLog: ({ week, day }: Slot) => `str-${week}-${day}`,
   extras: (date: string) => `extra-activity-${date}`,
-  test: (week: number) => `test-${week}`,
+  /** Testloop per datum. De oude app gebruikte `test-<week>`; die worden niet gelezen. */
+  test: (date: string) => `test-${date}`,
   healthcheck: 'rtyg.dailyHealthcheck.v1',
   rewardSettings: 'rtyg.rewards.settings.v1',
   adventure: 'rtyg.adventures.v1',
