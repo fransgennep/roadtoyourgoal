@@ -6,7 +6,7 @@
 - [x] Rekenregels: schema, tempo, evaluaties, XP en levels, Adventures, hartslagzones, oefeningen kiezen
 - [x] Opslag: bestaande gegevens lezen, alle wijzigingen als actie, synchroniseren, werken zonder verbinding
 - [x] Inloggen en uitloggen
-- [x] Weekoverzicht met oefeningen en healthcheck (gewicht)
+- [x] Weekoverzicht als tijdlijn (de healthcheck is op verzoek vervallen; oude metingen blijven ongebruikt in het document staan)
 - [x] Profiel met hartslaginstellingen, schema maken en vernieuwen
 - [x] Training: afronden en beoordelen, verplaatsen, vervangen, overslaan, uitleg, extra training, gewichten noteren
 - [x] Menu, prestaties en punten per training

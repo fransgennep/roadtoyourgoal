@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseStructure } from '../src/domain/garmin/blocks';
 import { plannedTitle, qualityKm, raceWeek, testWeeks } from '../src/domain/load';
 import { easyPace, expectedPace, raceTime, trainingLevel, vdot } from '../src/domain/pace';
-import { generateWeek } from '../src/domain/plan';
+import { generateWeek, shortLabel } from '../src/domain/plan';
 import { testDistance } from '../src/domain/test-run';
 import { formatTime, parseTime } from '../src/domain/time';
 import type { Profile } from '../src/domain/types';
@@ -70,4 +70,13 @@ it('het schema bewaart de training zelf', () => {
 it('oude schema’s houden hun eigen trainingen', () => {
   expect(plannedTitle('8 × 2 min @ 3:55/km')).toBeUndefined();
   expect(plannedTitle('8 × 2 min stevig / 1 min rustig')).toBeUndefined();
+});
+
+it('korte omschrijving voor het weekoverzicht', () => {
+  const run = (core: string) => shortLabel(`Run-walk opbouw: 5 min wandelen + ${core} + 5 min wandelen`);
+  expect(run('6 × (1,5 min rustig hardlopen / 2 min wandelen)')).toBe('6 × 1,5 min hardlopen, 2 min wandelen');
+  expect(run('25 min rustig hardlopen')).toBe('25 min hardlopen');
+  expect(shortLabel('10 km rustig')).toBe('10 km rustig');
+  const beginner: Profile = { ...profileFor(5, '30:00', 0, 0), goalType: 'finish', schedule: Array.from({ length: 7 }, () => 'duurloop') };
+  for (let week = 1; week <= 14; week++) expect(shortLabel(generateWeek({ ...beginner, weeks: 14 }, week, '2026-12-01T10:00:00.000Z')[0]![0]!)).not.toMatch(/Run-walk|[()]/);
 });

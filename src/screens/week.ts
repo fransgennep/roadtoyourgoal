@@ -1,81 +1,71 @@
 import { h } from '../app/dom';
 import type { Session } from '../app/session';
+import { lineIcon } from '../app/svg';
 import { exercisesFor, videoFor, type Video } from '../data/library';
-import { getHealthcheck, getProfile, getWeek, type DayView, type ExtraTraining, type PlannedTraining, type Status } from '../data/read';
+import { getProfile, getWeek, type DayView, type ExtraTraining, type PlannedTraining, type Status } from '../data/read';
 import { DAY_NAMES } from '../domain/calendar';
 import { categoryInfo } from '../domain/categories';
-import { paceText } from './format';
+import { formatPaceRange } from '../domain/pace';
+import { shortLabel } from '../domain/plan';
 import { formatDate } from './format';
-import { openHealthcheck } from './healthcheck';
 
-const STATUS: Record<Status, [symbol: string, label: string]> = {
-  done: ['✓', 'Afgerond'], missed: ['✕', 'Gemist'], skipped: ['SKIP', 'Overgeslagen'], planned: ['', 'Gepland'], rest: ['✓', 'Rustdag'], none: ['', 'Nog niet gestart'],
-};
+const STATUS: Record<Status, string> = { done: 'Afgerond', missed: 'Gemist', skipped: 'Overgeslagen', planned: 'Gepland', rest: 'Rustdag', none: 'Nog niet gestart' };
+/** Tekens in het rondje op de lijn; bij de andere statussen staat daar de dag. */
+const MARKS: Partial<Record<Status, string>> = { done: 'M5 13l5 5 9-11', missed: 'M7 7l10 10M17 7L7 17', skipped: 'M6 12h12' };
 
-export function weekScreen(session: Session, week: number, today: string, onWeek: (week: number) => void, onDay: (day: number) => void): Node {
-  const { document: doc } = session.store;
-  const weeks = getProfile(doc)?.weeks ?? 1;
-  const previous = h('button', { type: 'button', disabled: week <= 1, onclick: () => onWeek(week - 1) }, '‹ Vorige week');
-  const next = h('button', { type: 'button', disabled: week >= weeks, onclick: () => onWeek(week + 1) }, 'Volgende week ›');
-  return h('section', { className: 'card week' },
-    h('div', { className: 'week-head' },
-      h('h2', { className: 'eyebrow' }, 'Mijn weekplanning', h('span', {}, ` · week ${week} van ${weeks}`)),
-      h('div', { className: 'week-nav' }, previous, next)),
-    h('ul', { className: 'days' }, ...getWeek(doc, week, today).map((day) => dayRow(session, day, today, () => onDay(day.day)))),
-  );
+/** Welke week je ziet en hoeveel ervan klaar is. Staat in de donkere kop. */
+export function weekNav({ store }: Session, week: number, today: string, onWeek: (week: number) => void): Node {
+  const weeks = getProfile(store.document)?.weeks ?? 1;
+  const trainings = getWeek(store.document, week, today).flatMap((d) => d.trainings);
+  const done = trainings.filter((t) => t.status === 'done').length;
+  const step = (label: string, path: string, target: number) =>
+    h('button', { type: 'button', className: 'icon-button', ariaLabel: label, disabled: target < 1 || target > weeks, onclick: () => onWeek(target) }, lineIcon(path));
+  return h('div', { className: 'week-nav' },
+    step('Vorige week', 'M15 5l-7 7 7 7', week - 1),
+    h('div', {}, h('h2', {}, `Week ${week} van ${weeks}`), h('p', {}, trainings.length ? `${done} van ${trainings.length} trainingen gedaan` : 'Geen trainingen gepland')),
+    step('Volgende week', 'M9 5l7 7-7 7', week + 1));
+}
+
+/** De week als tijdlijn. */
+export function weekScreen(session: Session, week: number, today: string, onDay: (day: number) => void): Node {
+  return h('ul', { className: 'timeline' }, ...getWeek(session.store.document, week, today).map((day) => dayRow(session, day, today, () => onDay(day.day))));
 }
 
 function dayRow(session: Session, day: DayView, today: string, open: () => void): Node {
-  const { trainings, extras, beforeStart, date, status } = day;
-  const items = [
-    ...trainings.map((t, i) => trainingItem(session, t, i === 0 ? healthDot(session, day) : null)),
-    // Een extra training op een rustdag wordt de hoofdactiviteit van die dag.
-    ...extras.map((x, i) => extraItem(x, !trainings.length && i === 0 ? healthDot(session, day) : null)),
-  ];
-  if (!items.length) items.push(item('💤', beforeStart ? 'Geen activiteit' : 'Rust / herstel', healthDot(session, day)));
-  const [symbol, label] = STATUS[status];
-  return h('li', { className: `day is-${status}${date === today ? ' is-today' : ''}` },
-    // Deze knop beslaat de hele rij, behalve de healthcheck-stip.
-    h('button', { type: 'button', className: 'day-date', ariaLabel: `Open ${DAY_NAMES[day.day]!.toLowerCase()} ${formatDate(date)}`, onclick: open }, h('b', {}, DAY_NAMES[day.day]!.slice(0, 2)), h('small', {}, formatDate(date))),
-    h('div', { className: 'day-items' }, ...items),
-    h('span', { className: 'day-status', role: 'img', ariaLabel: label }, status === 'rest' && date >= today ? '' : symbol),
+  const { trainings, extras, beforeStart, date, status } = day, isToday = date === today;
+  const name = DAY_NAMES[day.day]!, short = name.slice(0, 2).toLowerCase(), mark = MARKS[status];
+  const items = [...trainings.map((t) => trainingItem(session, t)), ...extras.map(extraItem)];
+  if (!items.length) items.push(item(beforeStart ? 'Geen activiteit' : 'Rust / herstel'));
+  const note = status === 'missed' || status === 'skipped' ? STATUS[status] : '';
+  return h('li', { className: `day is-${status}${isToday ? ' is-today' : ''}${trainings.length || extras.length ? '' : ' is-empty'}` },
+    // Met een teken op de lijn staat de dag bij de datum.
+    h('span', { className: 'day-mark', role: 'img', ariaLabel: STATUS[status] }, mark ? lineIcon(mark) : short),
+    h('div', { className: 'day-card' },
+      isToday && h('span', { className: 'day-today' }, `Vandaag, ${name.toLowerCase()} ${formatDate(date)}`),
+      h('div', { className: 'day-row' }, h('div', { className: 'day-items' }, ...items), !isToday && h('span', { className: 'day-date' }, `${mark ? `${short} ` : ''}${formatDate(date)}`)),
+      !!note && h('span', { className: 'day-note' }, note),
+      isToday && status === 'planned' && h('span', { className: 'day-action' }, 'Bekijk training'),
+      // Deze knop beslaat de hele kaart.
+      h('button', { type: 'button', className: 'day-open', ariaLabel: `Open ${name.toLowerCase()} ${formatDate(date)}`, onclick: open })),
   );
 }
 
-function item(icon: string, title: string, dot: Node | null, ...details: (Node | false)[]): Node {
-  const symbol = h('span', { className: 'icon' }, icon);
-  symbol.ariaHidden = 'true';
-  return h('div', { className: 'item' }, h('div', { className: 'item-title' }, symbol, h('strong', {}, title), dot), ...details);
-}
+const item = (title: string, ...details: (string | false)[]): Node =>
+  h('div', { className: 'item' }, h('strong', {}, title), ...details.filter(Boolean).map((text) => h('small', {}, text as string)));
 
-function trainingItem({ store, library }: Session, t: PlannedTraining, dot: Node | null): Node {
-  const { icon, label } = categoryInfo(t.category);
+function trainingItem({ store, library }: Session, t: PlannedTraining): Node {
+  const { label } = categoryInfo(t.category);
   const names = exercisesFor(store.document, library, t.category, t.slot).map((x) => x.name);
   const detail =
-    t.quality ? [t.quality.title, paceText(t.quality)].filter(Boolean).join(' @ ')
+    t.quality ? [t.quality.title, t.quality.target && formatPaceRange(t.quality.target)].filter(Boolean).join(' · ')
     : t.category === 'thuisvideo' ? videoText(videoFor(store.document, library, t.slot))
-    : t.label;
-  return item(icon, label, dot,
-    names.length ? exerciseChips(names) : !!detail && detail !== label && h('small', {}, detail),
-    t.shownOn !== t.slot.day && h('small', {}, `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`),
-  );
+    : names.length ? exerciseText(names)
+    : shortLabel(t.label);
+  return item(label, detail !== label && detail, t.shownOn !== t.slot.day && `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`);
 }
 
 const videoText = (video: Video | null) => video?.description || video?.title || '';
 
-const extraItem = (x: ExtraTraining, dot: Node | null) =>
-  item(x.category ? categoryInfo(x.category).icon : '🏅', x.name, dot, !!x.note && h('small', {}, x.note), h('small', {}, `Extra training${x.completed ? ' · ✓ afgerond' : ''}`));
+const exerciseText = (names: string[]) => `${names.slice(0, names.length > 4 ? 3 : 4).join(', ')}${names.length > 4 ? ` +${names.length - 3}` : ''}`;
 
-function exerciseChips(names: string[]): Node {
-  const visible = names.slice(0, names.length > 4 ? 3 : 4);
-  const rest = names.length - visible.length;
-  return h('div', { className: 'chips' },
-    ...visible.map((name) => h('span', { className: 'chip', title: name }, name)),
-    rest > 0 && h('span', { title: names.slice(visible.length).join(', ') }, `+${rest} oefeningen`));
-}
-
-function healthDot(session: Session, { date }: DayView): Node {
-  const done = !!getHealthcheck(session.store.document, date);
-  const label = done ? 'Healthcheck afgerond' : 'Healthcheck nog open';
-  return h('button', { type: 'button', className: `health-dot${done ? ' done' : ''}`, title: label, ariaLabel: `${label}, ${formatDate(date)}`, onclick: () => openHealthcheck(session, date, formatDate(date)) });
-}
+const extraItem = (x: ExtraTraining) => item(x.name, x.note, `Extra training${x.completed ? ' · ✓ afgerond' : ''}`);

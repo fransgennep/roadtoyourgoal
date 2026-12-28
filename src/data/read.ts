@@ -248,14 +248,6 @@ export function getAdventure(doc: UserDocument): Adventure {
   return { enabled: raw.enabled !== false, startedAt: String(raw.startedAt ?? ''), entries: isObject(raw.entries) ? (raw.entries as Adventure['entries']) : {} };
 }
 
-/** `null` als de healthcheck van die dag nog open staat. Het gewicht mag leeg zijn. */
-export function getHealthcheck(doc: UserDocument, date: string): { weight: number | null } | null {
-  const all = readKey(doc, keys.healthcheck);
-  const entry = isObject(all) ? all[date] : null;
-  if (!isObject(entry) || entry.saved !== true) return null;
-  return { weight: typeof entry.weight === 'number' ? entry.weight : null };
-}
-
 export const hasPlan = (doc: UserDocument) => !!doc.trainingPlan?.generatedAt;
 
 /** Is het profiel gewijzigd sinds het schema is gemaakt? */

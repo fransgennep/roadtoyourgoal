@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { finishTraining, generatePlan, saveProfile, saveWeight, skipTraining } from '../src/data/actions';
+import { finishTraining, generatePlan, saveProfile, skipTraining } from '../src/data/actions';
 import { LocalCache } from '../src/data/cache';
 import type { Cloud } from '../src/data/cloud';
 import { emptyDocument, parseDocument, type UserDocument } from '../src/data/document';
 import { mergeDocuments } from '../src/data/merge';
-import { getHealthcheck, getTally, isCompleted, isSkipped } from '../src/data/read';
+import { getTally, isCompleted, isSkipped } from '../src/data/read';
 import { Store } from '../src/data/store';
 import { readProfile } from '../src/domain/profile';
 import legacy from './fixtures/legacy-results.json';
@@ -68,13 +68,11 @@ describe('synchroniseren', () => {
     const phone = device(cloud), laptop = device(cloud);
     await Promise.all([phone.open(), laptop.open()]);
     phone.update(finish(A));
-    phone.update((d) => saveWeight(d, '2026-12-07', 80, NOW));
     laptop.update((d) => skipTraining(d, B, true));
-    laptop.update((d) => saveWeight(d, '2026-12-08', 79, NOW));
     await phone.flush();
     await laptop.flush();
     const doc = cloud.document!;
-    expect([isCompleted(doc, A), isSkipped(doc, B), getHealthcheck(doc, '2026-12-07')?.weight, getHealthcheck(doc, '2026-12-08')?.weight]).toEqual([true, true, 80, 79]);
+    expect([isCompleted(doc, A), isSkipped(doc, B)]).toEqual([true, true]);
   });
 
   it('probeert opnieuw als een ander apparaat er net tussendoor komt', async () => {

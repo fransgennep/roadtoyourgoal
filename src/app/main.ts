@@ -19,7 +19,8 @@ import { openGenerate } from '../screens/plan';
 import { openProfile } from '../screens/profile';
 import { rewardsScreen } from '../screens/rewards';
 import { trainingScreen } from '../screens/training/training';
-import { weekScreen } from '../screens/week';
+import { lineIcon } from './svg';
+import { weekNav, weekScreen } from '../screens/week';
 import '../styles/app.css';
 import { GARMIN_ACCOUNTS, SUPABASE_KEY, SUPABASE_URL } from './config';
 import { errorText, openDialog, toast } from './dialog';
@@ -91,7 +92,7 @@ async function start(user: User) {
     startDate = profile?.startDate;
     const slot = openedDay();
     const page = PAGES[location.hash] ?? location.hash, planned = !!profile && hasPlan(store.document);
-    const sub = (...screen: Node[]) => show(header(session, profile, signOut, removeAccount, true), ...screen);
+    const sub = (...screen: Node[]) => show(header(session, profile, signOut, removeAccount, null), ...screen);
     if (profile && page === '#prestaties') sub(rewardsScreen(session));
     else if (profile && page === '#oefeningen') sub(libraryScreen(session, render));
     else if (planned && (page.startsWith('#koers') || page === '#schema')) sub(profile.goalType === 'time' ? courseScreen(session, today()) : planCheckScreen(session, today()));
@@ -99,7 +100,7 @@ async function start(user: User) {
       week = slot.week;
       sub(trainingScreen(session, slot, today(), render));
     } else {
-      show(header(session, profile, signOut, removeAccount, false), ...content(session, profile, week, (next) => { week = next; render(); }, (day) => { location.hash = `dag-${week}-${day}`; }));
+      show(header(session, profile, signOut, removeAccount, planned ? weekNav(session, week, today(), (next) => { week = next; render(); }) : false), ...content(session, profile, week, (day) => { location.hash = `dag-${week}-${day}`; }));
     }
   };
   store.subscribe(render);
@@ -121,9 +122,11 @@ async function start(user: User) {
   window.addEventListener('online', sync, { signal: stop.signal });
 }
 
-function header(session: Session, profile: Profile | null, signOut: () => Promise<void>, removeAccount: () => Promise<void>, isSubPage: boolean): Node {
+function header(session: Session, profile: Profile | null, signOut: () => Promise<void>, removeAccount: () => Promise<void>, nav: Node | false | null): Node {
+  // Zonder navigatie (null) is het een onderliggende pagina met een terugknop.
+  const isSubPage = nav === null;
   const [title, detail] = goalText(profile);
-  const account = h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Mijn account' }, '👤');
+  const account = h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Mijn account' }, lineIcon('M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21c1-5 4-7 8-7s7 2 8 7'));
   account.onclick = () => {
     const logout = h('button', { type: 'button' }, 'Uitloggen');
     const password = h('button', { type: 'button', className: 'plain' }, '🔑 Wachtwoord wijzigen');
@@ -146,10 +149,10 @@ function header(session: Session, profile: Profile | null, signOut: () => Promis
   };
   const offline = session.store.status === 'offline';
   const back = h('button', { type: 'button', className: 'back', ariaLabel: 'Terug naar mijn week', onclick: () => { location.hash = ''; } }, h('span', {}, '‹'), 'Mijn week');
-  return h('header', {},
-    h('div', { className: 'header-top' }, isSubPage ? back : h('span', { className: 'eyebrow' }, 'Jouw dagelijkse coach'), h('div', { className: 'header-buttons' }, !!profile && menuButton(session), account)),
-    !isSubPage && h('h1', {}, title), !isSubPage && h('p', { className: 'muted' }, detail),
-    offline && h('p', { className: 'warning', role: 'status' }, 'Geen verbinding. Wijzigingen staan op dit apparaat en worden later verstuurd.'));
+  return h('header', { className: isSubPage ? '' : 'hero' },
+    h('div', { className: 'header-top' }, isSubPage ? back : h('div', {}, h('h1', {}, title), h('p', { className: 'muted' }, detail)), h('div', { className: 'header-buttons' }, !!profile && menuButton(session), account)),
+    offline && h('p', { className: 'warning', role: 'status' }, 'Geen verbinding. Wijzigingen staan op dit apparaat en worden later verstuurd.'),
+    nav || false);
 }
 
 function menuButton(session: Session): Node {
@@ -168,7 +171,7 @@ function menuButton(session: Session): Node {
       ...(planned && getProfile(doc)?.goalType === 'time' ? [item('🧭', 'Mijn koers', 'Lig je op schema voor je doeltijd?', () => { location.hash = 'koers'; })] : []),
       item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }));
   };
-  return h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Menu', onclick: open }, '☰');
+  return h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Menu', onclick: open }, lineIcon('M4 7h16M4 12h16M4 17h16'));
 }
 
 function goalText(p: Profile | null): [title: string, detail: string] {
@@ -179,7 +182,7 @@ function goalText(p: Profile | null): [title: string, detail: string] {
   return [named ? p.raceTitle : km, p.goalType === 'time' ? `${km} in ${p.targetTime}` : km];
 }
 
-function content(session: Session, profile: Profile | null, week: number, onWeek: (week: number) => void, onDay: (day: number) => void): Node[] {
+function content(session: Session, profile: Profile | null, week: number, onDay: (day: number) => void): Node[] {
   const doc = session.store.document;
   const prompt = (text: string, action: string, open: () => void) =>
     h('section', { className: 'card prompt' }, h('p', {}, text), h('button', { type: 'button', onclick: open }, action));
@@ -187,7 +190,7 @@ function content(session: Session, profile: Profile | null, week: number, onWeek
   if (!hasPlan(doc)) return [prompt('Je profiel is klaar. Nu nog je schema.', 'Schema maken', () => openGenerate(session))];
   return [
     ...(planIsOutdated(doc) ? [prompt('Je profiel is gewijzigd sinds je schema is gemaakt.', 'Schema vernieuwen', () => openGenerate(session))] : []),
-    weekScreen(session, week, today(), onWeek, onDay),
+    weekScreen(session, week, today(), onDay),
   ];
 }
 

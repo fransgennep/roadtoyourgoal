@@ -38,6 +38,10 @@ function runWalkLabel(week: number): string {
   return `Run-walk opbouw: 5 min wandelen + ${core} + 5 min wandelen`;
 }
 
+/** Korte versie voor het weekoverzicht: "7 × 1 min hardlopen, 2 min wandelen". Andere omschrijvingen blijven zoals ze zijn. */
+export const shortLabel = (label: string) =>
+  label.replace(/^Run-walk opbouw: 5 min wandelen \+ (.+) \+ 5 min wandelen$/, (_, core: string) => core.replace(/[()]/g, '').replace('rustig ', '').replace(' / ', ', '));
+
 function enduranceKm(p: Profile, week: number, isLongRun: boolean): number {
   let km: number;
   if (!isLongRun) km = Math.max(3, p.currentKm * (0.16 + week * 0.004));

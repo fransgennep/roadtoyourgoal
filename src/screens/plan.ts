@@ -14,7 +14,7 @@ export function openGenerate(session: Session) {
   const submit = h('button', { type: 'submit', disabled: !!libraryError }, planned ? 'Schema vernieuwen' : 'Schema maken');
   const confirmation = h('input', { type: 'text', name: 'confirm', autocomplete: 'off' });
   const warning = h('div', { className: 'warning', hidden: true },
-    h('p', {}, 'Dit verwijdert definitief al je voortgang: XP, afgeronde en extra trainingen, evaluaties, kilometers, Adventures, testlopen, krachtregistraties en healthchecks. Je profiel en instellingen blijven.'),
+    h('p', {}, 'Dit verwijdert definitief al je voortgang: XP, afgeronde en extra trainingen, evaluaties, kilometers, Adventures, testlopen en krachtregistraties. Je profiel en instellingen blijven.'),
     h('label', {}, 'Typ RESET om door te gaan', confirmation));
   const option = (value: GenerateMode, label: string, help: string, checked: boolean) =>
     h('label', { className: 'choice' }, h('input', { type: 'radio', name: 'mode', value, checked }), h('span', {}, h('strong', {}, label), h('small', {}, help)));

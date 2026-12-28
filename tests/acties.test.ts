@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as actions from '../src/data/actions';
 import { emptyDocument, parseDocument, readKey, type UserDocument } from '../src/data/document';
 import { keys } from '../src/data/keys';
-import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getResult, getStrengthLogs, getTally, getHealthcheck, getWeek, isCompleted, planIsOutdated } from '../src/data/read';
+import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getResult, getStrengthLogs, getTally, getWeek, isCompleted, planIsOutdated } from '../src/data/read';
 import { readProfile } from '../src/domain/profile';
 import legacy from './fixtures/legacy-results.json';
 
@@ -100,7 +100,7 @@ it('verwijderen van een extra training houdt de andere afstanden bij de juiste t
 });
 
 describe('schema opnieuw maken', () => {
-  const withProgress = () => actions.saveWeight(actions.finishTraining(planned(), { week: 1, day: 3 }, 'interval', { km: 6 }, NOW), '2026-12-03', 80, NOW);
+  const withProgress = () => actions.finishTraining(planned(), { week: 1, day: 3 }, 'interval', { km: 6 }, NOW);
   const later = '2026-12-08T10:00:00.000Z';
 
   it('"future" behoudt voortgang, eerdere weken en hun trainingssoort', () => {
@@ -117,7 +117,6 @@ describe('schema opnieuw maken', () => {
     const settings = { ...doc, preferences: { ...doc.preferences, [keys.rewardSettings]: '{"x":1}', [keys.showTests]: 'true' } };
     const next = actions.generatePlan(settings, 'all', TODAY, later);
     expect(getTally(next)).toMatchObject({ xp: 0, done: 0, total: 58 });
-    expect(getHealthcheck(next, '2026-12-03')).toBeNull();
     expect(getAdventure(next).entries).toEqual({});
     expect(readKey(next, keys.showTests)).toBe(true);
     expect(getProfile(next)).toEqual({ ...profile, tests: [] });

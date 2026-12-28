@@ -159,15 +159,6 @@ export function setAdventureEnabled(doc: UserDocument, enabled: boolean, now: st
   return write(doc, { [keys.adventure]: { ...adventure, startedAt: adventure.startedAt || now, enabled } });
 }
 
-export function saveWeight(doc: UserDocument, date: string, weight: number | null, now: string) {
-  if (!isDate(date)) throw new InputError('Ongeldige datum.');
-  if (weight !== null && !(weight >= 20 && weight <= 400)) throw new InputError('Controleer het gewicht.');
-  const raw = readKey(doc, keys.healthcheck);
-  const all = isObject(raw) ? raw : {};
-  const previous = isObject(all[date]) ? all[date] : {};
-  return write(doc, { [keys.healthcheck]: { ...all, [date]: { ...previous, weight, saved: true, recordedAt: now } } });
-}
-
 export function saveTest(doc: UserDocument, { date, ...run }: TestRun, today: string, replaces?: string) {
   if (!isDate(date) || date > today) throw new InputError('Kies een datum tot en met vandaag.');
   const pace = run.seconds / run.km;
