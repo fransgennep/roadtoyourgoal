@@ -61,7 +61,7 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
       h('h3', {}, `${icon} ${label}`),
       !!detail && h('p', {}, detail),
       !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
-      !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Dat is ${repetitionTime(t.quality)}.`),
+      !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Tijd per herhaling: ${repetitionTime(t.quality)!.replace(' per ', ' over ')}`),
       !!t.quality?.target && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'koers-tempo'; } }, '📈 Bekijk mijn tempo'),
       !!easy && h('p', {}, `Rustig tempo: ${easy}`),
       !!t.replaces && h('small', {}, `Vervangt: ${t.replaces}`),
