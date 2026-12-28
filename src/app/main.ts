@@ -23,6 +23,7 @@ import { GARMIN_ACCOUNTS, SUPABASE_KEY, SUPABASE_URL } from './config';
 import { errorText, openDialog, toast } from './dialog';
 import { h } from './dom';
 import type { Session } from './session';
+import { watchForUpdate } from './update';
 
 // Links uit e-mails zetten hun gegevens achter het #; Supabase ruimt dat op bij het starten.
 const link = new URLSearchParams(location.hash.slice(1));
@@ -77,7 +78,7 @@ async function start(user: User) {
     const toWeek = () => { location.hash = ''; };
     if (profile && location.hash === '#prestaties') show(head, rewardsScreen(session, toWeek));
     else if (profile && location.hash === '#oefeningen') show(head, libraryScreen(session, toWeek, render));
-    else if (profile && hasPlan(store.document) && location.hash === '#doel') show(head, goalScreen(session, today(), toWeek));
+    else if (profile && hasPlan(store.document) && ['#doel', '#tempolijn'].includes(location.hash)) show(head, goalScreen(session, today(), toWeek));
     else if (profile && hasPlan(store.document) && slot && slot.week >= 1 && slot.week <= profile.weeks) {
       week = slot.week;
       show(head, trainingScreen(session, slot, today(), toWeek, render));
@@ -86,8 +87,13 @@ async function start(user: User) {
     }
   };
   store.subscribe(render);
+  const toTop = () => {
+    if (location.hash === '#tempolijn') document.querySelector('#pace-line')?.scrollIntoView();
+    else scrollTo(0, 0);
+  };
   render();
-  window.addEventListener('hashchange', () => { render(); scrollTo(0, 0); }, { signal: stop.signal });
+  toTop();
+  window.addEventListener('hashchange', () => { render(); toTop(); }, { signal: stop.signal });
 
   // Terug in beeld of weer verbinding: haal wijzigingen van andere apparaten op en verstuur wat nog openstaat.
   const sync = () => {
@@ -137,6 +143,7 @@ function menuButton(session: Session): Node {
       item('📆', 'Mijn week', 'Je planning en trainingen', () => { location.hash = ''; }),
       item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }),
       ...(hasPlan(session.store.document) ? [item('🎯', 'Mijn doel', 'Past je schema bij je doel, en hoe ontstaan je tempo’s?', () => { location.hash = 'doel'; })] : []),
+      ...(hasPlan(session.store.document) && getProfile(session.store.document)?.goalType === 'time' ? [item('📈', 'Mijn tempolijn', 'Jouw tempo, en wat je beoordelingen doen', () => { location.hash = 'tempolijn'; })] : []),
       item('💪', 'Mijn oefeningen', 'Kies wat je wel en niet wilt doen', () => { location.hash = 'oefeningen'; }),
       item('⚙️', 'Mijn trainingsplan', 'Je profiel en schema', () => openPlan(session)));
   };
@@ -160,9 +167,11 @@ function content(session: Session, profile: Profile | null, week: number, onWeek
   return [
     ...(planIsOutdated(doc) ? [prompt('Je profiel is gewijzigd sinds je schema is gemaakt.', 'Schema vernieuwen', () => openGenerate(session))] : []),
     weekScreen(session, week, today(), onWeek, onDay),
+    ...(profile.goalType === 'time' ? [h('button', { type: 'button', className: 'manage', onclick: () => { location.hash = 'tempolijn'; } }, '📈 Mijn tempolijn ›')] : []),
   ];
 }
 
+watchForUpdate();
 const { data } = await client.auth.getSession();
 const { session } = data;
 if (link.has('error_description')) history.replaceState(null, '', location.pathname);

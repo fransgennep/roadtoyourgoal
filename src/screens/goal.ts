@@ -21,7 +21,7 @@ export function goalScreen(session: Session, today: string, back: () => void): N
   const feedback = allFeedback(doc);
   const planned = getWeek(doc, week, today).flatMap((day) => day.trainings).flatMap((t) => (t.quality?.target ? [t.quality] : []));
   const easy = easyPace(trainingLevel(profile, week).used);
-  const lineCard = profile.goalType === 'time' && h('section', { className: 'card goal' }, h('h2', {}, '〰️ Jouw tempolijn'),
+  const lineCard = profile.goalType === 'time' && h('section', { className: 'card goal', id: 'pace-line' }, h('h2', {}, '📈 Mijn tempolijn'),
     h('p', { className: 'muted' }, `Je tempo in week ${week}. Hoe korter het snelle deel, hoe sneller. Na elke beoordeling schuift de lijn mee.`),
     paceLineChart(profile, week, feedback, planned),
     h('p', {}, `Rustige duurlopen: ${formatPaceRange({ fast: Math.round(easy.fast), slow: Math.round(easy.slow) })}.`),
@@ -39,7 +39,7 @@ export function goalScreen(session: Session, today: string, back: () => void): N
       h('small', {}, 'Dit zijn vuistregels, geen voorspelling. Slaap, gezondheid en ervaring tellen net zo goed mee.')),
     !!lineCard && lineCard,
     profile.goalType === 'time' ? paceCard(profile, week, feedback, planned) : h('section', { className: 'card goal' }, h('h2', {}, '⏱️ Tempo'), h('p', {}, 'Je hebt geen tijdsdoel, dus er zijn geen richttempo’s. Je loopt je trainingen op gevoel.')),
-    review.weekKm.some(Boolean) && h('section', { className: 'card goal' }, h('h2', {}, '📈 Kilometers per week'), h('p', { className: 'muted' }, 'Geschat, inclusief in- en uitlopen.'),
+    review.weekKm.some(Boolean) && h('section', { className: 'card goal' }, h('h2', {}, '🗓️ Kilometers per week'), h('p', { className: 'muted' }, 'Geschat, inclusief in- en uitlopen.'),
       ...review.weekKm.map((value, i) => {
         const bar = h('span', { className: 'week-fill' });
         bar.style.width = `${(value / max) * 100}%`;

@@ -274,3 +274,6 @@ dialog::backdrop { background: #0a2435a8; }
   .week-nav button { flex: 1; padding-inline: 6px; }
   .day { grid-template-columns: 50px minmax(0, 1fr) auto; padding-inline: 10px; }
 }
+
+/* Nieuwe versie */
+.update { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; max-width: 460px; margin: auto; padding: 10px 12px 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: var(--radius); background: var(--ink); color: #fff; }
