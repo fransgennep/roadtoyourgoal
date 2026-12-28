@@ -105,7 +105,6 @@ function plannedTrainingContext(){
  return {label,category,kind,distance};
 }
 function addAnalysisLine(parent,label,text){const p=document.createElement('p');const strong=document.createElement('strong');strong.textContent=label+' ';p.append(strong,document.createTextNode(text));parent.append(p)}
-const RTYG_CONTEXT_OPTIONS=[['snow','Sneeuw / gladheid'],['hills','Veel hoogtemeters'],['wind','Veel wind'],['heat','Warmte'],['fatigue','Vermoeidheid'],['pain','Lichamelijke klachten']];
 function rtygCoachEvaluate(plan,record,hr,splits,context){
  const km=Number(record.distance_m)/1000,seconds=Number(record.duration_s);
  const distanceOK=Number.isFinite(km)&&km>0;
@@ -130,96 +129,32 @@ function rtygCoachEvaluate(plan,record,hr,splits,context){
  if(context.tags.length)advice+=' Geregistreerde omstandigheden kunnen de afwijking mede verklaren, maar veranderen de gemeten belasting niet.';
  return {verdict,distanceState,intensityState,ratio,km,pace,seconds,reasons,advice,splitCount:splitPaces.length,hasHR:!!hr};
 }
-function detectGarminEfforts(points){
- const raw=(points||[]).filter(p=>Number.isFinite(Number(p.time))&&Number.isFinite(Number(p.speed))&&Number(p.speed)>0.8&&Number(p.speed)<9).map(p=>({time:Number(p.time),speed:Number(p.speed),hr:Number(p.hr)})).sort((a,b)=>a.time-b.time);
- if(raw.length<35)return {efforts:[],rows:raw,reason:'Te weinig snelheidsmetingen'};
- const unit=raw[0].time>1e11?1000:1;
- const sorted=raw.map(r=>r.speed).sort((a,b)=>a-b),q=f=>sorted[Math.floor(f*(sorted.length-1))];
- const high=Math.max(2,q(.65),q(.25)*1.20),low=high*.88;
- // Smooth short GPS fluctuations before segmenting; bridge gaps up to 8 seconds.
- const rows=raw.map((r,i)=>({...r,smooth:raw.slice(Math.max(0,i-2),Math.min(raw.length,i+3)).reduce((a,x)=>a+x.speed,0)/Math.min(5,Math.min(raw.length,i+3)-Math.max(0,i-2))}));
- const segments=[];let start=-1,lastFast=-1;
- for(let i=0;i<rows.length;i++){
-  if(i&&((rows[i].time-rows[i-1].time)/unit)>12){if(start>=0)segments.push([start,lastFast]);start=-1;lastFast=-1}
-  if(rows[i].smooth>=high){if(start<0)start=i;lastFast=i}
-  else if(start>=0&&rows[i].smooth>=low){lastFast=i}
-  else if(start>=0&&lastFast>=0&&(rows[i].time-rows[lastFast].time)/unit>8){segments.push([start,lastFast]);start=-1;lastFast=-1}
- }
- if(start>=0)segments.push([start,lastFast]);
- const efforts=segments.map(([a,b])=>{
-  const duration=(rows[b].time-rows[a].time)/unit;
-  let distance=0,hrSum=0,hrCount=0;
-  for(let i=a+1;i<=b;i++){const dt=(rows[i].time-rows[i-1].time)/unit;if(dt>0&&dt<=10)distance+=(rows[i].speed+rows[i-1].speed)/2*dt}
-  for(let i=a;i<=b;i++)if(rows[i].hr>=35&&rows[i].hr<=230){hrSum+=rows[i].hr;hrCount++}
-  return {start:rows[a].time,end:rows[b].time,duration,km:distance/1000,pace:distance>0?duration*1000/distance:null,hr:hrCount?hrSum/hrCount:null};
- }).filter(x=>x.duration>=20&&x.duration<=240&&x.km>.025);
- return {efforts:efforts.slice(0,50),rows,reason:efforts.length?'':'Geen betrouwbaar afgebakende snelle blokken'};
-}
-function renderIntervalAssessment(section,plan,points,maxHr,extra){
- if(plan.kind!=='interval'&&plan.kind!=='tempo')return false;
- const result=detectGarminEfforts(points),efforts=result.efforts;
- const box=document.createElement('div');box.dataset.intervalAssessment='';box.style.cssText='margin-top:12px;padding:12px;border:1px solid #c9dfd5;border-radius:10px';section.append(box);
- const heading=document.createElement('h5');heading.textContent='Interval- en inspanningsanalyse';box.append(heading);
- if(!efforts.length){rtygCoachLine(box,'Detectie:',result.reason+'.');return true}
- const mean=efforts.reduce((a,b)=>a+b.duration,0)/efforts.length;
- const seconds=efforts.reduce((a,b)=>a+b.duration,0),distance=efforts.reduce((a,b)=>a+b.km,0);
- const expected=plan.label.match(/(\d+)\s*[×x]\s*(\d+)\s*sec/i);
- const comparison=expected?'Gepland '+expected[1]+' × '+expected[2]+' s; gemeten '+efforts.length+' vermoedelijke blokken van gemiddeld '+Math.round(mean)+' s.':'Gemeten '+efforts.length+' vermoedelijke snelle blokken, gemiddeld '+Math.round(mean)+' s.';
- rtygCoachLine(box,'Uitvoering:',comparison);
- if(expected)rtygCoachLine(box,'Duiding:',mean<Number(expected[2])*.9?'De gedetecteerde blokken zijn gemiddeld korter dan gepland.':mean>Number(expected[2])*1.1?'De gedetecteerde blokken zijn gemiddeld langer dan gepland.':'De gemiddelde blokduur ligt dicht bij het plan.');
- if(distance>0)rtygCoachLine(box,'Tempo tijdens snelle blokken:',sec(seconds/distance)+'/km, gewogen naar afstand (niet het gemiddelde over de hele training).');
- const cfg=zoneBounds(extra,maxHr);
- if(cfg){
-  const zoneSeconds=[0,0,0,0,0],fastSeconds=[0,0,0,0,0],recoverySeconds=[0,0,0,0,0];
-  const rows=result.rows,unit=rows[0].time>1e11?1000:1;
-  for(let i=1;i<rows.length;i++){
-   const dt=(rows[i].time-rows[i-1].time)/unit,hr=rows[i-1].hr;
-   if(!(dt>0&&dt<=10&&hr>=35&&hr<=230))continue;
-   const zone=cfg.bounds.findIndex((z,k)=>hr>=z.lo&&(hr<z.hi||(k===4&&hr<=z.hi)));
-   if(zone<0)continue;
-   const t=rows[i-1].time,fast=efforts.some(e=>t>=e.start&&t<=e.end);
-   zoneSeconds[zone]+=dt;(fast?fastSeconds:recoverySeconds)[zone]+=dt;
-  }
-  const fmt=n=>Math.floor(n/60)+':'+String(Math.round(n%60)).padStart(2,'0');
-  const heading2=document.createElement('h5');heading2.textContent='Inspanningszones: snelle blokken versus herstel';box.append(heading2);
-  const source=document.createElement('small');source.textContent=cfg.source+'; tijd op basis van hartslagmetingen. Herstel omvat ook warming-up en cooling-down.';box.append(source);
-  const total=zoneSeconds.reduce((a,b)=>a+b,0);
-  if(total>=120){
-   for(let i=0;i<5;i++){
-    const row=document.createElement('p');row.style.margin='5px 0';row.textContent='Z'+(i+1)+' ('+cfg.bounds[i].lo+'–'+cfg.bounds[i].hi+' bpm): snel '+fmt(fastSeconds[i])+' · overig '+fmt(recoverySeconds[i]);box.append(row);
-   }
-   const hard=zoneSeconds[3]+zoneSeconds[4],fastHard=fastSeconds[3]+fastSeconds[4];
-   rtygCoachLine(box,'Belasting:',fmt(hard)+' in Z4–Z5 over de hele training; '+fmt(fastHard)+' daarvan tijdens gedetecteerde snelle blokken.');
-  }else rtygCoachLine(box,'Inspanningszones:','Onvoldoende betrouwbare hartslagduur voor een verdeling.');
- }else rtygCoachLine(box,'Inspanningszones:','Geen bruikbare persoonlijke of geschatte zonegrenzen.');
- const note=document.createElement('small');note.textContent='Automatische snelheidsdetectie: aantallen kunnen afwijken van handmatig gelopen herhalingen. Geen bevestiging van hellingspercentage of Garmin-laps.';box.append(note);
- return true;
-}
 function rtygCoachLine(parent,heading,text){const p=document.createElement('p');const b=document.createElement('strong');b.textContent=heading+' ';p.append(b,document.createTextNode(text));parent.append(p)}
 async function renderRatingHint(root,record,points){
  const area=$(root,'[data-overview-analysis]');if(!area)return;
  area.querySelector('[data-rating-hint]')?.remove();
  const section=document.createElement('section');section.dataset.ratingHint='';section.className='gu-rating-hint';
  section.style.cssText='padding:16px;border-radius:14px;background:#eef8f2;margin:16px 0;line-height:1.5';area.append(section);
- const heading=document.createElement('h4');heading.textContent='Jouw trainingsanalyse';section.append(heading);const loading=document.createElement('p');loading.textContent='Analyse wordt opgebouwd…';section.append(loading);
+ const heading=document.createElement('h4');heading.textContent='Jouw trainingsanalyse';section.append(heading);
  const plan=plannedTrainingContext();
  const date=selectedTrainingDate()||String(record.started_at||'').slice(0,10);
  let userId='';let maxHr=null;
  try{const {c,user}=await db();userId=user.id;const {data,error}=await c.from('user_heart_rate_settings').select('max_hr').maybeSingle();if(!error&&Number(data?.max_hr)>0)maxHr=Number(data.max_hr)}catch(e){console.warn('Coachinstellingen niet beschikbaar',e)}
- const key='rtyg.coach.context.v1.'+(userId||'local')+'.'+date+'.'+String(record.garmin_activity_id||'');
- let context={tags:[],note:''};try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved&&Array.isArray(saved.tags))context={tags:saved.tags.filter(t=>RTYG_CONTEXT_OPTIONS.some(o=>o[0]===t)),note:String(saved.note||'').slice(0,500)}}catch{}
+ const context={tags:[],note:''};
  const hr=maxHr?analyzeHeartRate(points,maxHr):null;
  if(maxHr)renderZoneTime(root,points,root._garminExtra,maxHr);
  const splits=Array.isArray(root._garminExtra?.split_data)?root._garminExtra.split_data:[];
  const evaluation=rtygCoachEvaluate(plan,record,hr,splits,context);
- const intervalAnalyzed=renderIntervalAssessment(section,plan,points,maxHr,root._garminExtra);
- loading.remove();const headline=document.createElement('p');headline.className='gu-rating-label';headline.textContent=intervalAnalyzed?'Beoordeling op basis van gemeten snelle blokken en hartslagzones':evaluation.verdict;section.append(headline);
+ const headline=document.createElement('p');headline.className='gu-rating-label';headline.textContent=evaluation.verdict;section.append(headline);
  if(plan.label)rtygCoachLine(section,'Gepland:',plan.label);
  if(Number.isFinite(evaluation.km)&&evaluation.km>0)rtygCoachLine(section,'Uitgevoerd:',evaluation.km.toFixed(2)+' km'+(Number.isFinite(evaluation.pace)?' · '+sec(evaluation.pace)+'/km':'')+(evaluation.seconds>0?' · '+sec(evaluation.seconds):''));
  rtygCoachLine(section,'Afstand:',evaluation.distanceState==='met'?'✅ Minimaal 95% van de geplande afstand.':evaluation.distanceState==='short'?'⚠ Minder dan 95% van de geplande afstand.':'⚪ Geen eenduidige geplande afstand gevonden.');
- if(!intervalAnalyzed)rtygCoachLine(section,'Intensiteit:',evaluation.intensityState==='high'?'⚠ Relatief hoog voor een rustige duurloop.':evaluation.intensityState==='appropriate'?'✅ Overwegend rustig volgens HRmax-indicatie.':evaluation.intensityState==='mixed'?'🟠 Wisselende belasting.':'⚪ Niet betrouwbaar te toetsen met de beschikbare gegevens.');
- const advice=document.createElement('p');const ab=document.createElement('strong');ab.textContent='Advies van je coach: ';advice.append(ab,document.createTextNode(evaluation.advice));if(!intervalAnalyzed)section.append(advice);
- const foot=document.createElement('p');foot.style.fontSize='12px';foot.textContent='Jouw ervaring blijft leidend. Deze analyse vult geen resultaat of XP automatisch in. Omstandigheden worden voorlopig alleen op dit apparaat bewaard.';section.append(foot);
+ rtygCoachLine(section,'Intensiteit:',evaluation.intensityState==='high'?'⚠ Relatief hoog voor een rustige duurloop.':evaluation.intensityState==='appropriate'?'✅ Overwegend rustig volgens HRmax-indicatie.':evaluation.intensityState==='mixed'?'🟠 Wisselende belasting.':'⚪ Niet betrouwbaar te toetsen met de beschikbare gegevens.');
+ const advice=document.createElement('p');const ab=document.createElement('strong');ab.textContent='Advies van je coach: ';advice.append(ab,document.createTextNode(evaluation.advice));section.append(advice);
+ const details=document.createElement('details');details.style.marginTop='12px';const summary=document.createElement('summary');summary.textContent='Waarom deze beoordeling?';summary.style.cursor='pointer';details.append(summary);
+ const list=document.createElement('ul');evaluation.reasons.forEach(r=>{const li=document.createElement('li');li.textContent=r;list.append(li)});if(!evaluation.reasons.length){const li=document.createElement('li');li.textContent='Niet genoeg betrouwbare meetgegevens voor een onderbouwd intensiteitsoordeel.';list.append(li)}details.append(list);
+ const caution=document.createElement('p');caution.textContent='Dit is een indicatie, geen medische beoordeling. HRmax-zones zijn benaderingen. Bij tempo en interval zijn afzonderlijke werk- en herstelblokken nog niet gevalideerd.';details.append(caution);section.append(details);
+ const foot=document.createElement('p');foot.style.fontSize='12px';foot.textContent='Jouw ervaring blijft leidend. Deze analyse vult geen resultaat of XP automatisch in.';section.append(foot);
 }
 function renderSaved(root,record,extra){root._selected=record;const summary=$(root,'[data-unified-summary]');summary.hidden=false;summary.innerHTML='<strong>'+esc(record.activity_name)+'</strong><span>'+new Date(record.started_at).toLocaleDateString('nl-NL')+'</span><div class="gu-metrics"><div><b>'+(record.distance_m!=null?(record.distance_m/1000).toFixed(2)+' km':'–')+'</b><small>Afstand</small></div><div><b>'+sec(record.duration_s)+'</b><small>Tijd</small></div><div><b>'+sec(record.average_pace_s_per_km)+'/km</b><small>Tempo</small></div><div><b>'+(record.average_hr??'–')+' bpm</b><small>Gem. hartslag</small></div></div>';
 root._garminExtra=extra;const pts=Array.isArray(extra?.route_points)?extra.route_points:[];
@@ -231,66 +166,15 @@ renderOverview(root,record,pts);
 const bb=root._garminExtra?.bodyBattery??root._garminExtra?.body_battery;
 const before=Number(bb?.start??bb?.before),after=Number(bb?.end??bb?.after);
 if(Number.isFinite(before)&&Number.isFinite(after)&&before>=0&&before<=100&&after>=0&&after<=100){const area=$(root,'[data-overview-analysis]');const line=document.createElement('p');line.className='gu-body-battery';line.textContent='Body Battery: '+before+' → '+after+' ('+(after-before>0?'+':'')+(after-before)+' punten)';area?.append(line)}
-renderRatingHint(root,record,pts).catch(e=>{console.error('Garmin assessment:',e);const area=$(root,'[data-overview-analysis]');const section=area?.querySelector('[data-rating-hint]');if(section){section.replaceChildren();const h=document.createElement('h4');h.textContent='Jouw trainingsanalyse';const msg=document.createElement('p');msg.textContent='Analyse tijdelijk niet beschikbaar. Trainingsgegevens en hartslagzones blijven zichtbaar.';section.append(h,msg)}});$(root,'[data-unified-content]').hidden=false;
+renderRatingHint(root,record,pts);$(root,'[data-unified-content]').hidden=false;
 }
 function selectedTrainingDate(){const card=document.querySelector('#trainingDays .dayDetail');if(!card)return null;if(/^\d{4}-\d{2}-\d{2}$/.test(card.dataset.trainingDate||''))return card.dataset.trainingDate;const label=card.querySelector('.dayhead h3 small')?.textContent??'';const text=label+' '+(card.querySelector('.dayhead h3')?.textContent??'');const m=text.match(/\b(\d{1,2})\s+(jan|feb|mrt|mar|apr|mei|jun|jul|aug|sep|okt|oct|nov|dec)(?:\s+(20\d{2}))?/i);if(!m)return null;const months={jan:1,feb:2,mrt:3,mar:3,apr:4,mei:5,jun:6,jul:7,aug:8,sep:9,okt:10,oct:10,nov:11,dec:12};const year=m[3]??String(new Date().getFullYear());return year+'-'+String(months[m[2].toLowerCase()]).padStart(2,'0')+'-'+m[1].padStart(2,'0')}
 async function linkedId(c,date){if(!date)return null;const {data,error}=await c.from('garmin_training_links').select('garmin_activity_id').eq('training_date',date).maybeSingle();if(error)throw Error(error.message);return data?.garmin_activity_id??null}
-async function reconcileLinkedTraining(root,id){
- const date=selectedTrainingDate();if(!date||!id)return;
- const week=Number(document.querySelector('.weekSelect')?.value),day=typeof selectedDay==='number'?selectedDay:new Date(date+'T12:00:00').getDay()-1;
- if(Number.isInteger(week)&&week>0&&Number.isInteger(day)&&day>=0&&day<7){
-  const doneKey=`act-${week}-${day}-0`;
-  if(localStorage.getItem(doneKey)!=='true'){
-   localStorage.setItem(doneKey,'true');
-   window.dispatchEvent(new Event('rtyg:plan-updated'));
-  }
- }
-
- const row=root._rows?.find(r=>String(r.garmin_activity_id)===String(id));
- const key='extra-activity-'+date;let extras;
- try{extras=JSON.parse(localStorage.getItem(key)||'[]')}catch{return}
- if(!Array.isArray(extras)||!extras.length)return;
- // Only one extra workout can be resolved safely by a date-level Garmin link.
- const eligible=extras.filter(x=>/duurloop|tempo|interval|hardlop|rennen|running|trail|wandelen|fietsen/i.test([x.name,x.category,x.libraryType,x.libraryItem].join(' ')));
- const candidates=eligible.length?eligible:extras;
- if(candidates.length!==1)return;
- const x=candidates[0];if(x.garminActivityId&&String(x.garminActivityId)!==String(id))return;
- const km=Number(row?.distance_m)/1000;
- const changed=!x.completed||String(x.garminActivityId)!==String(id)||(km>0&&x.distanceSource!=='manual'&&x.distanceKm!==Math.round(km*100)/100);
- if(!changed)return;
- x.completed=true;x.garminActivityId=String(id);
- if(Number.isFinite(km)&&km>0&&km<1000&&x.distanceSource!=='manual'){x.distanceKm=Math.round(km*100)/100;x.distanceSource='garmin'}
- localStorage.setItem(key,JSON.stringify(extras));
- window.dispatchEvent(new Event('rtyg:plan-updated'));
- try{await window.RTS40Sync?.uploadNow?.()}catch(e){console.warn('Garmin completion sync:',e)}
-}
-async function saveLink(root){const date=selectedTrainingDate(),id=$(root,'[data-unified-pick]').value;if(!date||!id)throw Error('Open eerst een geplande training en selecteer een Garmin-activiteit');const {c,user}=await db();const {error}=await c.from('garmin_training_links').upsert({user_id:user.id,training_date:date,garmin_activity_id:id},{onConflict:'user_id,training_date'});if(error)throw Error(error.message);status(root,'✅ Garmin-activiteit gekoppeld.');root._linked=true;root._editing=false;await reconcileLinkedTraining(root,id);syncMode(root)}
+async function saveLink(root){const date=selectedTrainingDate(),id=$(root,'[data-unified-pick]').value;if(!date||!id)throw Error('Open eerst een geplande training en selecteer een Garmin-activiteit');const {c,user}=await db();const {error}=await c.from('garmin_training_links').upsert({user_id:user.id,training_date:date,garmin_activity_id:id},{onConflict:'user_id,training_date'});if(error)throw Error(error.message);status(root,'✅ Garmin-activiteit gekoppeld.');root._linked=true;root._editing=false;syncMode(root)}
 function syncMode(root){const linked=!!root._linked,edit=!!root._editing;const picker=$(root,'[data-unified-pick]');const link=$(root,'[data-link-training]');const change=$(root,'[data-change-training]');const importPanel=$(root,'[data-import-panel]');const summary=$(root,'[data-unified-summary]');const content=$(root,'[data-unified-content]');const hasSelection=!!picker?.value;if(picker)picker.closest('label').hidden=linked&&!edit;if(link)link.hidden=!edit;if(change){change.hidden=!linked;change.textContent=edit?'Annuleren':'Wijzigen'}if(linked&&!edit&&importPanel)importPanel.hidden=true;if(summary)summary.hidden=!hasSelection;if(content)content.hidden=!hasSelection;if(root._emptyMessage)root._emptyMessage.hidden=hasSelection;}
-async function autoLink(root,id){const date=selectedTrainingDate();if(!date||!id)return false;const {c,user}=await db();const {error}=await c.from('garmin_training_links').upsert({user_id:user.id,training_date:date,garmin_activity_id:id},{onConflict:'user_id,training_date'});if(error)throw Error(error.message);root._linked=true;root._editing=false;await reconcileLinkedTraining(root,id);syncMode(root);return true}
-async function refresh(root,selectId){const {c}=await db();const {data:rows,error}=await c.from('garmin_activities').select('garmin_activity_id,activity_name,started_at,distance_m,duration_s,average_pace_s_per_km,average_hr,max_hr').order('started_at',{ascending:false}).limit(40);if(error)throw Error(error.message);root._rows=rows??[];const pick=$(root,'[data-unified-pick]');pick.replaceChildren();pick.add(new Option('Kies Garmin-training',''));if(!rows?.length){$(root,'[data-unified-content]').hidden=true;return}for(const r of rows)pick.add(new Option(new Date(r.started_at).toLocaleDateString('nl-NL')+' · '+r.activity_name,String(r.garmin_activity_id)));const day=selectedTrainingDate();let chosen=null;try{chosen=await linkedId(c,day)}catch(e){status(root,'Koppeling nog niet beschikbaar: '+e.message)}root._linked=!!chosen;if(!chosen){const matches=day?rows.filter(r=>r.started_at?.slice(0,10)===day):[];if(matches.length===1){chosen=matches[0].garmin_activity_id;try{await autoLink(root,chosen)}catch(e){status(root,'Automatisch koppelen mislukt: '+e.message)}}else if(matches.length>1)status(root,'Meerdere Garmin-activiteiten op '+day+'. Selecteer de juiste en koppel deze.')}if(selectId&&rows.some(r=>String(r.garmin_activity_id)===String(selectId)))chosen=selectId;if(chosen&&rows.some(r=>String(r.garmin_activity_id)===String(chosen))){pick.value=chosen;await openSelected(root);syncMode(root)}else{$(root,'[data-unified-content]').hidden=true;root._linked=false;syncMode(root);status(root,'Geen gekoppelde Garmin-training voor deze datum. Kies een activiteit en klik Koppelen.')}}
-async function openSelected(root){const id=$(root,'[data-unified-pick]').value;const row=root._rows?.find(r=>String(r.garmin_activity_id)===String(id));if(!row)return;const {c}=await db();const {data,error}=await c.from('garmin_activity_extras').select('route_points,split_data,zone_settings,planned_date').eq('garmin_activity_id',id).maybeSingle();if(error)throw Error(error.message);renderSaved(root,row,data);if(root._linked)await reconcileLinkedTraining(root,id);window.__rtygGarminSelectedDistance={id:String(row.garmin_activity_id),date:row.started_at?.slice(0,10),km:Number(row.distance_m)/1000};syncMode(root);window.dispatchEvent(new Event('rtyg:garmin-selection'));status(root,'');}
-async function refreshExistingDetails(root){
- const id=$(root,'[data-unified-pick]')?.value;
- if(!id)throw Error('Selecteer eerst de gekoppelde Garmin-activiteit.');
- const {c,user}=await db();
- status(root,'FIT-route, splits en hartslag opnieuw ophalen…');
- const extended=await api(null,id,true);
- const points=extractSeries(extended).filter(p=>Object.values(p).some(v=>v!=null)).slice(0,10000);
- const splits=splitRows(extended);
- const fallback=gpsSplits(points);
- const zones=zoneRows(extended.zones).slice(0,10);
- const {data:existing,error:readError}=await c.from('garmin_activity_extras').select('route_points,split_data,zone_settings,planned_date').eq('user_id',user.id).eq('garmin_activity_id',id).maybeSingle();
- if(readError)throw Error(readError.message);
- const route_points=points.length?points:(existing?.route_points??[]);
- const split_data=splits.length?splits:(fallback.length?fallback:(existing?.split_data??[]));
- const zone_settings=zones.length?zones:(existing?.zone_settings??[]);
- const {error}=await c.from('garmin_activity_extras').upsert({user_id:user.id,garmin_activity_id:id,route_points,split_data,zone_settings,planned_date:existing?.planned_date??null},{onConflict:'user_id,garmin_activity_id'});
- if(error)throw Error('Opslaan Garmin-details: '+error.message);
- await openSelected(root);
- const gps=route_points.filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon)).length;
- const hr=route_points.filter(p=>Number.isFinite(p.hr)).length;
- status(root,`Garmin bijgewerkt: ${gps} GPS-punten, ${hr} hartslagmetingen, ${split_data.length} splits.`);
-}
+async function autoLink(root,id){const date=selectedTrainingDate();if(!date||!id)return false;const {c,user}=await db();const {error}=await c.from('garmin_training_links').upsert({user_id:user.id,training_date:date,garmin_activity_id:id},{onConflict:'user_id,training_date'});if(error)throw Error(error.message);root._linked=true;root._editing=false;syncMode(root);return true}
+async function refresh(root,selectId){const {c}=await db();const {data:rows,error}=await c.from('garmin_activities').select('garmin_activity_id,activity_name,started_at,distance_m,duration_s,average_pace_s_per_km,average_hr,max_hr').order('started_at',{ascending:false}).limit(40);if(error)throw Error(error.message);root._rows=rows??[];const pick=$(root,'[data-unified-pick]');pick.replaceChildren();pick.add(new Option('Kies Garmin-training',''));if(!rows?.length){$(root,'[data-unified-content]').hidden=true;return}for(const r of rows)pick.add(new Option(new Date(r.started_at).toLocaleDateString('nl-NL')+' · '+r.activity_name,String(r.garmin_activity_id)));const day=selectedTrainingDate();let chosen=null;try{chosen=await linkedId(c,day)}catch(e){status(root,'Koppeling nog niet beschikbaar: '+e.message)}root._linked=!!chosen;if(!chosen){const matches=day?rows.filter(r=>r.started_at?.slice(0,10)===day):[];if(matches.length===1){chosen=matches[0].garmin_activity_id;try{await autoLink(root,chosen)}catch(e){status(root,'Automatisch koppelen mislukt: '+e.message)}}else if(matches.length>1)status(root,'Meerdere Garmin-activiteiten op '+day+'. Selecteer de juiste en koppel deze.')}if(selectId&&rows.some(r=>r.garmin_activity_id===selectId))chosen=selectId;if(chosen&&rows.some(r=>r.garmin_activity_id===chosen)){pick.value=chosen;await openSelected(root);syncMode(root)}else{$(root,'[data-unified-content]').hidden=true;root._linked=false;syncMode(root);status(root,'Geen gekoppelde Garmin-training voor deze datum. Kies een activiteit en klik Koppelen.')}}
+async function openSelected(root){const id=$(root,'[data-unified-pick]').value;const row=root._rows?.find(r=>r.garmin_activity_id===id);if(!row)return;const {c}=await db();const {data,error}=await c.from('garmin_activity_extras').select('route_points,split_data,zone_settings,planned_date').eq('garmin_activity_id',id).maybeSingle();if(error)throw Error(error.message);renderSaved(root,row,data);window.__rtygGarminSelectedDistance={id:String(row.garmin_activity_id),date:row.started_at?.slice(0,10),km:Number(row.distance_m)/1000};syncMode(root);window.dispatchEvent(new Event('rtyg:garmin-selection'));status(root,'');}
 async function importActivity(root){const id=$(root,'[data-garmin-remote]').value;if(!id)throw Error('Selecteer eerst een Garmin-activiteit');const {c,user}=await db();status(root,'Basisgegevens en uitgebreide gegevens ophalen…');const detail=normalize(await api('detail',id));if(!detail.date||Number.isNaN(new Date(detail.date).getTime()))throw Error('Garmin startdatum ontbreekt');const payload={user_id:user.id,garmin_activity_id:id,activity_name:detail.name,started_at:new Date(detail.date).toISOString(),distance_m:detail.distance,duration_s:detail.seconds,average_pace_s_per_km:detail.distance>0&&detail.seconds>0?detail.seconds/(detail.distance/1000):null,average_hr:detail.hr,max_hr:detail.hrMax};
 // Retrieve extended data before writing. If unavailable, preserve any previously stored extras.
 let extended=null;try{extended=await api(null,id,true)}catch(e){status(root,'Uitgebreide Garmin-gegevens niet beschikbaar: '+e.message+'; basisgegevens worden wel opgeslagen.')}
@@ -299,12 +183,11 @@ if(extended&&extended.charts?.available!==false){const points=extractSeries(exte
 await refresh(root,id);try{if(await autoLink(root,id))status(root,'✅ Garmin-training geïmporteerd en gekoppeld.')}catch(e){status(root,'Training opgeslagen, koppeling niet gelukt: '+e.message)}if(!root._linked)status(root,extended?'✅ Training opgeslagen.':'✅ Basisgegevens opgeslagen.');$(root,'[data-import-panel]').hidden=true;
 }
 function setup(root){if(root.querySelector('[data-garmin-unified]'))return;const wrap=document.createElement('section');wrap.dataset.garminUnified='';wrap.className='garmin-unified';wrap.innerHTML='<header class="gu-head"><h3>⌚ Garmin Connect</h3><button type="button" data-import-toggle>+ Garmin ophalen</button></header><div data-import-panel hidden><label>Garmin-activiteit<select data-garmin-remote><option value="">Klik op Activiteiten ophalen</option></select></label><div class="gu-actions"><button type="button" data-fetch-list>Vernieuw Garmin-lijst</button><button type="button" data-import-confirm>Deze activiteit gebruiken</button></div></div><label class="gu-history-label">Garmin-training bij deze geplande training<select data-unified-pick></select></label><button type="button" data-link-training>Koppeling wijzigen</button><button type="button" data-change-training hidden>Wijzigen</button><div data-unified-summary hidden></div><div data-unified-content hidden><nav class="gu-tabs" aria-label="Trainingsanalyse"><button type="button" data-panel-button="overview" aria-pressed="true">Overzicht</button><button type="button" data-panel-button="charts" aria-pressed="false">Grafieken</button><button type="button" data-panel-button="route" aria-pressed="false">Route</button><button type="button" data-panel-button="splits" aria-pressed="false">Splits</button></nav><section data-panel="overview"><div data-overview-analysis></div></section><section data-panel="charts" hidden><div class="gu-chart"><strong>Tempo (min/km)</strong><canvas data-tempo-chart width="650" height="180"></canvas></div><div class="gu-chart"><strong>Hartslag (bpm)</strong><canvas data-hr-chart width="650" height="180"></canvas></div><p data-chart-cursor role="status"></p></section><section data-panel="route" hidden><div data-route-map class="rtyg-garmin-map" hidden></div><canvas width="480" height="260" hidden></canvas><p data-route-status></p></section><section data-panel="splits" hidden><div data-splits></div></section></div><p data-unified-status role="status" aria-live="polite"></p>';root.append(wrap);
-const retry=document.createElement('button');retry.type='button';retry.textContent='Details opnieuw ophalen';retry.dataset.garminRefreshDetails='';$(wrap,'[data-unified-summary]').after(retry);retry.addEventListener('click',async()=>{retry.disabled=true;try{await refreshExistingDetails(wrap)}catch(e){status(wrap,'⚠ '+e.message)}finally{retry.disabled=false}});
 $(wrap,'[data-import-toggle]').addEventListener('click',()=>{const panel=$(wrap,'[data-import-panel]');panel.hidden=!panel.hidden;if(!panel.hidden)$(wrap,'[data-fetch-list]').click()});
 $(wrap,'[data-fetch-list]').addEventListener('click',async()=>{try{status(wrap,'Garmin-activiteiten ophalen…');const r=await api('list');const raw=Array.isArray(r)?r:r.activities??r.results??[];const list=raw.map(normalize).filter(x=>x.id&&/run|trail|treadmill/i.test(String(x.type)));const sel=$(wrap,'[data-garmin-remote]');sel.replaceChildren();sel.add(new Option('Kies een hardloopactiviteit',''));list.forEach(x=>sel.add(new Option((x.date?new Date(x.date).toLocaleDateString('nl-NL'):'')+' · '+x.name,x.id)));const date=selectedTrainingDate();const matches=list.filter(x=>x.date&&new Date(x.date).toLocaleDateString('sv-SE')===date);if(matches.length===1){sel.value=matches[0].id;status(wrap,'Activiteit op deze datum gevonden. Kies Deze activiteit gebruiken.')}else status(wrap,matches.length>1?'Meerdere activiteiten op deze datum. Kies de juiste.':list.length+' activiteiten gevonden. Kies de juiste activiteit.')}catch(e){status(wrap,'⚠ '+e.message)}});
 $(wrap,'[data-import-confirm]').addEventListener('click',async()=>{const btn=$(wrap,'[data-import-confirm]');btn.disabled=true;try{await importActivity(wrap)}catch(e){status(wrap,'⚠ '+e.message)}finally{btn.disabled=false}});
 $(wrap,'[data-unified-pick]').addEventListener('change',()=>{wrap._editing=true;openSelected(wrap).catch(e=>status(wrap,'⚠ '+e.message))});$(wrap,'[data-change-training]').addEventListener('click',()=>{wrap._editing=!wrap._editing;syncMode(wrap)});$(wrap,'[data-link-training]').addEventListener('click',()=>saveLink(wrap).catch(e=>status(wrap,'⚠ '+e.message)));
 $(wrap,'.gu-tabs').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const name=b.dataset.panelButton;wrap.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==name);wrap.querySelectorAll('[data-panel-button]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(name==='route'&&wrap._garminMap)setTimeout(()=>wrap._garminMap.invalidateSize(true),120)}));
 refresh(wrap).catch(e=>status(wrap,'⚠ '+e.message));}
-function init(){const host=document.getElementById('trainingDays');if(!host)return;const attach=()=>{const card=host.querySelector('.dayDetail');if(card)setup(card)};new MutationObserver(attach).observe(host,{childList:true});attach()}
+async function init(){const client=sessionClient();if(!client)return;let user=null;try{const result=await client.auth.getUser();user=result.data?.user}catch{};window.RTYGGarminAuthorized=String(user?.email||'').toLowerCase()==='fjwhteunissen@gmail.com';if(!window.RTYGGarminAuthorized){document.querySelectorAll('.rtyg-eval-garmin').forEach(el=>el.remove());return;}const host=document.getElementById('trainingDays');if(!host)return;const reveal=()=>host.querySelectorAll('.rtyg-eval-garmin').forEach(el=>el.style.display='');const attach=()=>{reveal();const card=host.querySelector('.dayDetail');if(card)setup(card)};new MutationObserver(attach).observe(host,{childList:true});attach()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();})();

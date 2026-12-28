@@ -8,7 +8,9 @@ const extra=(w,d)=>{const t=date(w,d);if(!t)return [];const key='extra-activity-
 function resolve(w,d,acts){if(!Number.isInteger(w)||w<1||!Number.isInteger(d)||d<0||d>6)return 'none';
  const additions=extra(w,d),active=!rest(acts)||additions.length>0;
  if(!active)return 'rest';
- if(get(`act-${w}-${d}-0`)===true||additions.some(x=>x?.completed===true))return 'done';
+ if(get(`act-${w}-${d}-0`)===true)return 'done';
+  // An extra completed workout must not mark an unfinished planned workout as done.
+  if(rest(acts)&&additions.some(x=>x?.completed===true))return 'done';
  const feedback=get(`tempo-feedback-${w}-${d}`);if(feedback?.saved===true&&!!feedback.rating)return 'done';
  if(get(`rtyg.skip.${w}-${d}`)===true)return 'skipped';
  const t=date(w,d);if(!t)return 'planned';t.setHours(0,0,0,0);const now=new Date();now.setHours(0,0,0,0);
