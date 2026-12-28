@@ -13,6 +13,8 @@
 - [x] Registreren, e-mailadres bevestigen, wachtwoord herstellen en wijzigen
 - [x] Garmin bij een training: route, grafieken, zones, herkende snelle delen en beoordeling
 - [x] Mijn oefeningen: kiezen wat je wel en niet doet, eigen oefeningen, looptrainingen en video's
+- [x] Tempo per persoon en per duur van het snelle deel, met tempolijn die meebeweegt met beoordelingen
+- [x] Schema per persoon bij een tijdsdoel: omvang, lange duurloop en zwaarte van interval en tempo
 - [x] Mijn doel: doelcheck en uitleg van schematempo en richttempo
 - [x] Openingsscherm met nieuwe tune: één keer per start van de app, niet na uitloggen
 
@@ -41,6 +43,11 @@
 | Een week loopt voor de voortgang vanaf de startdatum, in het schema vanaf maandag | Altijd maandag tot en met zondag |
 | Van een Garmin-training worden alleen de eerste 2000 meetpunten bewaard (ongeveer 33 minuten) | De hele training telt mee; afgekapte trainingen worden opnieuw opgehaald |
 | Een uitgezette looptraining komt toch in het schema | Wordt vanaf vandaag vervangen door een training die er het meest op lijkt |
+| Intervaltempo hangt af van de afstand, met sprongen | Hangt vloeiend af van hoe lang één herhaling duurt, per persoon; sprints tot 100 m krijgen een inspanning in plaats van een tempo |
+| Schema schuift 35% op naar het doel | Hoogstens 0,2 VDOT-punt per week, tot het doel |
+| M- en HM-tempo is het doeltempo | Wedstrijdtempo dat past bij het niveau van die week |
+| Iedereen met dezelfde afstand krijgt dezelfde trainingen en kilometers | Omvang en zwaarte volgen uit huidige kilometers, langste loop en tempo (`src/domain/load.ts`) |
+| Pas vanaf 3 keer groen of 2 keer rood verandert het tempo | Elke groene (−1) of rode (+2) beoordeling telt; patronen houden hun oude gewicht |
 | Krachtregistraties en andere oefenkeuzes blijven op één apparaat | Worden gesynchroniseerd |
 | "Hele schema opnieuw" wist ook instellingen | Alleen voortgang wordt gewist |
 | Tijden op andere afstanden uit oude profielen tellen onzichtbaar mee | Alleen de 10 km-tijd uit het profiel telt |

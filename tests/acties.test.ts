@@ -81,11 +81,11 @@ describe('verplaatsen', () => {
 
 it('vervangen bewaart wat er oorspronkelijk stond', () => {
   const doc = actions.swapTraining(planned(), { week: 2, day: 3 }, { type: 'wandelen', label: '30 min wandelen' }, NOW);
-  expect(day(doc, 3).trainings[0]).toMatchObject({ label: '30 min wandelen', category: 'wandelen', replaces: '10 x 2 min', quality: null });
+  expect(day(doc, 3).trainings[0]).toMatchObject({ label: '30 min wandelen', category: 'wandelen', replaces: '7 x 2 min', quality: null });
   const alternative = actions.chooseQualityAlternative(planned(), { week: 2, day: 3 }, 1);
   expect(day(alternative, 3).trainings[0]!.label).toBe('12 × 400 meter');
   const restored = actions.swapTraining(alternative, { week: 2, day: 3 }, null, NOW);
-  expect(day(restored, 3).trainings[0]).toMatchObject({ label: '10 x 2 min', replaces: null });
+  expect(day(restored, 3).trainings[0]).toMatchObject({ label: '7 x 2 min', replaces: null });
 });
 
 it('verwijderen van een extra training houdt de andere afstanden bij de juiste training', () => {

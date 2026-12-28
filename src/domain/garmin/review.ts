@@ -1,4 +1,4 @@
-import type { PaceRange } from '../pace';
+import { isSprint, type PaceRange } from '../pace';
 import { formatTime } from '../time';
 import type { QualityType, Rating } from '../types';
 import { findBlocks, parseStructure, type Block } from './blocks';
@@ -33,6 +33,13 @@ export function reviewQuality(input: {
   const { type, title, target, samples, laps, maxHr } = input;
   const plan = parseStructure(title);
   const blocks = findBlocks(samples, laps, plan);
+  if (isSprint(title)) {
+    return {
+      verdict: 'unknown', title: 'Sprints beoordeel je zelf', blocks: [], target: null, rating: null, fastPace: null,
+      findings: ['Sprints van een paar seconden zijn te kort om met GPS betrouwbaar te meten.'],
+      advice: ['Voelde de laatste sprint nog net zo snel en ontspannen als de eerste? Dan was het goed. Zo niet, neem dan meer rust of doe er minder.'],
+    };
+  }
   if (!blocks.length) {
     return {
       verdict: 'unknown', title: 'Snelle delen niet herkend', blocks, target, rating: null, fastPace: null,

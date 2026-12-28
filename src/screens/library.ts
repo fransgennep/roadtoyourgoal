@@ -5,8 +5,9 @@ import type { Session } from '../app/session';
 import { addRun, addVideo, removeRun, removeVideo, setRunEnabled } from '../data/actions';
 import { applyLibrary } from '../data/apply-library';
 import type { UserDocument } from '../data/document';
-import { RUN_TYPE, addCustomExercise, exerciseCount, hasExercises, libraryItems, loadLibrary, removeCustomExercise, saveSelection, youtubeId, type LibraryItem } from '../data/library';
-import { getProfile, getWeek } from '../data/read';
+import { RUN_TYPE, addCustomExercise, exerciseCount, hasExercises, libraryItems, loadLibrary, removeCustomExercise, saveSelection, youtubeId, type LibraryItem, type RunType } from '../data/library';
+import { allFeedback, getCurrentWeek, getProfile, getWeek } from '../data/read';
+import { effortText, formatPaceRange, qualityWorkout, repetitionTime } from '../domain/pace';
 import { today } from '../domain/calendar';
 import { CATEGORIES, categoryInfo, type Category } from '../domain/categories';
 import { exerciseImage } from './exercise-image';
@@ -146,21 +147,36 @@ export function libraryScreen(session: Session, back: () => void, redraw: () => 
   }
 
   /** Losse velden in plaats van vrije tekst: zo kan de app er altijd een tempo en beoordeling bij maken. */
-  function openAddRun(type: string) {
+  function openAddRun(type: RunType) {
     const number = (name: string, value: string, step: string) => h('input', { type: 'number', name, min: '0', step, value, inputMode: 'decimal' });
     const repeats = number('repeats', type === 'interval' ? '6' : '1', '1'), amount = number('amount', type === 'interval' ? '3' : '20', '0.1');
     const unit = h('select', { name: 'unit' }, ...options([['min', 'minuten'], ['m', 'meter'], ['km', 'kilometer'], ['sec', 'seconden']]));
     const hill = h('input', { type: 'checkbox', name: 'hill' });
-    const form = simpleForm('Toevoegen', [...(type === 'duurloop' ? [] : [field('Aantal herhalingen', repeats)]), field('Hoe lang of hoe ver', amount), field('Eenheid', unit), ...(type === 'duurloop' ? [] : [h('label', { className: 'switch-row' }, hill, 'Heuvelop')])], () => {
-      const n = type === 'duurloop' ? 1 : Number(repeats.value), size = Number(amount.value);
-      if (!Number.isInteger(n) || n < 1 || n > 50 || !(size > 0) || size > 5000) throw new Error('Vul geldige getallen in.');
-      const length = `${String(size).replace('.', ',')} ${unit.value}`;
-      const title = type === 'duurloop' ? `${length} rustige duurloop` : `${n > 1 ? `${n} × ${length}` : `${length}${type === 'tempo' ? ' tempo' : ''}`}${hill.checked ? ' heuvelop' : ''}`;
+    const preview = h('p', { className: 'warning', role: 'status' });
+    const show = () => {
+      const profile = getProfile(store.document), title = titleOf();
+      preview.hidden = !title || type === 'duurloop' || !profile;
+      if (!title || type === 'duurloop' || !profile) return;
+      const work = qualityWorkout(profile, getCurrentWeek(store.document, today()), type, allFeedback(store.document), title);
+      preview.textContent = work.target ? `Jouw tempo: ${[formatPaceRange(work.target), repetitionTime(work)].filter(Boolean).join(', ofwel ')}` : effortText(work);
+    };
+    const form = simpleForm('Toevoegen', [...(type === 'duurloop' ? [] : [field('Aantal herhalingen', repeats)]), field('Hoe lang of hoe ver', amount), field('Eenheid', unit), ...(type === 'duurloop' ? [] : [h('label', { className: 'switch-row' }, hill, 'Heuvelop')]), preview], () => {
+      const title = titleOf();
+      if (!title) throw new Error('Vul geldige getallen in.');
       if (items.some((x) => x.name === title)) throw new Error('Deze training staat al in je lijst.');
       dialog.close();
       apply((doc) => addRun(doc, `personal-${crypto.randomUUID()}`, type, title));
     });
+    form.oninput = show;
+    show();
     const dialog = openDialog('Eigen training', form);
+
+    function titleOf(): string | null {
+      const n = type === 'duurloop' ? 1 : Number(repeats.value), size = Number(amount.value);
+      if (!Number.isInteger(n) || n < 1 || n > 50 || !(size > 0) || size > 5000) return null;
+      const length = `${String(size).replace('.', ',')} ${unit.value}`;
+      return type === 'duurloop' ? `${length} rustige duurloop` : `${n > 1 ? `${n} × ${length}` : `${length}${type === 'tempo' ? ' tempo' : ''}`}${hill.checked ? ' heuvelop' : ''}`;
+    }
   }
 }
 

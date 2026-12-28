@@ -1,8 +1,9 @@
 import type { Category } from './categories';
 import { weekday } from './calendar';
-import { formatTime, parseTime } from './time';
+import { raceWeek } from './load';
 import { seedFrom, seededRandom, shuffled } from './random';
 import type { Profile, WeekPlan } from './types';
+import { isRaceDistance } from './workouts';
 
 /** Welke wandel- en fietstrainingen de gebruiker in de bibliotheek heeft aanstaan. */
 export type ActivityOptions = Record<'wandelen' | 'fietsen', string[]>;
@@ -48,18 +49,16 @@ function enduranceKm(p: Profile, week: number, isLongRun: boolean): number {
 }
 
 /**
- * Label zoals het in het schema wordt bewaard. Bij interval en tempo is dat een algemene omschrijving:
- * de precieze training en het tempo komen bij het tonen uit `qualityWorkout`, zodat evaluaties meetellen.
+ * Label voor interval en tempo zonder tijdsdoel. De precieze training komt bij het tonen uit `qualityWorkout`.
  */
-function qualityLabel(p: Profile, week: number, type: 'interval' | 'tempoloop'): string {
-  const pace = p.goalType === 'time' ? parseTime(p.targetTime) / p.distanceKm : 0;
+function qualityLabel(week: number, type: 'interval' | 'tempoloop'): string {
   const recovery = isRecoveryWeek(week);
   if (type === 'interval') {
     const n = recovery ? 6 : 8 + Math.min(4, Math.floor(week / 3));
-    return pace ? `${n} × 2 min @ ${formatTime(pace - 5)}/km` : `${n} × 2 min stevig / 1 min rustig`;
+    return `${n} × 2 min stevig / 1 min rustig`;
   }
   const n = recovery ? 3 : 4 + Math.min(2, Math.floor(week / 4));
-  return pace ? `${n} × 5 min @ ${formatTime(pace + (week < 4 ? 20 : 10))}/km` : `${n} × 5 min stevig / 2 min rustig`;
+  return `${n} × 5 min stevig / 2 min rustig`;
 }
 
 /** Elke dag een andere wandeling of fietstocht, zonder twee keer dezelfde achter elkaar. */
@@ -76,6 +75,8 @@ function variedActivity(options: readonly string[], seedText: string, turn: numb
 
 export function generateWeek(p: Profile, week: number, generatedAt: string, activities: ActivityOptions = DEFAULT_ACTIVITIES): WeekPlan {
   const startDay = week === 1 ? weekday(p.startDate) : 0;
+  // Bij een tijdsdoel staat de training zelf in het schema; het tempo volgt bij het tonen, zodat evaluaties meetellen.
+  const race = p.goalType === 'time' && isRaceDistance(p.distanceKm) ? raceWeek(p, week) : null;
   const longRunDay = p.schedule.lastIndexOf('duurloop');
   const label = (category: Category, day: number): string => {
     switch (category) {
@@ -83,8 +84,8 @@ export function generateWeek(p: Profile, week: number, generatedAt: string, acti
       case 'plyometrisch': return 'Plyometrisch';
       case 'thuisvideo': return 'Thuis Video Training';
       case 'rust': return 'Rust / herstel';
-      case 'interval':
-      case 'tempoloop': return qualityLabel(p, week, category);
+      case 'interval': return race?.interval ?? qualityLabel(week, category);
+      case 'tempoloop': return race?.tempo ?? qualityLabel(week, category);
       case 'wandelen':
       case 'fietsen': {
         const options = activities[category].length ? activities[category] : DEFAULT_ACTIVITIES[category];
@@ -93,7 +94,7 @@ export function generateWeek(p: Profile, week: number, generatedAt: string, acti
       }
       case 'duurloop':
         return usesRunWalk(p) ? runWalkLabel(week)
-          : `${enduranceKm(p, week, day === longRunDay)} km ${p.terrain === 'trail' ? 'trail ' : ''}rustig`;
+          : `${race ? (day === longRunDay ? race.longKm : race.easyKm) : enduranceKm(p, week, day === longRunDay)} km ${p.terrain === 'trail' ? 'trail ' : ''}rustig`;
     }
   };
   return p.schedule.map((category, day) => (day < startDay ? [] : [label(category, day)]));

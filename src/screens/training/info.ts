@@ -4,7 +4,7 @@ import { h } from '../../app/dom';
 import type { Session } from '../../app/session';
 import { getProfile, type PlannedTraining } from '../../data/read';
 import { categoryInfo } from '../../domain/categories';
-import { formatPaceRange } from '../../domain/pace';
+import { effortText, formatPaceRange, isSprint } from '../../domain/pace';
 import { formatTime, parseTime } from '../../domain/time';
 
 /** Waarom deze training, hoe voer je hem uit en waar komt het tempo vandaan. */
@@ -17,15 +17,15 @@ export function openInfo({ store }: Session, t: PlannedTraining) {
     ...(t.quality ? paceLines(store, t.quality).map(([name, value]) => line(name, value)) : []));
 }
 
-function paceLines(store: Session['store'], { schema, target, correction }: NonNullable<PlannedTraining['quality']>): [string, string][] {
-  const profile = getProfile(store.document)!;
-  if (!schema || !target) return [['Tempo', profile.goalType === 'time' ? 'Voor deze training is een tempo per kilometer niet zinvol. Loop op gevoel: ongeveer een 7 à 8 op een schaal van 10.' : 'Je hebt geen tijdsdoel, dus er is geen richttempo. Loop op gevoel.']];
+function paceLines(store: Session['store'], quality: NonNullable<PlannedTraining['quality']>): [string, string][] {
+  const { schema, target, correction } = quality, profile = getProfile(store.document)!;
+  if (!schema || !target) return [['Inspanning', effortText(quality)], ['Waarom geen tempo', isSprint(quality.title) ? 'Zulke korte sprints zijn te kort voor een tempo per kilometer. Je horloge meet ze ook niet nauwkeurig.' : profile.goalType === 'time' ? 'Heuvelop zegt een tempo per kilometer niets.' : 'Je hebt geen tijdsdoel in je profiel.']];
   const { seconds, count } = correction;
   return [
     ['Doeltempo', `${formatTime(parseTime(profile.targetTime) / profile.distanceKm)}/km voor ${profile.distanceKm.toLocaleString('nl-NL')} km in ${profile.targetTime}.`],
     ['Schematempo', `${formatPaceRange(schema)}, op basis van je doel${profile.pr10k ? ` en je 10 km-tijd van ${profile.pr10k}` : ''}.`],
     ['Evaluaties', !count ? 'Nog geen beoordelingen van dit soort training.'
-      : `${seconds ? `${Math.abs(seconds)} seconden per km ${seconds > 0 ? 'rustiger' : 'sneller'}` : 'Geen aanpassing'}, op basis van je laatste ${count === 1 ? 'beoordeling' : `${count} beoordelingen`}.`],
+      : `${seconds ? `${Math.abs(seconds)} ${Math.abs(seconds) === 1 ? 'seconde' : 'seconden'} per km ${seconds > 0 ? 'rustiger' : 'sneller'}` : 'Geen aanpassing'}, op basis van je laatste ${count === 1 ? 'beoordeling' : `${count} beoordelingen`}.`],
     ['Jouw richttempo', `${formatPaceRange(target)}. De hele berekening vind je in het menu onder Mijn doel.`],
   ];
 }

@@ -1,6 +1,7 @@
 import { currentWeek, slotDate } from '../domain/calendar';
 import type { Category } from '../domain/categories';
 import { parseStructure } from '../domain/garmin/blocks';
+import { plannedTitle } from '../domain/load';
 import { qualityWorkout } from '../domain/pace';
 import type { Slot } from '../domain/types';
 import { setAutoSwap } from './actions';
@@ -57,7 +58,7 @@ export function applyLibrary(doc: UserDocument, library: Library, today: string,
 
   function originalTitle(slot: Slot, category: Category, label: string | undefined): string | null {
     const type = QUALITY_TYPE[category];
-    if (type) return label ? qualityWorkout(profile!, slot.week, type, []).title : null;
+    if (type) return label ? qualityWorkout(profile!, slot.week, type, [], plannedTitle(label)).title : null;
     return category === 'wandelen' || category === 'fietsen' ? (label ?? null) : null;
   }
 }

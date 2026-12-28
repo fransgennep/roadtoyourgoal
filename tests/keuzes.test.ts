@@ -5,7 +5,7 @@ import { emptyDocument, type UserDocument } from '../src/data/document';
 import { EMPTY_LIBRARY, libraryItems, runItems, type Library } from '../src/data/library';
 import { getWeek } from '../src/data/read';
 import { reviewGoal } from '../src/domain/goal';
-import { formatPaceRange, qualityWorkout, raceTime, vdot } from '../src/domain/pace';
+import { qualityWorkout, raceTime, vdot } from '../src/domain/pace';
 import { generateWeek } from '../src/domain/plan';
 import { readProfile } from '../src/domain/profile';
 import type { Profile } from '../src/domain/types';
@@ -21,26 +21,26 @@ const idOf = (doc: UserDocument, title: string) => runItems(doc, 'interval').fin
 describe('uitgezette trainingen verdwijnen uit het schema', () => {
   it('vervangt ze door iets vergelijkbaars en zet ze ook weer terug', () => {
     const doc = plan();
-    // De standaardlijst schrijft "5 × 1 km", het programma "5 x 1 km".
-    expect(titles(doc, 'interval').filter((x) => x === '5 x 1 km')).toHaveLength(2);
-    const off = apply(actions.setRunEnabled(doc, idOf(doc, '5 × 1 km'), false));
+    // De standaardlijst schrijft "3 × 1 km", het programma "3 x 1 km".
+    expect(titles(doc, 'interval').filter((x) => x === '3 x 1 km')).toHaveLength(3);
+    const off = apply(actions.setRunEnabled(doc, idOf(doc, '3 × 1 km'), false));
     // Week 1 begint op woensdag 2 december en ligt voor vandaag: die blijft staan.
-    expect(titles(off, 'interval')[0]).toBe('5 x 1 km');
-    expect(titles(off, 'interval')[6]).not.toBe('5 x 1 km');
-    expect(getWeek(off, 7, TODAY)[3]!.trainings[0]).toMatchObject({ replaces: '5 x 1 km', category: 'interval' });
-    expect(titles(apply(actions.setRunEnabled(off, idOf(doc, '5 × 1 km'), true)), 'interval')).toEqual(titles(doc, 'interval'));
+    expect(titles(off, 'interval')[0]).toBe('3 x 1 km');
+    expect(titles(off, 'interval')[6]).not.toBe('3 x 1 km');
+    expect(getWeek(off, 7, TODAY)[3]!.trainings[0]).toMatchObject({ replaces: '3 x 1 km', category: 'interval' });
+    expect(titles(apply(actions.setRunEnabled(off, idOf(doc, '3 × 1 km'), true)), 'interval')).toEqual(titles(doc, 'interval'));
   });
   it('trainingen uit het programma staan ook in de lijst', () => {
-    const doc = plan(), off = apply(actions.setRunEnabled(doc, idOf(doc, '4 x 1,2 km'), false));
-    expect(titles(off, 'interval')).not.toContain('4 x 1,2 km');
+    const doc = plan(), off = apply(actions.setRunEnabled(doc, idOf(doc, '2 x 1,5 km'), false));
+    expect(titles(off, 'interval')).not.toContain('2 x 1,5 km');
   });
   it('laat eigen keuzes en afgeronde trainingen met rust', () => {
     let doc = actions.swapTraining(plan(), { week: 7, day: 3 }, { type: 'fietsen', label: '45 min rustig fietsen' }, NOW);
     doc = actions.finishTraining(doc, { week: 3, day: 3 }, 'interval', { km: 9 }, NOW);
-    const off = ['5 × 1 km', '6 × 1 km'].reduce((d, title) => actions.setRunEnabled(d, idOf(doc, title), false), doc);
+    const off = ['3 × 1 km', '2 x 1,5 km'].reduce((d, title) => actions.setRunEnabled(d, idOf(doc, title), false), doc);
     const result = apply(off);
     expect(getWeek(result, 7, TODAY)[3]!.trainings[0]!.label).toBe('45 min rustig fietsen');
-    expect(getWeek(result, 3, TODAY)[3]!.trainings[0]!.label).toBe('6 x 1 km');
+    expect(getWeek(result, 3, TODAY)[3]!.trainings[0]!.label).toBe('3 x 1 km');
   });
   it('geldt ook voor wandelen', () => {
     const library = { ...EMPTY_LIBRARY, enabled: { wandelen: ['60 min wandelen'] } };
@@ -81,8 +81,8 @@ describe('doelcheck', () => {
   it('omrekenen naar een wedstrijdtijd klopt', () => expect(raceTime(vdot(10, 2520), 10)).toBeCloseTo(2520, 0));
   it('zegt eerlijk dat het schema niet op het doel uitkomt', () => {
     const { level, checks } = review({ schedule: own });
-    expect(Math.round(level!.end)).toBe(41 * 60 + 17);
-    expect(checks.map((c) => c.title)).toEqual(['Je tempo’s groeien niet helemaal mee naar je doel', 'Je mist een tempoloop', 'Je loopt minder dan je gewend bent']);
+    expect(Math.round(level!.end)).toBe(40 * 60 + 44);
+    expect(checks.map((c) => c.title)).toEqual(['Je doel is ambitieus voor één schema', 'Je mist een tempoloop', 'Je loopt minder dan je gewend bent']);
   });
   it('ziet een doel dat dichtbij ligt of al gehaald is', () => {
     expect(review({ pr10k: '40:20' }).checks[0]!.state).toBe('good');
@@ -105,5 +105,4 @@ describe('doelcheck', () => {
     expect(review({ goalType: 'finish', distanceKm: 21.1, weeks: 12, targetTime: '' }).checks.length).toBeGreaterThan(0);
     expect(review({ goalType: 'fitness', targetTime: '' }).checks).toEqual([]);
   });
-  it('tempo’s zelf zijn niet veranderd', () => expect(formatPaceRange(qualityWorkout(profile, 5, 'interval', []).target!)).toBe('4:07–4:13/km'));
 });

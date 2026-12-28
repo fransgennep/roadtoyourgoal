@@ -7,7 +7,8 @@ import type { Slot } from '../domain/types';
 import { isObject, readKey, type UserDocument } from './document';
 import { RACE_PROGRAMS, isRaceDistance } from '../domain/workouts';
 import { keys } from './keys';
-import { getProfile } from './read';
+import { getProfile, storedCategories, storedWeek } from './read';
+import { plannedTitle } from '../domain/load';
 
 /** De persoonlijke trainingsbibliotheek: welke oefeningen, activiteiten en video's de gebruiker aan heeft staan. */
 export interface Library {
@@ -129,7 +130,16 @@ export function runItems(doc: UserDocument, type: RunType): RunItem[] {
   for (const x of runningWorkouts) if (x.type === type) add({ id: x.id, title: x.title, own: false, enabled: !disabled.includes(x.id) });
   const profile = getProfile(doc);
   if (type !== 'duurloop' && profile?.goalType === 'time' && isRaceDistance(profile.distanceKm)) {
-    for (const title of RACE_PROGRAMS[profile.distanceKm][type]) {
+    // Wat er in het schema staat, of bij een ouder schema wat er in het programma van dit doel zit.
+    const category = type === 'interval' ? 'interval' : 'tempoloop', planned: string[] = [];
+    for (let week = 1; week <= profile.weeks; week++) {
+      const categories = storedCategories(doc, profile, week);
+      storedWeek(doc, week).forEach((labels, day) => {
+        const title = categories[day] === category && plannedTitle(labels[0]);
+        if (title) planned.push(title);
+      });
+    }
+    for (const title of planned.length ? planned : RACE_PROGRAMS[profile.distanceKm][type]) {
       const id = `program-${type}-${normalTitle(title)}`;
       add({ id, title, own: false, enabled: !disabled.includes(id) });
     }

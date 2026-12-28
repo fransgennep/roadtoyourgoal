@@ -1,6 +1,7 @@
 import type { Adventure } from '../domain/adventures';
 import { currentWeek, slotDate } from '../domain/calendar';
 import { isCategory, isRestLabel, toCategory, type Category } from '../domain/categories';
+import { plannedTitle } from '../domain/load';
 import { qualityWorkout, type QualityWorkout } from '../domain/pace';
 import { readProfile } from '../domain/profile';
 import { readRewardSettings, tally, type CountedTraining } from '../domain/rewards';
@@ -142,7 +143,7 @@ function plannedTraining(doc: UserDocument, profile: Profile, slot: Slot, stored
   if (type) {
     const choice = readKey(doc, keys.runAlternative(slot));
     const alternative = isObject(choice) && choice.accepted === true ? qualityAlternatives[Number(choice.idx)] : undefined;
-    const original = qualityWorkout(profile, slot.week, type, feedback);
+    const original = qualityWorkout(profile, slot.week, type, feedback, plannedTitle(storedLabel));
     quality = alternative ? qualityWorkout(profile, slot.week, type, feedback, alternative.name) : original;
     label = quality.title;
     if (alternative) replaces = original.title;

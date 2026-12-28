@@ -3,10 +3,9 @@ import legacy from './fixtures/legacy-results.json';
 import { allFeedback, getTally, getWeek } from '../src/data/read';
 import { emptyDocument, parseDocument } from '../src/data/document';
 import { slotDate, weekOf } from '../src/domain/calendar';
-import { formatPaceRange, qualityWorkout, schemaPace } from '../src/domain/pace';
+import { qualityWorkout } from '../src/domain/pace';
 import { generateWeek } from '../src/domain/plan';
 import { readProfile } from '../src/domain/profile';
-import { RACE_PROGRAMS, type RaceDistance } from '../src/domain/workouts';
 import type { Profile } from '../src/domain/types';
 
 /**
@@ -15,7 +14,8 @@ import type { Profile } from '../src/domain/types';
 const GENERATED = '2026-12-01T10:00:00.000Z';
 
 describe('schema gelijk aan de oude app', () => {
-  for (const [name, { profile: raw, weeks }] of Object.entries(legacy.plans)) {
+  // Bij een tijdsdoel maakt v2 bewust een ander, persoonlijk schema; zie schema.test.ts.
+  for (const [name, { profile: raw, weeks }] of Object.entries(legacy.plans).filter(([, plan]) => readProfile(plan.profile)!.goalType !== 'time')) {
     it(name, () => {
       const profile = readProfile(raw)!;
       weeks.forEach((expected, i) => {
@@ -25,8 +25,8 @@ describe('schema gelijk aan de oude app', () => {
         const shown = week.map((labels, day) => {
           const category = profile.schedule[day]!;
           if (!labels.length || (category !== 'interval' && category !== 'tempoloop')) return labels;
-          const { title, target } = qualityWorkout(profile, i + 1, category === 'interval' ? 'interval' : 'tempo', []);
-          return [target ? `${title} @ ${formatPaceRange(target)} (voorlopig schematempo)` : title];
+          const { title } = qualityWorkout(profile, i + 1, category === 'interval' ? 'interval' : 'tempo', []);
+          return [title];
         });
         expect(anyActivity(shown), `week ${i + 1}`).toEqual(anyActivity(expected));
       });
@@ -34,28 +34,14 @@ describe('schema gelijk aan de oude app', () => {
   }
 });
 
-it('schematempo is gelijk voor alle doeltijden, met en zonder 10 km-tijd', () => {
-  const base = readProfile(legacy.plans.time10.profile)!;
-  for (const { km, time, pr, labels } of legacy.pace) {
-    const { weeks, interval, tempo } = RACE_PROGRAMS[km as RaceDistance];
-    const profile: Profile = { ...base, distanceKm: km, targetTime: time, pr10k: pr, weeks };
-    const actual = labels.map((_, i) => [
-      formatPaceRange(schemaPace(profile, i + 1, 'interval', interval[i]!)!),
-      formatPaceRange(schemaPace(profile, i + 1, 'tempo', tempo[i]!)!),
-    ].map((x) => x.replace('–', '-')));
-    expect(actual, `${km} km in ${time}, 10 km ${pr || 'onbekend'}`).toEqual(labels);
-  }
-});
-
-it('evaluaties passen het tempo even veel aan', () => {
+it('patronen in evaluaties wegen even zwaar als in de oude app', () => {
   const profile = readProfile(legacy.plans.time10.profile)!;
-  for (const { ratings, results, seconds, interval, tempo } of legacy.feedback) {
+  for (const { ratings, results, seconds } of legacy.feedback) {
     const feedback = allFeedback({ ...emptyDocument(), results });
     const i = qualityWorkout(profile, 3, 'interval', feedback, '5 x 1 km');
-    const t = qualityWorkout(profile, 3, 'tempo', feedback, '20 min tempo');
-    expect(i.correction.seconds, ratings.join()).toBe(seconds);
-    expect(interval).toContain(formatPaceRange(i.target!));
-    expect(tempo).toContain(formatPaceRange(t.target!));
+    // Nieuw: ook één of twee beoordelingen verschuiven het tempo al een beetje.
+    expect(Math.abs(i.correction.seconds - seconds), ratings.join()).toBeLessThanOrEqual(2);
+    expect(i.target!.fast - i.schema!.fast).toBe(i.correction.seconds);
   }
 });
 

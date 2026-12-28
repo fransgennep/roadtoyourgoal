@@ -3,10 +3,11 @@ import { h } from '../../app/dom';
 import type { Session } from '../../app/session';
 import { removeStrengthLog, reopenTraining, skipTraining } from '../../data/actions';
 import { exercisesFor, hasExercises, videoFor, youtubeId, type Video } from '../../data/library';
-import { getResult, getStrengthLogs, getWeek, type PlannedTraining } from '../../data/read';
+import { getProfile, getResult, getStrengthLogs, getWeek, type PlannedTraining } from '../../data/read';
 import { DAY_NAMES } from '../../domain/calendar';
 import { categoryInfo } from '../../domain/categories';
 import type { Exercise } from '../../domain/exercises';
+import { easyPace, effortText, formatPaceRange, repetitionTime, trainingLevel } from '../../domain/pace';
 import type { Slot } from '../../domain/types';
 import { exerciseImage } from '../exercise-image';
 import { formatDate, paceText } from '../format';
@@ -46,6 +47,9 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
   const exercises = exercisesFor(store.document, library, t.category, t.slot);
   const detail = t.quality ? t.quality.title : hasExercises(t.category) || t.category === 'thuisvideo' ? '' : t.label;
 
+  const profile = getProfile(store.document);
+  const range = profile?.goalType === 'time' && t.category === 'duurloop' ? easyPace(trainingLevel(profile, t.slot.week).used) : null;
+  const easy = range && formatPaceRange({ fast: Math.round(range.fast), slow: Math.round(range.slow) });
   const tool = (symbol: string, text: string, onclick: () => void) => h('button', { type: 'button', className: 'tool', onclick }, h('span', {}, symbol), text);
   const change = (action: () => void) => () => {
     try { action(); } catch (error) { toast(errorText(error)); }
@@ -57,7 +61,9 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
     h('div', { className: `training-box${done ? ' is-done' : ''}` },
       h('h3', {}, `${icon} ${label}`),
       !!detail && h('p', {}, detail),
-      !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : 'Loop op gevoel: stevig, maar beheerst.'),
+      !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
+      !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Dat is ${repetitionTime(t.quality)}.`),
+      !!easy && h('p', {}, `Rustig tempo: ${easy}`),
       !!t.replaces && h('small', {}, `Vervangt: ${t.replaces}`),
       t.shownOn !== t.slot.day && h('small', {}, `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`),
       skipped && h('p', { className: 'muted' }, 'Je hebt deze training overgeslagen.'),

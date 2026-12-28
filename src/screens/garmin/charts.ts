@@ -3,14 +3,7 @@ import { smoothSpeed, type Sample } from '../../domain/garmin/series';
 import type { PaceRange } from '../../domain/pace';
 import { formatTime } from '../../domain/time';
 import { h } from '../../app/dom';
-
-const NS = 'http://www.w3.org/2000/svg';
-function s(tag: string, attributes: Record<string, string | number>, text = ''): SVGElement {
-  const element = document.createElementNS(NS, tag);
-  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, String(value));
-  element.textContent = text;
-  return element;
-}
+import { onWidth, s } from '../../app/svg';
 
 const LEFT = 44, RIGHT = 8, TOP = 20, BOTTOM = 22, HEIGHT = 170;
 
@@ -102,9 +95,6 @@ export function activityCharts(samples: Sample[], blocks: Block[], target: PaceR
     if (cursor >= 0) point(cursor);
     else readout.textContent = 'Raak de grafiek aan voor details';
   };
-  new ResizeObserver(([entry]) => {
-    const next = Math.floor(entry!.contentRect.width);
-    if (next > 100 && next !== width) { width = next; draw(); }
-  }).observe(host);
+  onWidth(host, (next) => { width = next; draw(); });
   return root;
 }
