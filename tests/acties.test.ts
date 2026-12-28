@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as actions from '../src/data/actions';
 import { emptyDocument, parseDocument, readKey, type UserDocument } from '../src/data/document';
+import { isRunningActivity } from '../src/data/garmin';
 import { keys } from '../src/data/keys';
 import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getResult, getRunKm, getStrengthLogs, getTally, getWeek, isCompleted, planIsOutdated } from '../src/data/read';
 import { readProfile } from '../src/domain/profile';
@@ -164,15 +165,24 @@ describe('gelopen kilometers per week', () => {
       doc = actions.addExtra(doc, date, { name: type, libraryType: type });
       doc = actions.completeExtra(doc, date, i, type, true, '5', NOW);
     }
-    expect(getRunKm(doc, later(3)).slice(0, 4)).toEqual([17.5, null, 0, null]);
+    expect(getRunKm(doc, later(3)).slice(0, 4)).toEqual([{ km: 17.5, estimated: false }, null, { km: 0, estimated: false }, null]);
   });
-  it('een week met een afgeronde loop zonder afstand is onbekend', () => {
-    const doc = run(actions.setAdventureEnabled(planned(), false, NOW), 1, '');
-    expect(getRunKm(doc, later(2))[0]).toBeNull();
-    expect(getRunKm(run(doc, 1, '9'), later(2))[0]).toBe(9);
+  it('zonder ingevulde afstand telt Garmin, en anders de geplande afstand', () => {
+    const doc = run(actions.setAdventureEnabled(planned(), false, NOW), 1, ''), t = day(doc, 1, 'duurloop');
+    const date = getWeek(doc, 1, '').find((d) => d.trainings.includes(d.trainings.find((x) => x.slot.day === t.slot.day)!))!.date, plan = Number(t.label.match(/^[\d.]+/)![0]);
+    expect(getRunKm(doc, later(2))[0]).toEqual({ km: plan, estimated: true });
+    expect(getRunKm(doc, later(2), new Map([[date, 21.1]]))[0]).toEqual({ km: 21.1, estimated: false });
+    expect(getRunKm(run(doc, 1, '9'), later(2), new Map([[date, 21.1]]))[0]).toEqual({ km: 9, estimated: false });
+    // Gekoppeld maar niet afgevinkt telt ook.
+    expect(getRunKm(planned(), later(2), new Map([[date, 21.1]]))[0]).toEqual({ km: 21.1, estimated: false });
+  });
+  it('herkent een loop aan het tempo', () => {
+    expect(isRunningActivity({ name: 'Nijmegen Hardlopen', km: 21.1, seconds: 6600 })).toBe(true);
+    expect(isRunningActivity({ name: 'Nijmegen', km: 5, seconds: 3600 })).toBe(false);
+    expect(isRunningActivity({ name: 'Fietsen', km: 20, seconds: 3600 })).toBe(false);
   });
   it('een losse testloop telt mee', () => {
     const doc = run(planned(), 1, '10'), date = getWeek(doc, 1, '').find((d) => !d.trainings.some((t) => t.status === 'done'))!.date;
-    expect(getRunKm(actions.saveTest(doc, { date, km: 3, seconds: 700, place: 'treadmill', incline: 2, allOut: true, note: '', use: true }, later(2)), later(2))[0]).toBe(13);
+    expect(getRunKm(actions.saveTest(doc, { date, km: 3, seconds: 700, place: 'treadmill', incline: 2, allOut: true, note: '', use: true }, later(2)), later(2))[0]!.km).toBe(13);
   });
 });

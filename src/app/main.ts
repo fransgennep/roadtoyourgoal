@@ -45,7 +45,7 @@ async function start(user: User) {
   const cache = new LocalCache(localStorage, user.id);
   const store = new Store({ cloud: supabaseCloud(client, user.id), cache, userId: user.id, legacy: localStorage });
   const session: Session = { client, userId: user.id, email: user.email ?? '', store, library: EMPTY_LIBRARY, libraryError: null, heartRate: null, garmin: null };
-  if (GARMIN_ACCOUNTS.includes(session.email.toLowerCase())) session.garmin = { service: new Garmin(client, user.id, SUPABASE_URL, SUPABASE_KEY), activities: new Map(), cards: new Map() };
+  if (GARMIN_ACCOUNTS.includes(session.email.toLowerCase())) session.garmin = { service: new Garmin(client, user.id, SUPABASE_URL, SUPABASE_KEY), activities: new Map(), cards: new Map(), runKm: null };
   const signOut = async () => {
     await store.flush();
     stop.abort();

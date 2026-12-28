@@ -94,6 +94,7 @@ describe('doelcheck', () => {
     expect(titles([20, 24, 25, 18], p.weeks)).toContain('Je bouwt nu af');
     expect(currentVolume(p, [90, null, 30, null, 40, 99], 6)).toEqual({ km: 35, weeks: 2 });
     expect(currentVolume(p, [null, null, null, 20], 5)).toEqual({ km: 35, weeks: 0 });
+    expect(currentVolume(p, [8, 26, null, null], 5)).toEqual({ km: 35, weeks: 0 });
   });
   it('ziet een doel dat dichtbij ligt of al gehaald is', () => {
     expect(review({ pr10k: '40:20' }).checks[0]!.state).toBe('good');

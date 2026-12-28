@@ -23,4 +23,6 @@ export interface GarminSession {
   /** Gekoppelde activiteit per dag; `null` als er zeker geen is. */
   activities: Map<string, GarminActivity | null>;
   cards: Map<string, HTMLElement>;
+  /** Gekoppelde loopafstanden per dag; `null` zolang ze niet (opnieuw) geladen zijn. */
+  runKm: Map<string, number> | null;
 }

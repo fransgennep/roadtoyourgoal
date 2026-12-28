@@ -1,8 +1,9 @@
+import { errorText } from '../app/dialog';
 import { h } from '../app/dom';
 import type { Session } from '../app/session';
-import { allFeedback, getCurrentWeek, getProfile, getRunKm, getWeek, storedWeek } from '../data/read';
+import { allFeedback, getCurrentWeek, getProfile, getRunKm, getWeek, storedWeek, type RunVolume } from '../data/read';
 import { categoryInfo } from '../domain/categories';
-import { reviewGoal, type GoalCheck, type GoalReview } from '../domain/goal';
+import { reviewGoal, type GoalCheck } from '../domain/goal';
 import { LEVEL_PER_WEEK, easyPace, formatPaceRange, qualityWorkout, raceTime, trainingLevel, type QualityWorkout } from '../domain/pace';
 import { formatTime, parseTime } from '../domain/time';
 import type { Feedback, Profile } from '../domain/types';
@@ -14,7 +15,7 @@ import { distanceName, minutes, progressChart, testCard } from './test-runs';
 /** Mijn koers: hoe sta ik ervoor, welk tempo loop ik en past mijn schema bij mijn doel. Alleen bij een tijdsdoel. */
 export function courseScreen(session: Session, today: string): Node {
   const doc = session.store.document, profile = getProfile(doc)!, week = getCurrentWeek(doc, today);
-  const runKm = getRunKm(doc, today), review = planReview(session, profile, week, runKm), { current, used, goal } = trainingLevel(profile, week);
+  const review = planReview(session, profile, week), { current, used, goal } = trainingLevel(profile, week);
   const feedback = allFeedback(doc), km = distanceName(profile.distanceKm);
   const planned = getWeek(doc, week, today).flatMap((day) => day.trainings).flatMap((t) => (t.quality?.target ? [t.quality] : []));
   const easy = easyPace(used), left = Math.ceil((goal - used) / LEVEL_PER_WEEK);
@@ -39,24 +40,35 @@ export function courseScreen(session: Session, today: string): Node {
       h('h3', {}, 'Wat je beoordelingen doen'), h('p', { className: 'muted' }, 'Seconden per kilometer ten opzichte van het schema. Omhoog is sneller.'),
       correctionChart(feedback, 'interval'), correctionChart(feedback, 'tempo'),
       paceSteps(profile, week, feedback, planned)),
-    planCard(session, week, review, runKm),
+    planCard(session, profile, week, today),
   );
 }
 
 /** Voor wie wil uitlopen of fitter worden: alleen de controle van het schema. */
 export function planCheckScreen(session: Session, today: string): Node {
-  const doc = session.store.document, profile = getProfile(doc)!, week = getCurrentWeek(doc, today), runKm = getRunKm(doc, today);
-  return h('div', {}, planCard(session, week, planReview(session, profile, week, runKm), runKm));
+  const doc = session.store.document, profile = getProfile(doc)!, week = getCurrentWeek(doc, today);
+  return h('div', {}, planCard(session, profile, week, today));
 }
 
-const planReview = ({ store }: Session, profile: Profile, week: number, runKm: (number | null)[]) =>
-  reviewGoal(profile, Array.from({ length: profile.weeks }, (_, i) => storedWeek(store.document, i + 1)), week, runKm);
+const planReview = ({ store }: Session, profile: Profile, week: number, runs: (RunVolume | null)[] = []) =>
+  reviewGoal(profile, Array.from({ length: profile.weeks }, (_, i) => storedWeek(store.document, i + 1)), week, runs.map((x) => x?.km ?? null));
 
 const tile = (value: string, label: string) => h('div', { className: 'tile' }, h('strong', {}, value), h('small', {}, label));
 const checkBox = (c: GoalCheck) => h('div', { className: `check is-${c.state}` }, h('strong', {}, `${c.state === 'good' ? '✓' : '!'} ${c.title}`), h('p', {}, c.text));
 
 /** Past het schema bij het doel, en hoeveel kilometer is dat per week? */
-function planCard(session: Session, week: number, { checks, weekKm }: GoalReview, runKm: (number | null)[]): Node {
+function planCard(session: Session, profile: Profile, week: number, today: string): Node {
+  const { garmin } = session;
+  const draw = (note?: string) => drawPlanCard(session, profile, week, getRunKm(session.store.document, today, garmin?.runKm ?? undefined), note);
+  if (!garmin || garmin.runKm) return draw();
+  // Eerst tekenen met wat er is, daarna aanvullen met de afstanden van gekoppelde lopen.
+  const card = draw('⌚ Kilometers uit Garmin laden…');
+  garmin.service.linkedRuns().then((runs) => { garmin.runKm = runs; card.replaceWith(draw()); }, (error) => card.replaceWith(draw(errorText(error))));
+  return card;
+}
+
+function drawPlanCard(session: Session, profile: Profile, week: number, runs: (RunVolume | null)[], note?: string): HTMLElement {
+  const { checks, weekKm } = planReview(session, profile, week, runs), runKm = runs.map((x) => x?.km ?? null);
   const max = Math.max(...weekKm, ...runKm.map((x) => x ?? 0), 1), planned = weekKm.some(Boolean);
   const fill = (className: string, value: number) => {
     const bar = h('span', { className });
@@ -73,10 +85,12 @@ function planCard(session: Session, week: number, { checks, weekKm }: GoalReview
       const run = runKm[i] ?? null, plan = Math.round(value);
       return h('div', { className: `week-km${i + 1 === week ? ' current' : ''}` }, h('span', {}, `Week ${i + 1}`),
         h('span', { className: 'zone-bar' }, fill('week-fill', value), !!run && fill('week-run', run)),
-        h('span', { className: 'zone-value' }, past[i] ? `${run === null ? '–' : Math.round(run)} / ${plan} km` : `${plan} km`));
+        h('span', { className: 'zone-value' }, past[i] ? `${run === null ? '–' : `${runs[i]!.estimated ? '± ' : ''}${Math.round(run)}`} / ${plan} km` : `${plan} km`));
     }),
-    planned && h('p', { className: 'muted' }, 'Gepland is een schatting, inclusief in- en uitlopen. Gelopen is wat je bij je trainingen invult.',
-      past.some((x, i) => x && (runKm[i] ?? null) === null) && ' Bij een streepje ontbreken kilometers; die week telt niet mee.'),
+    planned && h('p', { className: 'muted' }, `Gepland is een schatting, inclusief in- en uitlopen. Gelopen is de afstand bij je trainingen${session.garmin ? ', of anders die van je gekoppelde Garmin-loop' : ''}.`,
+      runs.some((x) => x?.estimated) && ' Bij ± is een loop afgerond zonder afstand; daar telt de geplande afstand.',
+      past.some((x, i) => x && (runKm[i] ?? null) === null) && ' Bij een streepje is er niets bijgehouden; die week telt niet mee.'),
+    !!note && h('p', { className: 'muted', role: 'status' }, note),
     h('button', { type: 'button', className: 'plain', onclick: () => openProfile(session) }, 'Profiel en trainingsdagen aanpassen'),
     h('small', {}, 'Dit zijn vuistregels, geen voorspelling. Slaap, gezondheid en ervaring tellen net zo goed mee.'));
 }

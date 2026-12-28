@@ -1,11 +1,11 @@
 import type { Adventure } from '../domain/adventures';
 import { currentWeek, slotDate } from '../domain/calendar';
 import { categoryInfo, isCategory, isRestLabel, toCategory, type Category } from '../domain/categories';
-import { plannedTitle } from '../domain/load';
+import { plannedTitle, qualityKm } from '../domain/load';
 import { qualityWorkout, type QualityWorkout } from '../domain/pace';
 import { readProfile } from '../domain/profile';
 import { readRewardSettings, tally, type CountedTraining } from '../domain/rewards';
-import type { TestRun } from '../domain/test-run';
+import { testDistance, type TestRun } from '../domain/test-run';
 import type { Feedback, Profile, QualityType, Slot, WeekPlan } from '../domain/types';
 import qualityAlternatives from '../content/quality-alternatives.json';
 import { decode, isObject, readKey, type UserDocument } from './document';
@@ -291,27 +291,44 @@ export function distanceNeed(doc: UserDocument, category: Category): 'required' 
   return getAdventure(doc).enabled ? 'required' : isRun(category) ? 'optional' : 'none';
 }
 
+/** Gelopen kilometers in een week. `estimated`: bij een afgeronde loop ontbrak de afstand en is de geplande afstand gebruikt. */
+export interface RunVolume {
+  km: number;
+  estimated: boolean;
+}
+
+/** De afstand die bij een geplande loop hoort. Snelle trainingen inclusief in- en uitlopen. */
+const plannedKm = (profile: Profile, t: PlannedTraining): number =>
+  t.quality ? testDistance(t.quality.title) ?? qualityKm(profile, t.slot.week, t.quality.type, t.quality.title) : Number(t.label.match(/^(\d+(?:[.,]\d+)?) km/)?.[1]?.replace(',', '.') ?? 0);
+
 /**
- * Echt gelopen kilometers per schemaweek, zoals ingevuld bij het afronden. Wandelen en fietsen tellen niet mee.
- * `null` betekent onbekend: de week moet nog komen, er is niets bijgehouden, of bij een afgeronde loop ontbreekt de afstand.
+ * Echt gelopen kilometers per schemaweek. Wandelen en fietsen tellen niet mee.
+ * Per loop geldt de ingevulde afstand, anders die van de gekoppelde Garmin-loop (`linked`, per datum), anders de geplande.
+ * `null` betekent onbekend: de week moet nog komen of er is niets bijgehouden.
  */
-export function getRunKm(doc: UserDocument, today: string): (number | null)[] {
+export function getRunKm(doc: UserDocument, today: string, linked: ReadonlyMap<string, number> = new Map()): (RunVolume | null)[] {
   const profile = getProfile(doc);
   if (!profile) return [];
   const tests = getTests(doc);
   return Array.from({ length: profile.weeks }, (_, i) => {
     const days = getWeek(doc, i + 1, today);
     if (days[0]!.date > today) return null;
-    let km = 0, tracked = days[6]!.date >= today;
+    let km = 0, estimated = false, tracked = days[6]!.date >= today;
     for (const day of days) {
       const planned = day.trainings.filter((t) => isRun(t.category)), extras = day.extras.filter((x) => isRun(x.category) && x.completed);
-      if (planned.some((t) => t.status === 'done' || t.status === 'skipped') || extras.length) tracked = true;
-      const done = [...planned.filter((t) => t.status === 'done').map((t) => getResult(doc, t.slot).km), ...extras.map((x) => x.km)];
-      if (done.includes(null)) return null;
-      // Een losse testloop telt mee, tenzij die dag al een afgeronde loop heeft: dan is het dezelfde.
-      km += done.length ? done.reduce<number>((sum, x) => sum + x!, 0) : tests.filter((t) => t.date === day.date).reduce((sum, t) => sum + t.km, 0);
+      const done = [...planned.filter((t) => t.status === 'done').map((t) => ({ km: getResult(doc, t.slot).km, plan: plannedKm(profile, t) })), ...extras.map((x) => ({ km: x.km, plan: 0 }))];
+      let garmin = linked.get(day.date) ?? 0;
+      if (done.length || garmin || planned.some((t) => t.status === 'skipped')) tracked = true;
+      for (const run of done) {
+        if (run.km === null && !garmin) estimated = true;
+        km += run.km ?? (garmin || run.plan);
+        // Een gekoppelde loop hoort bij één training.
+        if (run.km === null) garmin = 0;
+      }
+      // Zonder afgeronde loop telt wat er die dag aan Garmin gekoppeld is, of een losse testloop.
+      if (!done.length) km += garmin || tests.filter((t) => t.date === day.date).reduce((sum, t) => sum + t.km, 0);
     }
-    return tracked ? km : null;
+    return tracked ? { km, estimated } : null;
   });
 }
 

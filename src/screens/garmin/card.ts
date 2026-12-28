@@ -37,6 +37,7 @@ export function garminCard(session: Session, date: string, t: PlannedTraining | 
   const pick = () => openPicker(garmin.service, date, t?.category ?? null, (activity) => {
     garmin.activities.set(date, activity);
     garmin.cards.clear();
+    garmin.runKm = null;
     onChange();
   });
   const show = (activity: GarminActivity | null) => card.replaceChildren(...(activity ? filled(session, activity, t, pick) : [

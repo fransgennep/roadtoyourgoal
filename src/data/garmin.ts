@@ -99,6 +99,11 @@ export function readZones(raw: unknown): GarminActivity['zones'] {
   return zones.length === 5 && zones.every((z, i) => z.high > z.low && (i === 0 || z.low > zones[i - 1]!.low)) ? zones : null;
 }
 
+export function isRunningActivity({ km, seconds, name }: Pick<GarminSummary, 'km' | 'seconds' | 'name'>): boolean {
+  const speed = seconds > 0 ? km / (seconds / 3600) : 0;
+  return speed >= 6.5 && speed <= 22 && !/fiets|cycl|bik|ride|wandel|walk|zwem|swim|roei|row/i.test(name);
+}
+
 /** Haalt Garmin-gegevens op en bewaart ze. Alles gaat over het eigen account van de gebruiker. */
 export class Garmin {
   constructor(private readonly client: SupabaseClient, private readonly userId: string, private readonly url: string, private readonly key: string) {}
@@ -138,6 +143,17 @@ export class Garmin {
     if (!data) return null;
     const summary = (await this.stored()).find((x) => x.id === String(data.garmin_activity_id));
     return summary ? this.load(summary) : null;
+  }
+
+  /** Afstand van de gekoppelde lopen, per dag. Bewaarde activiteiten hebben geen soort; het tempo sluit wandelen en fietsen uit. */
+  async linkedRuns(): Promise<Map<string, number>> {
+    const [links, activities] = await Promise.all([this.client.from('garmin_training_links').select('training_date,garmin_activity_id').eq('user_id', this.userId), this.stored()]);
+    if (links.error) throw new Error(`Garmin-koppelingen laden mislukt: ${links.error.message}`);
+    const known = new Map(activities.map((x) => [x.id, x]));
+    return new Map(links.data.flatMap((x) => {
+      const activity = known.get(String(x.garmin_activity_id));
+      return activity && isRunningActivity(activity) ? [[String(x.training_date), activity.km] as const] : [];
+    }));
   }
 
   async link(date: string, chosen: GarminSummary): Promise<GarminActivity> {
