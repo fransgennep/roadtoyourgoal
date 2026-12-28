@@ -9,8 +9,10 @@ import { Store } from '../data/store';
 import { today } from '../domain/calendar';
 import { levelFor } from '../domain/rewards';
 import type { Profile, Slot } from '../domain/types';
+import { goalScreen } from '../screens/goal';
 import { showIntro } from '../screens/intro/intro';
 import { authScreen, newPasswordForm } from '../screens/account/auth';
+import { libraryScreen } from '../screens/library';
 import { openGenerate, openPlan } from '../screens/plan';
 import { openProfile } from '../screens/profile';
 import { rewardsScreen } from '../screens/rewards';
@@ -74,6 +76,8 @@ async function start(user: User) {
     const head = header(session, profile, signOut);
     const toWeek = () => { location.hash = ''; };
     if (profile && location.hash === '#prestaties') show(head, rewardsScreen(session, toWeek));
+    else if (profile && location.hash === '#oefeningen') show(head, libraryScreen(session, toWeek, render));
+    else if (profile && hasPlan(store.document) && location.hash === '#doel') show(head, goalScreen(session, today(), toWeek));
     else if (profile && hasPlan(store.document) && slot && slot.week >= 1 && slot.week <= profile.weeks) {
       week = slot.week;
       show(head, trainingScreen(session, slot, today(), toWeek, render));
@@ -132,6 +136,8 @@ function menuButton(session: Session): Node {
     const dialog = openDialog('Menu',
       item('📆', 'Mijn week', 'Je planning en trainingen', () => { location.hash = ''; }),
       item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }),
+      ...(hasPlan(session.store.document) ? [item('🎯', 'Mijn doel', 'Past je schema bij je doel, en hoe ontstaan je tempo’s?', () => { location.hash = 'doel'; })] : []),
+      item('💪', 'Mijn oefeningen', 'Kies wat je wel en niet wilt doen', () => { location.hash = 'oefeningen'; }),
       item('⚙️', 'Mijn trainingsplan', 'Je profiel en schema', () => openPlan(session)));
   };
   return h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Menu', onclick: open }, '☰');

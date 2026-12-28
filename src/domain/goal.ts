@@ -1,0 +1,82 @@
+import { parseStructure } from './garmin/blocks';
+import { LEVEL_SHARE, qualityWorkout, raceTime, trainingLevel } from './pace';
+import { formatTime, parseTime } from './time';
+import type { Profile, WeekPlan } from './types';
+
+export interface GoalCheck {
+  state: 'good' | 'warn';
+  title: string;
+  text: string;
+}
+
+export interface GoalReview {
+  /** Alleen bij een tijdsdoel met een bekende 10 km-tijd. */
+  level: { now: number; end: number; goal: number } | null;
+  /** Geschatte loopkilometers per week, inclusief in- en uitlopen. */
+  weekKm: number[];
+  checks: GoalCheck[];
+}
+
+const km = (n: number) => `${n.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} km`;
+const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
+
+/** Snelle delen plus ongeveer 25 minuten in- en uitlopen en twee minuten dribbelen tussen de herhalingen. */
+function qualityKm(title: string): number {
+  const plan = parseStructure(title);
+  if (!plan) return 8;
+  const fast = plan.repeats * (plan.metres ? plan.metres / 1000 : plan.seconds! / 270);
+  return fast + (25 + (plan.repeats - 1) * 2) / 6;
+}
+
+/** Kijkt eerlijk of het schema bij het doel past. Dit zijn vuistregels, geen voorspelling. */
+export function reviewGoal(profile: Profile, plans: WeekPlan[]): GoalReview {
+  const checks: GoalCheck[] = [];
+  const { schedule, goalType, distanceKm, weeks } = profile;
+  const runs = schedule.filter((c) => c === 'duurloop' || c === 'interval' || c === 'tempoloop').length;
+  const interval = schedule.includes('interval'), tempo = schedule.includes('tempoloop');
+
+  const endurance = plans.map((week) => week.flat().map((label) => Number(label.match(/^(\d+(?:\.\d+)?) km/)?.[1] ?? 0)).filter(Boolean));
+  const weekKm = plans.map((_, i) => endurance[i]!.reduce((a, b) => a + b, 0)
+    + schedule.reduce((sum, c) => sum + (c === 'interval' || c === 'tempoloop' ? qualityKm(qualityWorkout(profile, i + 1, c === 'interval' ? 'interval' : 'tempo', []).title) : 0), 0));
+  // De laatste twee weken bouwen af en tellen niet mee voor de opbouw.
+  const building = weekKm.slice(0, Math.max(1, weeks - 2));
+
+  let level: GoalReview['level'] = null;
+  if (goalType === 'time') {
+    const { current, goal } = trainingLevel(profile, 1);
+    if (current === null) checks.push({ state: 'warn', title: 'Je huidige niveau is onbekend', text: 'Zonder recente 10 km-tijd rekent het schema alsof je je doel al kunt lopen. Je tempo’s zijn dan waarschijnlijk te snel. Vul je 10 km-tijd in.' });
+    else {
+      level = { now: raceTime(current, distanceKm), end: raceTime(current + (goal - current) * LEVEL_SHARE, distanceKm), goal: parseTime(profile.targetTime) };
+      const gap = level.now - level.goal, left = level.end - level.goal;
+      checks.push(gap <= 0
+        ? { state: 'good', title: 'Je doel ligt binnen bereik', text: `Op basis van je 10 km-tijd kun je ${profile.targetTime} nu al lopen. Misschien mag je doel wat scherper.` }
+        : left / level.goal < 0.01
+          ? { state: 'good', title: 'Je doel is dichtbij', text: `Het schema rekent aan het eind op een niveau van ongeveer ${formatTime(level.end)}. Op een goede dag is je doel haalbaar.` }
+          : { state: 'warn', title: 'Je tempo’s groeien niet helemaal mee naar je doel', text: `Je niveau is nu ongeveer ${formatTime(level.now)}. Het schema schuift voorzichtig op en rekent aan het eind op ongeveer ${formatTime(level.end)}, niet op ${profile.targetTime}. Een tussendoel of een extra trainingsblok is verstandig.` });
+    }
+    if (interval && tempo) checks.push({ state: 'good', title: 'Goede mix van snelle trainingen', text: 'Je hebt elke week een intervaltraining en een tempoloop.' });
+    else checks.push({ state: 'warn', title: interval ? 'Je mist een tempoloop' : tempo ? 'Je mist een intervaltraining' : 'Je mist snelle trainingen',
+      text: interval || !tempo ? 'Met een tempoloop leer je een stevig tempo lang vasthouden, en dat is precies wat je op je wedstrijd nodig hebt. Laat minstens een rustige dag tussen twee zware looptrainingen.' : 'Met intervallen maak je je motor groter. Laat minstens een rustige dag tussen twee zware looptrainingen.' });
+  }
+  const longest = Math.max(0, ...endurance.flat()), typical = average(building);
+  if (goalType === 'time' && distanceKm > 20) {
+    const name = distanceKm > 40 ? 'marathon' : 'halve marathon';
+    if (longest < distanceKm * 0.65) checks.push({ state: 'warn', title: 'Je langste loop is aan de korte kant', text: `${longest ? `Je langste training is ${km(longest)}` : 'Er staat geen lange duurloop in je week'}. Voor een ${name} is een lange duurloop je belangrijkste training.` });
+    if (typical < distanceKm * 1.2) checks.push({ state: 'warn', title: 'Je 10 km-tijd voorspelt nu te veel', text: `Je loopt gemiddeld ${km(Math.round(typical))} per week. De omrekening van je 10 km-tijd klopt voor een ${name} alleen als je ook genoeg kilometers maakt. Reken bij deze omvang op een langzamere eindtijd, of loop vaker rustig.` });
+  } else if (goalType === 'finish') {
+    checks.push(longest >= distanceKm * 0.65 || longest === 0
+      ? { state: 'good', title: 'Je langste loop past bij je afstand', text: longest ? `Je langste training is ${km(longest)}, voor een doel van ${km(distanceKm)}.` : 'Je bouwt op in minuten, met afwisselend hardlopen en wandelen.' }
+      : { state: 'warn', title: 'Je langste loop is aan de korte kant', text: `Je langste training is ${km(longest)}, terwijl je doel ${km(distanceKm)} is. Neem meer weken of bouw de lange duurloop verder op.` });
+  }
+
+  if (goalType !== 'fitness') {
+    if (runs < 3) checks.push({ state: 'warn', title: `Je loopt ${runs} keer per week`, text: 'Drie keer per week lopen geeft een duidelijk betere basis voor dit doel.' });
+    if (endurance.some((x) => x.length) && profile.currentKm > 0) {
+      const start = average(building.slice(0, 2)), end = average(building.slice(-2)), now = profile.currentKm;
+      if (start < now * 0.9) checks.push({ state: 'warn', title: 'Je loopt minder dan je gewend bent', text: `Je schema begint met ongeveer ${km(Math.round(start))} per week. In je profiel staat ${km(now)}. Een extra rustige duurloop vult dat aan.` });
+      else if (end < start * 1.05) checks.push({ state: 'warn', title: 'Je weekomvang groeit nauwelijks', text: `Je loopt het hele schema ongeveer ${km(Math.round(average(building)))} per week. Vooral extra rustige kilometers kunnen je verder helpen.` });
+      else checks.push({ state: 'good', title: 'Je weekomvang bouwt op', text: `Van ongeveer ${km(Math.round(start))} naar ${km(Math.round(end))} per week.` });
+    }
+  }
+  return { level, weekKm, checks };
+}

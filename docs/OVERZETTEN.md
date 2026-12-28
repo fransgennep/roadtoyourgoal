@@ -12,6 +12,8 @@
 - [x] Menu, prestaties en punten per training
 - [x] Registreren, e-mailadres bevestigen, wachtwoord herstellen en wijzigen
 - [x] Garmin bij een training: route, grafieken, zones, herkende snelle delen en beoordeling
+- [x] Mijn oefeningen: kiezen wat je wel en niet doet, eigen oefeningen, looptrainingen en video's
+- [x] Mijn doel: doelcheck en uitleg van schematempo en richttempo
 - [x] Openingsscherm met nieuwe tune: één keer per start van de app, niet na uitloggen
 
 ## Nog te doen
@@ -19,7 +21,7 @@
 - [ ] Account verwijderen
 - [ ] Adventures
 - [ ] Meetmomenten, coach en uitleg
-- [ ] Bibliotheek: eigen oefeningen, looptrainingen en video's; beheer van verplichte trainingen
+- [ ] Beheer van gedeelde video's en verplichte trainingen
 - [ ] Installeren als app en offline openen
 - [ ] Databasestructuur, toegangsregels en Garmin-functies in deze repository opnemen
 - [ ] Publiceren op GitHub Pages
@@ -38,6 +40,7 @@
 | Evaluaties werden in het weekoverzicht dubbel verrekend in het tempo | Eén berekening, overal hetzelfde tempo |
 | Een week loopt voor de voortgang vanaf de startdatum, in het schema vanaf maandag | Altijd maandag tot en met zondag |
 | Van een Garmin-training worden alleen de eerste 2000 meetpunten bewaard (ongeveer 33 minuten) | De hele training telt mee; afgekapte trainingen worden opnieuw opgehaald |
+| Een uitgezette looptraining komt toch in het schema | Wordt vanaf vandaag vervangen door een training die er het meest op lijkt |
 | Krachtregistraties en andere oefenkeuzes blijven op één apparaat | Worden gesynchroniseerd |
 | "Hele schema opnieuw" wist ook instellingen | Alleen voortgang wordt gewist |
 | Tijden op andere afstanden uit oude profielen tellen onzichtbaar mee | Alleen de 10 km-tijd uit het profiel telt |

@@ -21,6 +21,7 @@ export const keys = {
   showTests: 'rtyg.showTestsForAllGoals.v1',
   personalRuns: 'rtyg.running.personal.v1',
   personalVideos: 'rtyg.personalVideos.v1',
+  hiddenVideos: 'rtyg.hiddenVideos.v1',
 } as const;
 
 /** Verplaatsingen zijn in de oude app op drie manieren bewaard. v2 leest ze alle drie en schrijft alleen `keys.move`. */

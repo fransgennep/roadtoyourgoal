@@ -8,6 +8,7 @@ import { DAY_NAMES } from '../../domain/calendar';
 import { categoryInfo } from '../../domain/categories';
 import type { Exercise } from '../../domain/exercises';
 import type { Slot } from '../../domain/types';
+import { exerciseImage } from '../exercise-image';
 import { formatDate, paceText } from '../format';
 import { extrasSection } from './extras';
 import { openInfo } from './info';
@@ -17,8 +18,6 @@ import { RATINGS } from '../ratings';
 import { openResult } from './result';
 import { openStrengthLog } from './strength-log';
 import { openSwap } from './swap';
-
-const IMAGES = import.meta.glob<string>('../../assets/exercises/*.webp', { eager: true, query: '?url', import: 'default' });
 
 /** Eén dag: de geplande training met alle acties, en extra trainingen. */
 export function trainingScreen(session: Session, slot: Slot, today: string, back: () => void, redraw: () => void): Node {
@@ -88,7 +87,7 @@ function resultSummary({ store }: Session, t: PlannedTraining): Node {
 }
 
 function exerciseCard(x: Exercise, index: number): Node {
-  const src = IMAGES[`../../assets/exercises/${x.image}.webp`];
+  const src = exerciseImage(x.image);
   return h('section', { className: 'exercise' },
     !!src && h('img', { src, alt: '', loading: 'lazy' }),
     h('div', {},

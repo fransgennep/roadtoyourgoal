@@ -184,6 +184,46 @@ th, td { padding: 6px 4px; border-bottom: 1px solid var(--line-soft); }
 details.card form { margin-top: 12px; }
 details .day-choice { grid-template-columns: 1fr 110px; }
 
+/* Mijn oefeningen */
+.category-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.category-tabs button { display: grid; justify-items: center; gap: 1px; padding: 8px 2px; background: var(--surface-soft); color: var(--ink); border-color: var(--line-soft); font-size: 0.72rem; overflow-wrap: anywhere; }
+.category-tabs button span:first-child { font-size: 1.2rem; }
+.category-tabs small { font-size: 0.68rem; font-weight: 400; }
+.category-tabs .active { background: var(--green-soft); border-color: var(--green-bright); }
+.library > div { display: grid; gap: 14px; margin-top: 12px; }
+.library p { margin: 0; }
+.library-group { display: grid; gap: 6px; }
+.library-row { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line-soft); border-radius: 12px; padding-right: 12px; }
+.library-row.is-off { background: var(--surface-soft); }
+.library-row.is-off .library-item { opacity: 0.6; }
+.library-row.is-off img { filter: grayscale(1); }
+.library-item { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 12px; background: none; color: inherit; border: 0; padding: 6px 6px 6px 10px; text-align: left; font-weight: 400; }
+.library-item img { width: 56px; height: 56px; object-fit: cover; border-radius: 9px; flex: none; }
+.library-item small { display: block; }
+input.switch { appearance: none; flex: none; width: 46px; height: 28px; min-height: 0; padding: 0; border-radius: 20px; border: 0; background: #a9bac4; position: relative; cursor: pointer; transition: background 0.15s; }
+input.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: white; transition: transform 0.15s; }
+input.switch:checked { background: var(--green); }
+input.switch:checked::after { transform: translateX(18px); }
+.switch-row { display: flex; align-items: center; gap: 10px; }
+.switch-row input { width: 22px; min-height: 22px; }
+.counter { display: flex; align-items: center; gap: 10px; }
+.counter > span { flex: 1; }
+.counter small { display: block; }
+.counter output { font-size: 1.3rem; font-weight: 800; min-width: 24px; text-align: center; }
+.detail-image { width: 100%; border-radius: 12px; }
+
+/* Mijn doel */
+.goal { display: grid; gap: 12px; }
+.goal p { margin: 0; }
+.check { border-radius: 12px; padding: 11px 13px; background: var(--green-soft); border-left: 4px solid var(--green); }
+.check.is-warn { background: #fff6e5; border-color: var(--orange); }
+.steps { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
+.steps p { margin-top: 3px; }
+.week-km { display: grid; grid-template-columns: 62px 1fr 52px; gap: 10px; align-items: center; font-size: 0.85rem; }
+.week-km.current { font-weight: 800; }
+.week-fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #62bd9d; }
+.current .week-fill { background: var(--green); }
+
 /* Vensters en meldingen */
 dialog { width: min(540px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 18px; padding: 18px; color: inherit; box-shadow: 0 15px 55px #0004; }
 dialog::backdrop { background: #0a2435a8; }

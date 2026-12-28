@@ -5,7 +5,9 @@ import { EXERCISES, chooseExercises, type Exercise } from '../domain/exercises';
 import { ALL_ACTIVITIES, DEFAULT_ACTIVITIES, type ActivityOptions } from '../domain/plan';
 import type { Slot } from '../domain/types';
 import { isObject, readKey, type UserDocument } from './document';
+import { RACE_PROGRAMS, isRaceDistance } from '../domain/workouts';
 import { keys } from './keys';
+import { getProfile } from './read';
 
 /** De persoonlijke trainingsbibliotheek: welke oefeningen, activiteiten en video's de gebruiker aan heeft staan. */
 export interface Library {
@@ -54,7 +56,7 @@ const customNames = (library: Library, category: Category) => library.custom.fil
 export function activityOptions(library: Library): ActivityOptions {
   const options = (category: 'wandelen' | 'fietsen') => {
     const enabled = library.enabled[category];
-    return enabled
+    return enabled?.length
       ? [...new Set([...ALL_ACTIVITIES[category], ...customNames(library, category)])].filter((name) => enabled.includes(name))
       : DEFAULT_ACTIVITIES[category];
   };
@@ -72,16 +74,25 @@ export function exercisesFor(doc: UserDocument, library: Library, category: Cate
   const custom = library.custom.filter((x) => x.category === category)
     .map(({ name, description }): Exercise => ({ name, description, dose: '', group: 'Eigen oefening', image: '' }));
   const pool = [...EXERCISES[category], ...custom].filter(({ name }) => !enabled || enabled.includes(name));
-  const count = library.counts[category] ?? 0;
-  return chooseExercises(category, pool, slot, count >= 1 && count <= 12 ? count : 3, getVariant(doc, category, slot));
+  return chooseExercises(category, pool, slot, exerciseCount(library, category), getVariant(doc, category, slot));
+}
+
+/** Alle video's: gedeeld en eigen, zonder dubbele en zonder wat de gebruiker heeft weggehaald. */
+function allVideos(doc: UserDocument, library: Library): (Video & { own: boolean })[] {
+  const personal = readKey(doc, keys.personalVideos), hidden = readKey(doc, keys.hiddenVideos);
+  const seen = new Set<unknown>(Array.isArray(hidden) ? hidden : []);
+  return [
+    ...(Array.isArray(personal) ? personal.filter(isObject).map((v) => ({ ...toVideo(v), own: true })) : []),
+    ...library.videos.map((v) => ({ ...v, own: false })),
+  ].filter((v) => {
+    const id = youtubeId(v.url) ?? v.id;
+    return !seen.has(id) && !!seen.add(id);
+  });
 }
 
 /** Alleen video's die de gebruiker zelf heeft gekozen. */
-export function chosenVideos(doc: UserDocument, library: Library): Video[] {
-  const personal = readKey(doc, keys.personalVideos);
-  return [...library.videos, ...(Array.isArray(personal) ? personal.filter(isObject).map(toVideo) : [])]
-    .filter((v) => library.enabled.thuisvideo?.includes(`video:${v.id}`));
-}
+export const chosenVideos = (doc: UserDocument, library: Library): Video[] =>
+  allVideos(doc, library).filter((v) => library.enabled.thuisvideo?.includes(`video:${v.id}`));
 
 export function videoFor(doc: UserDocument, library: Library, slot: Slot): Video | null {
   const videos = chosenVideos(doc, library);
@@ -94,22 +105,101 @@ export function youtubeId(url: string): string | null {
   return id ?? null;
 }
 
-type RunType = 'interval' | 'tempo' | 'duurloop';
-const RUN_TYPE: Partial<Record<Category, RunType>> = { interval: 'interval', tempoloop: 'tempo', duurloop: 'duurloop' };
+export type RunType = 'interval' | 'tempo' | 'duurloop';
+export const RUN_TYPE: Partial<Record<Category, RunType>> = { interval: 'interval', tempoloop: 'tempo', duurloop: 'duurloop' };
+
+export interface RunItem {
+  id: string;
+  title: string;
+  own: boolean;
+  enabled: boolean;
+}
+
+/** "5 x 1,2 km" en "5 × 1.2 km" zijn dezelfde training. */
+export const sameTitle = (a: string, b: string) => normalTitle(a) === normalTitle(b);
+const normalTitle = (title: string) => title.toLowerCase().replace(/x/g, '×').replace(/,/g, '.').replace(/\s+/g, '');
+
+/** Looptrainingen: de standaardlijst, wat er in het programma van dit doel zit, en eigen trainingen. */
+export function runItems(doc: UserDocument, type: RunType): RunItem[] {
+  const personal = readKey(doc, keys.personalRuns);
+  const disabled = isObject(personal) && Array.isArray(personal.disabled) ? personal.disabled : [];
+  const custom = isObject(personal) && Array.isArray(personal.custom) ? personal.custom.filter(isObject) : [];
+  const items: RunItem[] = [];
+  const add = (item: RunItem) => { if (!items.some((x) => sameTitle(x.title, item.title))) items.push(item); };
+  for (const x of runningWorkouts) if (x.type === type) add({ id: x.id, title: x.title, own: false, enabled: !disabled.includes(x.id) });
+  const profile = getProfile(doc);
+  if (type !== 'duurloop' && profile?.goalType === 'time' && isRaceDistance(profile.distanceKm)) {
+    for (const title of RACE_PROGRAMS[profile.distanceKm][type]) {
+      const id = `program-${type}-${normalTitle(title)}`;
+      add({ id, title, own: false, enabled: !disabled.includes(id) });
+    }
+  }
+  for (const x of custom) if (x.type === type) add({ id: String(x.id), title: String(x.title), own: true, enabled: x.active !== false });
+  return items;
+}
 
 /** Trainingen die de gebruiker bij een soort kan kiezen, voor vervangen en extra trainingen. */
 export function trainingChoices(doc: UserDocument, library: Library, category: Category): string[] {
   const type = RUN_TYPE[category];
-  if (type) {
-    const personal = readKey(doc, keys.personalRuns);
-    const disabled = isObject(personal) && Array.isArray(personal.disabled) ? personal.disabled : [];
-    const custom = isObject(personal) && Array.isArray(personal.custom) ? personal.custom.filter(isObject) : [];
-    return [...new Set([
-      ...runningWorkouts.filter((x) => x.type === type && !disabled.includes(x.id)).map((x) => x.title),
-      ...custom.filter((x) => x.type === type && x.active !== false).map((x) => String(x.title)),
-    ])];
-  }
+  if (type) return runItems(doc, type).filter((x) => x.enabled).map((x) => x.title);
   if (category === 'wandelen' || category === 'fietsen') return activityOptions(library)[category];
   if (category === 'thuisvideo') return chosenVideos(doc, library).map((v) => v.title);
   return [categoryInfo(category).label];
+}
+
+export interface LibraryItem {
+  /** Waarde waarmee de keuze wordt bewaard. */
+  key: string;
+  name: string;
+  detail: string;
+  description: string;
+  tips: string[];
+  image: string;
+  group: string;
+  own: boolean;
+  enabled: boolean;
+}
+
+const item = (values: Partial<LibraryItem> & { key: string; name: string; enabled: boolean }): LibraryItem =>
+  ({ detail: '', description: '', tips: [], image: '', group: '', own: false, ...values });
+
+/** Alles waaruit de gebruiker bij een soort kan kiezen, met wat er aan en uit staat. */
+export function libraryItems(doc: UserDocument, library: Library, category: Category): LibraryItem[] {
+  const type = RUN_TYPE[category];
+  if (type) return runItems(doc, type).map((x) => item({ key: x.id, name: x.title, own: x.own, enabled: x.enabled }));
+  const enabled = library.enabled[category];
+  if (category === 'thuisvideo') {
+    return allVideos(doc, library).map((v) => item({ key: `video:${v.id}`, name: v.title, description: v.description, image: youtubeId(v.url) ?? '', own: v.own, enabled: !!enabled?.includes(`video:${v.id}`) }));
+  }
+  const custom = library.custom.filter((x) => x.category === category)
+    .map((x) => item({ key: x.name, name: x.name, description: x.description, group: 'own', own: true, enabled: enabled?.includes(x.name) ?? true }));
+  if (hasExercises(category)) {
+    return [...EXERCISES[category].map((x) => item({ key: x.name, name: x.name, detail: x.dose, description: x.description, tips: x.tips ?? [], image: x.image, group: x.group, enabled: enabled?.includes(x.name) ?? true })), ...custom];
+  }
+  if (category !== 'wandelen' && category !== 'fietsen') return [];
+  const active = activityOptions(library)[category];
+  return [...ALL_ACTIVITIES[category].map((name) => item({ key: name, name, enabled: active.includes(name) })), ...custom.map((x) => ({ ...x, enabled: active.includes(x.name) }))];
+}
+
+/** Hoeveel oefeningen een training krijgt. */
+export function exerciseCount(library: Library, category: Category): number {
+  const count = library.counts[category] ?? 0;
+  return count >= 1 && count <= 12 ? count : 3;
+}
+
+/** Bewaart welke oefeningen van een soort aan staan. */
+export async function saveSelection(client: SupabaseClient, userId: string, category: Category, enabled: string[], count: number): Promise<void> {
+  const { error } = await client.from('user_exercise_preferences').upsert(
+    { user_id: userId, category, enabled, suggestion_count: count, video_count: 0, updated_at: new Date().toISOString() }, { onConflict: 'user_id,category' });
+  if (error) throw new Error(`Je keuze is niet opgeslagen: ${error.message}`);
+}
+
+export async function addCustomExercise(client: SupabaseClient, userId: string, category: Category, name: string, description: string): Promise<void> {
+  const { error } = await client.from('custom_exercises').insert({ user_id: userId, category, name, description });
+  if (error) throw new Error(`Toevoegen mislukt: ${error.message}`);
+}
+
+export async function removeCustomExercise(client: SupabaseClient, userId: string, category: Category, name: string): Promise<void> {
+  const { error } = await client.from('custom_exercises').delete().eq('user_id', userId).eq('category', category).eq('name', name);
+  if (error) throw new Error(`Verwijderen mislukt: ${error.message}`);
 }

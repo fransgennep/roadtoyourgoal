@@ -199,6 +199,59 @@ export function saveProfile(doc: UserDocument, profile: Profile, required: reado
   return { ...doc, trainingPlan, profile: toStoredProfile(doc, profile) };
 }
 
+type Personal = { disabled: string[]; custom: Record<string, unknown>[] };
+function personalRuns(doc: UserDocument): Personal {
+  const raw = readKey(doc, keys.personalRuns);
+  return {
+    disabled: isObject(raw) && Array.isArray(raw.disabled) ? raw.disabled.map(String) : [],
+    custom: isObject(raw) && Array.isArray(raw.custom) ? raw.custom.filter(isObject) : [],
+  };
+}
+
+export function setRunEnabled(doc: UserDocument, id: string, enabled: boolean) {
+  const { disabled, custom } = personalRuns(doc);
+  const own = custom.some((x) => x.id === id);
+  return write(doc, { [keys.personalRuns]: {
+    disabled: own || enabled ? disabled.filter((x) => x !== id) : [...new Set([...disabled, id])],
+    custom: custom.map((x) => (x.id === id ? { ...x, active: enabled } : x)),
+  } });
+}
+
+export function addRun(doc: UserDocument, id: string, type: string, title: string) {
+  const { disabled, custom } = personalRuns(doc);
+  return write(doc, { [keys.personalRuns]: { disabled, custom: [...custom, { id, type, title, recovery: 2, active: true, for_alternatives: true, for_generation: false, builtin: false }] } });
+}
+
+export function removeRun(doc: UserDocument, id: string) {
+  const { disabled, custom } = personalRuns(doc);
+  return write(doc, { [keys.personalRuns]: { disabled, custom: custom.filter((x) => x.id !== id) } });
+}
+
+const listOf = (doc: UserDocument, key: string): unknown[] => {
+  const raw = readKey(doc, key);
+  return Array.isArray(raw) ? raw : [];
+};
+
+export function addVideo(doc: UserDocument, youtube: string, title: string, description: string) {
+  const id = `personal-${youtube}`;
+  return write(doc, {
+    [keys.personalVideos]: [...listOf(doc, keys.personalVideos).filter((v) => isObject(v) && v.id !== id), { id, title, description, youtube_url: `https://www.youtube.com/watch?v=${youtube}`, active: true }],
+    [keys.hiddenVideos]: listOf(doc, keys.hiddenVideos).filter((x) => x !== youtube),
+  });
+}
+
+/** Haalt een video weg bij deze gebruiker. Gedeelde video's blijven voor anderen bestaan. */
+export function removeVideo(doc: UserDocument, youtube: string) {
+  return write(doc, {
+    [keys.personalVideos]: listOf(doc, keys.personalVideos).filter((v) => isObject(v) && v.id !== `personal-${youtube}`),
+    [keys.hiddenVideos]: [...new Set([...listOf(doc, keys.hiddenVideos), youtube])],
+  });
+}
+
+/** Een vervanging op een losse dag, gemaakt door de app en niet door de gebruiker zelf. */
+export const setAutoSwap = (doc: UserDocument, slot: Slot, choice: { type: Category; label: string; original: string } | null, now: string) =>
+  write(doc, { [keys.swap(slot)]: choice ? { ...choice, auto: true, chosenAt: now } : undefined });
+
 export type GenerateMode = 'future' | 'all';
 
 /**
@@ -224,7 +277,20 @@ export function generatePlan(doc: UserDocument, mode: GenerateMode, today: strin
     profileFingerprint: JSON.stringify(planInput(profile)),
   };
   const next = { ...doc, trainingPlan };
-  return mode === 'all' ? clearProgress(next, now) : next;
+  return mode === 'all' ? clearProgress(next, now) : clearAdjustments(next, from, profile.weeks);
+}
+
+/** Aanpassingen op losse dagen horen bij het oude schema en vervallen in de weken die opnieuw worden gemaakt. */
+function clearAdjustments(doc: UserDocument, from: number, weeks: number): UserDocument {
+  const changes: Record<string, undefined> = {};
+  for (let week = from; week <= weeks; week++) {
+    for (let day = 0; day < 7; day++) {
+      const slot = { week, day };
+      if (isCompleted(doc, slot)) continue;
+      for (const key of [keys.move(slot), ...oldMoveKeys(slot), keys.swap(slot), keys.runAlternative(slot), keys.skipped(slot)]) changes[key] = undefined;
+    }
+  }
+  return write(doc, changes);
 }
 
 function clearProgress(doc: UserDocument, now: string): UserDocument {

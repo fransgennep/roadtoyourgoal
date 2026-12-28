@@ -46,20 +46,42 @@ function currentTenK(profile: Profile): number {
   return seconds >= 1250 && seconds <= 12_000 ? seconds : 0;
 }
 
+/** Zoveel van het verschil tussen je huidige niveau en je doel schuift het schema hoogstens op. */
+export const LEVEL_SHARE = 0.35;
+
+/** Je niveau (VDOT) nu, bij je doel en waarmee het schema in een bepaalde week rekent. */
+export function trainingLevel(profile: Profile, week: number) {
+  const goal = vdot(profile.distanceKm, parseTime(profile.targetTime));
+  const tenK = currentTenK(profile), measured = tenK ? vdot(10, tenK) : NaN;
+  const current = measured > 10 ? measured : null;
+  const weeks = isRaceDistance(profile.distanceKm) ? RACE_PROGRAMS[profile.distanceKm].weeks : profile.weeks;
+  // Vertrek vanaf het huidige niveau en schuif in de loop van het schema op naar het doel.
+  const progress = (week - 1) / Math.max(1, weeks - 1);
+  return { current, goal, used: current === null ? goal : current + (goal - current) * progress * LEVEL_SHARE };
+}
+
+/** De wedstrijdtijd in seconden die bij een niveau hoort. */
+export function raceTime(level: number, distanceKm: number): number {
+  let low = distanceKm * 120, high = distanceKm * 900;
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2;
+    if (vdot(distanceKm, middle) > level) low = middle; else high = middle;
+  }
+  return high;
+}
+
+const isHill = (title: string) => /heuvel/i.test(title);
+
 /** Tempo volgens het schema, zonder evaluaties. Alleen bij een tijdsdoel. */
 export function schemaPace(profile: Profile, week: number, type: QualityType, title: string): PaceRange | null {
   const { distanceKm, targetTime } = profile;
-  if (profile.goalType !== 'time' || !isRaceDistance(distanceKm)) return null;
+  // Heuvelop zegt een tempo per kilometer niets: daar telt de inspanning.
+  if (profile.goalType !== 'time' || !isRaceDistance(distanceKm) || isHill(title)) return null;
   const program = RACE_PROGRAMS[distanceKm];
   if (!program.targetTimes.includes(targetTime) || week < 1 || week > program.weeks) return null;
 
   const goalSeconds = parseTime(targetTime);
-  const goal = vdot(distanceKm, goalSeconds);
-  const tenK = currentTenK(profile);
-  const measured = tenK ? vdot(10, tenK) : NaN;
-  // Vertrek vanaf het huidige niveau en schuif in de loop van het schema tot 35% op naar het doel.
-  const progress = (week - 1) / Math.max(1, program.weeks - 1);
-  const level = measured > 10 ? measured + (goal - measured) * progress * 0.35 : goal;
+  const level = trainingLevel(profile, week).used;
 
   const taper = week === program.weeks;
   const racePace = goalSeconds / distanceKm;

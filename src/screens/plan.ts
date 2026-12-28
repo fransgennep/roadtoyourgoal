@@ -2,6 +2,7 @@ import { errorText, openDialog, toast } from '../app/dialog';
 import { h } from '../app/dom';
 import type { Session } from '../app/session';
 import { generatePlan, type GenerateMode } from '../data/actions';
+import { applyLibrary } from '../data/apply-library';
 import { activityOptions } from '../data/library';
 import { getCurrentWeek, getProfile, hasPlan, planIsOutdated } from '../data/read';
 import { today } from '../domain/calendar';
@@ -18,7 +19,8 @@ export function openPlan(session: Session) {
   const dialog = openDialog('📅 Mijn trainingsplan',
     h('p', {}, 'Je huidige schema blijft bestaan totdat je bewust een nieuw schema maakt.'),
     step('1. Mijn profiel', 'Je doel, huidige niveau en trainingsdagen.', !!profile, false, () => openProfile(session)),
-    step('2. Mijn trainingsschema', outdated ? 'Je profiel is gewijzigd. Vernieuw je schema om dat toe te passen.' : planned ? 'Vernieuw je planning.' : 'Maak je schema.', planned && !outdated, !profile, () => openGenerate(session)));
+    step('2. Mijn oefeningen', 'Kies wat je wel en niet wilt doen.', true, !profile, () => { location.hash = 'oefeningen'; }),
+    step('3. Mijn trainingsschema', outdated ? 'Je profiel is gewijzigd. Vernieuw je schema om dat toe te passen.' : planned ? 'Vernieuw je planning.' : 'Maak je schema.', planned && !outdated, !profile, () => openGenerate(session)));
 }
 
 export function openGenerate(session: Session) {
@@ -36,7 +38,7 @@ export function openGenerate(session: Session) {
   const form = h('form', {},
     ...(planned
       ? [
-          option('future', 'Vanaf deze week', `Week ${getCurrentWeek(doc, today())} en later worden vernieuwd. Eerdere weken en al je voortgang blijven bewaard.`, true),
+          option('future', 'Vanaf deze week', `Week ${getCurrentWeek(doc, today())} en later worden vernieuwd. Eerdere weken en al je voortgang blijven bewaard. Trainingen die je in de nieuwe weken had verplaatst of vervangen, gaan terug naar het schema.`, true),
           option('all', 'Hele schema opnieuw', 'Alles begint opnieuw en je voortgang wordt gewist.', false),
         ]
       : [h('p', {}, 'Je schema wordt gemaakt op basis van je profiel.')]),
@@ -54,7 +56,7 @@ export function openGenerate(session: Session) {
     }
     submit.disabled = true;
     try {
-      store.update((current) => generatePlan(current, mode(), today(), new Date().toISOString(), activityOptions(library)));
+      store.update((current) => applyLibrary(generatePlan(current, mode(), today(), new Date().toISOString(), activityOptions(library)), library, today(), new Date().toISOString()));
     } catch (error) {
       status.textContent = errorText(error);
       submit.disabled = false;
