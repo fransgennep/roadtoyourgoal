@@ -1,3 +1,5 @@
+import { EXERCISES as CATALOG, exerciseSummary } from '../src/domain/exercises';
+import { exerciseImage } from '../src/screens/exercise-image';
 import { expect, it } from 'vitest';
 import { emptyDocument } from '../src/data/document';
 import { EMPTY_LIBRARY, activityOptions, exercisesFor, trainingChoices, videoFor, youtubeId } from '../src/data/library';
@@ -38,4 +40,16 @@ it('laat uitgezette looptrainingen weg en neemt eigen trainingen mee', () => {
   expect(choices).toContain('7 × 90 sec');
   expect(choices).not.toContain('10 × 1 min');
   expect(trainingChoices(emptyDocument(), EMPTY_LIBRARY, 'tempoloop').length).toBeGreaterThan(5);
+});
+
+it('vat oefeningen kort samen voor het weekoverzicht', () => {
+  const of = (...groups: string[]) => exerciseSummary(groups.map((group) => ({ group })));
+  expect(of('core', 'leg-core', 'leg-core')).toBe('3 oefeningen · benen en core');
+  expect(of('core', 'core', 'leg-core', 'chest-arm')).toBe('4 oefeningen · hele lichaam');
+  expect(of('plyometrisch', 'plyometrisch')).toBe('2 oefeningen · springkracht');
+  expect(of('Eigen oefening')).toBe('1 oefening');
+});
+
+it('elke oefening heeft een bestaande foto', () => {
+  for (const x of Object.values(CATALOG).flat()) expect(exerciseImage(x.image), x.name).not.toBe('');
 });

@@ -5,6 +5,7 @@ import { exercisesFor, videoFor, type Video } from '../data/library';
 import { getProfile, getWeek, type DayView, type ExtraTraining, type PlannedTraining, type Status } from '../data/read';
 import { DAY_NAMES } from '../domain/calendar';
 import { categoryInfo } from '../domain/categories';
+import { exerciseSummary } from '../domain/exercises';
 import { formatPaceRange } from '../domain/pace';
 import { shortLabel } from '../domain/plan';
 import { formatDate } from './format';
@@ -55,17 +56,15 @@ const item = (title: string, ...details: (string | false)[]): Node =>
 
 function trainingItem({ store, library }: Session, t: PlannedTraining): Node {
   const { label } = categoryInfo(t.category);
-  const names = exercisesFor(store.document, library, t.category, t.slot).map((x) => x.name);
+  const exercises = exercisesFor(store.document, library, t.category, t.slot);
   const detail =
     t.quality ? [t.quality.title, t.quality.target && formatPaceRange(t.quality.target)].filter(Boolean).join(' · ')
     : t.category === 'thuisvideo' ? videoText(videoFor(store.document, library, t.slot))
-    : names.length ? exerciseText(names)
+    : exercises.length ? exerciseSummary(exercises)
     : shortLabel(t.label);
   return item(label, detail !== label && detail, t.shownOn !== t.slot.day && `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`);
 }
 
 const videoText = (video: Video | null) => video?.description || video?.title || '';
-
-const exerciseText = (names: string[]) => `${names.slice(0, names.length > 4 ? 3 : 4).join(', ')}${names.length > 4 ? ` +${names.length - 3}` : ''}`;
 
 const extraItem = (x: ExtraTraining) => item(x.name, x.note, `Extra training${x.completed ? ' · ✓ afgerond' : ''}`);

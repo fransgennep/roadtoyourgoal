@@ -21,3 +21,14 @@ export function chooseExercises<T extends { name: string }>(kind: string, pool: 
   const seed = ((week + variant * 997) * 73856093) ^ (day * 19349663) ^ (kind.length * 83492791);
   return shuffled(unique, seededRandom(seed)).slice(0, count);
 }
+
+const AREAS: Record<string, string> = { 'leg-core': 'benen', core: 'core', 'chest-arm': 'bovenlichaam', plyometrisch: 'springkracht', thuis: 'benen' };
+
+/** Kort voor het weekoverzicht: "5 oefeningen · core en benen", het grootste deel eerst. Eigen oefeningen hebben geen groep. */
+export function exerciseSummary(exercises: readonly Pick<Exercise, 'group'>[]): string {
+  const count = new Map<string, number>();
+  for (const { group } of exercises) if (AREAS[group]) count.set(AREAS[group], (count.get(AREAS[group]) ?? 0) + 1);
+  const areas = [...count].sort((a, b) => b[1] - a[1]).map(([area]) => area);
+  const text = areas.length > 2 ? 'hele lichaam' : areas.join(' en ');
+  return [`${exercises.length} ${exercises.length === 1 ? 'oefening' : 'oefeningen'}`, text].filter(Boolean).join(' · ');
+}
