@@ -189,5 +189,17 @@ $(wrap,'[data-import-confirm]').addEventListener('click',async()=>{const btn=$(w
 $(wrap,'[data-unified-pick]').addEventListener('change',()=>{wrap._editing=true;openSelected(wrap).catch(e=>status(wrap,'⚠ '+e.message))});$(wrap,'[data-change-training]').addEventListener('click',()=>{wrap._editing=!wrap._editing;syncMode(wrap)});$(wrap,'[data-link-training]').addEventListener('click',()=>saveLink(wrap).catch(e=>status(wrap,'⚠ '+e.message)));
 $(wrap,'.gu-tabs').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const name=b.dataset.panelButton;wrap.querySelectorAll('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==name);wrap.querySelectorAll('[data-panel-button]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));if(name==='route'&&wrap._garminMap)setTimeout(()=>wrap._garminMap.invalidateSize(true),120)}));
 refresh(wrap).catch(e=>status(wrap,'⚠ '+e.message));}
-async function init(){const client=sessionClient();if(!client)return;let user=null;try{const result=await client.auth.getUser();user=result.data?.user}catch{};window.RTYGGarminAuthorized=String(user?.email||'').toLowerCase()==='fjwhteunissen@gmail.com';if(!window.RTYGGarminAuthorized){document.querySelectorAll('.rtyg-eval-garmin').forEach(el=>el.remove());return;}const host=document.getElementById('trainingDays');if(!host)return;const reveal=()=>host.querySelectorAll('.rtyg-eval-garmin').forEach(el=>el.style.display='');const attach=()=>{reveal();const card=host.querySelector('.dayDetail');if(card)setup(card)};new MutationObserver(attach).observe(host,{childList:true});attach()}
+function init(){const host=document.getElementById('trainingDays');if(!host)return;
+ let lastEmail='';
+ async function authorize(){const client=sessionClient();let email='';try{email=String((await client?.auth.getUser())?.data?.user?.email||'').toLowerCase()}catch{};
+ window.RTYGGarminAuthorized=email==='fjwhteunissen@gmail.com';lastEmail=email;
+ update();}
+ function update(){const authorized=window.RTYGGarminAuthorized===true;
+ document.querySelectorAll('.rtyg-eval-garmin').forEach(el=>{el.style.display=authorized?'':'none'});
+ const card=host.querySelector('.dayDetail');if(!card)return;
+ if(authorized)setup(card);else card.querySelectorAll('[data-garmin-unified]').forEach(el=>el.remove());}
+ const observer=new MutationObserver(()=>{update()});observer.observe(host,{childList:true});
+ const client=sessionClient();client?.auth.onAuthStateChange(()=>setTimeout(authorize,0));
+ authorize();window.addEventListener('rtyg:sync-ready',authorize);
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();})();
