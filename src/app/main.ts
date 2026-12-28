@@ -23,7 +23,7 @@ import { GARMIN_ACCOUNTS, SUPABASE_KEY, SUPABASE_URL } from './config';
 import { errorText, openDialog, toast } from './dialog';
 import { h } from './dom';
 import type { Session } from './session';
-import { watchForUpdate } from './update';
+import { removeOldApp, watchForUpdate } from './update';
 
 // Links uit e-mails zetten hun gegevens achter het #; Supabase ruimt dat op bij het starten.
 const link = new URLSearchParams(location.hash.slice(1));
@@ -172,6 +172,7 @@ function content(session: Session, profile: Profile | null, week: number, onWeek
 }
 
 watchForUpdate();
+void removeOldApp();
 const { data } = await client.auth.getSession();
 const { session } = data;
 if (link.has('error_description')) history.replaceState(null, '', location.pathname);

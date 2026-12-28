@@ -26,7 +26,7 @@
 - [ ] Beheer van gedeelde video's en verplichte trainingen
 - [ ] Installeren als app en offline openen
 - [ ] Databasestructuur, toegangsregels en Garmin-functies in deze repository opnemen
-- [ ] Publiceren op GitHub Pages
+- [x] Live op het hoofdadres; `/v2/` stuurt door
 
 ## Vervalt
 
