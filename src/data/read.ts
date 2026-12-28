@@ -7,7 +7,7 @@ import { readRewardSettings, tally, type CountedTraining } from '../domain/rewar
 import type { Feedback, Profile, QualityType, Slot, WeekPlan } from '../domain/types';
 import qualityAlternatives from '../content/quality-alternatives.json';
 import { decode, isObject, readKey, type UserDocument } from './document';
-import { keys, oldMoveKeys } from './keys';
+import { extraEntry, keys, oldMoveKeys, plannedEntry } from './keys';
 
 export type Status = 'planned' | 'done' | 'skipped' | 'missed' | 'rest' | 'none';
 
@@ -29,6 +29,7 @@ export interface ExtraTraining {
   note: string;
   category: Category | null;
   completed: boolean;
+  km: number | null;
 }
 
 export interface DayView {
@@ -74,6 +75,34 @@ function toFeedback(raw: unknown): Feedback | null {
 
 export const getFeedback = (doc: UserDocument, slot: Slot) => toFeedback(readKey(doc, keys.feedback(slot)));
 
+/** Wat de gebruiker bij het afronden heeft ingevuld. */
+export function getResult(doc: UserDocument, slot: Slot) {
+  const raw = readKey(doc, keys.feedback(slot));
+  const saved = isObject(raw) && raw.saved === true ? raw : {};
+  return {
+    km: getAdventure(doc).entries[plannedEntry(slot)]?.km ?? null,
+    rating: getFeedback(doc, slot)?.rating ?? null,
+    actualPace: String(saved.actualPace ?? ''),
+    note: String(saved.note ?? ''),
+  };
+}
+
+export interface StrengthLog {
+  exercise: string;
+  sets: { reps: number; weight: number }[];
+  note: string;
+}
+
+export function getStrengthLogs(doc: UserDocument, slot: Slot): StrengthLog[] {
+  const raw = readKey(doc, keys.strengthLog(slot));
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isObject).map((x) => ({
+    exercise: String(x.exercise ?? ''),
+    sets: Array.isArray(x.sets) ? x.sets.filter(isObject).map((s) => ({ reps: Number(s.reps) || 0, weight: Number(s.weight) || 0 })) : [],
+    note: String(x.note ?? ''),
+  }));
+}
+
 export const allFeedback = (doc: UserDocument): Feedback[] =>
   Object.keys(doc.results)
     .filter((key) => key.startsWith('tempo-feedback-'))
@@ -92,13 +121,15 @@ export function getMove(doc: UserDocument, slot: Slot): number | null {
 export function getExtras(doc: UserDocument, date: string): ExtraTraining[] {
   const raw = readKey(doc, keys.extras(date));
   if (!Array.isArray(raw)) return [];
-  return raw.map((x) => {
+  const { entries } = getAdventure(doc);
+  return raw.map((x, i) => {
     const item = isObject(x) ? x : {};
     return {
       name: String(item.name ?? 'Training'),
       note: String(item.note ?? ''),
       category: toCategory(item.libraryType ?? item.category ?? item.name),
       completed: item.completed === true,
+      km: entries[extraEntry(date, i)]?.km ?? null,
     };
   });
 }

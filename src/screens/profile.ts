@@ -1,5 +1,6 @@
 import { errorText, openDialog, toast } from '../app/dialog';
 import { h } from '../app/dom';
+import { field, options } from '../app/form';
 import type { Session } from '../app/session';
 import { saveProfile } from '../data/actions';
 import { saveHeartRate, validateHeartRate } from '../data/heart-rate-settings';
@@ -16,10 +17,6 @@ const EMPTY: Profile = {
   weeks: 12, currentKm: 0, longestKm: 0, schedule: Array.from({ length: 7 }, () => 'rust'),
 };
 
-const options = (items: [value: string, label: string][], selected: string) =>
-  items.map(([value, label]) => h('option', { value, selected: value === selected }, label));
-
-const field = (label: string, input: Node, help = '') => h('label', { className: 'field' }, label, input, !!help && h('small', {}, help));
 const card = (title: string, help: string, ...content: Node[]) => h('fieldset', {}, h('legend', {}, title), !!help && h('p', {}, help), ...content);
 
 export function openProfile(session: Session) {

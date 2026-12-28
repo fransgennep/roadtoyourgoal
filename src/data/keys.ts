@@ -26,6 +26,10 @@ export const keys = {
 /** Verplaatsingen zijn in de oude app op drie manieren bewaard. v2 leest ze alle drie en schrijft alleen `keys.move`. */
 export const oldMoveKeys = ({ week, day }: Slot) => [`replan-${week}-${day}`, `rtyg.tempoMove.v29.${week}.${day}`];
 
+/** Namen van afstanden binnen `keys.adventure`. */
+export const plannedEntry = ({ week, day }: Slot) => `planned-${week}-${day}-0`;
+export const extraEntry = (date: string, index: number) => `extra-${date}-${index}`;
+
 const RESULT_KEYS = /^(act-|rtyg\.skip\.|result-|test-|tempo-feedback-)/;
 export const isResultKey = (key: string) => RESULT_KEYS.test(key);
 

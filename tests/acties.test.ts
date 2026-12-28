@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as actions from '../src/data/actions';
 import { emptyDocument, parseDocument, readKey, type UserDocument } from '../src/data/document';
 import { keys } from '../src/data/keys';
-import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getTally, getHealthcheck, getWeek, isCompleted, planIsOutdated } from '../src/data/read';
+import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getResult, getStrengthLogs, getTally, getHealthcheck, getWeek, isCompleted, planIsOutdated } from '../src/data/read';
 import { readProfile } from '../src/domain/profile';
 import legacy from './fixtures/legacy-results.json';
 
@@ -18,8 +18,8 @@ it('een nieuw schema heeft alle weken', () => {
 
 describe('afronden', () => {
   it('vraagt een afstand en telt die bij Adventures op', () => {
-    expect(() => actions.completeTraining(planned(), slot, 'duurloop', '', NOW)).toThrow('geldige afstand');
-    const doc = actions.completeTraining(planned(), slot, 'duurloop', '8,5', NOW);
+    expect(() => actions.finishTraining(planned(), slot, 'duurloop', { km: '' }, NOW)).toThrow('geldige afstand');
+    const doc = actions.finishTraining(planned(), slot, 'duurloop', { km: '8,5' }, NOW);
     expect(day(doc, 1).status).toBe('done');
     expect(Object.values(getAdventure(doc).entries).map((e) => e.km)).toEqual([8.5]);
     const undone = actions.reopenTraining(doc, slot, NOW);
@@ -28,24 +28,36 @@ describe('afronden', () => {
   });
 
   it('vraagt geen afstand bij kracht, of als Adventures uit staat', () => {
-    expect(isCompleted(actions.completeTraining(planned(), { week: 2, day: 0 }, 'kracht', undefined, NOW), { week: 2, day: 0 })).toBe(true);
+    expect(isCompleted(actions.finishTraining(planned(), { week: 2, day: 0 }, 'kracht', { km: undefined }, NOW), { week: 2, day: 0 })).toBe(true);
     const off = actions.setAdventureEnabled(planned(), false, NOW);
-    expect(isCompleted(actions.completeTraining(off, slot, 'duurloop', undefined, NOW), slot)).toBe(true);
+    expect(isCompleted(actions.finishTraining(off, slot, 'duurloop', { km: undefined }, NOW), slot)).toBe(true);
   });
 });
 
 it('overslaan kan niet na afronden', () => {
-  const doc = actions.completeTraining(planned(), slot, 'duurloop', 8, NOW);
+  const doc = actions.finishTraining(planned(), slot, 'duurloop', { km: 8 }, NOW);
   expect(() => actions.skipTraining(doc, slot, true)).toThrow('voltooiing');
   expect(day(actions.skipTraining(planned(), slot, true), 1).status).toBe('skipped');
 });
 
-it('dezelfde beoordeling nogmaals kiezen maakt alles ongedaan', () => {
+it('bewaart de beoordeling, en die telt mee voor volgende trainingen', () => {
   const s = { week: 2, day: 3 };
-  const rated = actions.rateTraining(planned(), s, 'interval', 'red', '4:20', NOW);
+  const rated = actions.finishTraining(planned(), s, 'interval', { km: 9, rating: 'red', actualPace: '4:20', note: 'zwaar' }, NOW);
   expect(day(rated, 3).status).toBe('done');
-  expect(day(actions.rateTraining(rated, s, 'interval', 'red', '', NOW), 3).status).toBe('planned');
-  expect(() => actions.rateTraining(planned(), s, 'interval', 'red', 'snel', NOW)).toThrow('m:ss');
+  expect(getResult(rated, s)).toEqual({ km: 9, rating: 'red', actualPace: '4:20', note: 'zwaar' });
+  expect(getResult(actions.reopenTraining(rated, s, NOW), s)).toEqual({ km: null, rating: null, actualPace: '', note: '' });
+  expect(() => actions.finishTraining(planned(), s, 'interval', { km: 9, rating: 'red', actualPace: 'snel' }, NOW)).toThrow('m:ss');
+  const twice = actions.finishTraining(rated, { week: 3, day: 3 }, 'interval', { km: 9, rating: 'red' }, NOW);
+  expect(day(twice, 3, 4).trainings[0]!.quality!.correction).toEqual({ seconds: 5, count: 2 });
+});
+
+it('krachtregistraties toevoegen en verwijderen', () => {
+  const s = { week: 2, day: 0 };
+  const log = { exercise: 'Squat', sets: [{ reps: 8, weight: 60 }], note: '' };
+  const doc = actions.addStrengthLog(planned(), s, log);
+  expect(getStrengthLogs(doc, s)).toEqual([log]);
+  expect(getStrengthLogs(actions.removeStrengthLog(doc, s, 0), s)).toEqual([]);
+  expect(() => actions.addStrengthLog(planned(), s, { ...log, sets: [{ reps: 0, weight: 60 }] })).toThrow('herhalingen');
 });
 
 describe('verplaatsen', () => {
@@ -72,6 +84,8 @@ it('vervangen bewaart wat er oorspronkelijk stond', () => {
   expect(day(doc, 3).trainings[0]).toMatchObject({ label: '30 min wandelen', category: 'wandelen', replaces: '10 x 2 min', quality: null });
   const alternative = actions.chooseQualityAlternative(planned(), { week: 2, day: 3 }, 1);
   expect(day(alternative, 3).trainings[0]!.label).toBe('12 × 400 meter');
+  const restored = actions.swapTraining(alternative, { week: 2, day: 3 }, null, NOW);
+  expect(day(restored, 3).trainings[0]).toMatchObject({ label: '10 x 2 min', replaces: null });
 });
 
 it('verwijderen van een extra training houdt de andere afstanden bij de juiste training', () => {
@@ -86,7 +100,7 @@ it('verwijderen van een extra training houdt de andere afstanden bij de juiste t
 });
 
 describe('schema opnieuw maken', () => {
-  const withProgress = () => actions.saveWeight(actions.completeTraining(planned(), { week: 1, day: 3 }, 'interval', 6, NOW), '2026-12-03', 80, NOW);
+  const withProgress = () => actions.saveWeight(actions.finishTraining(planned(), { week: 1, day: 3 }, 'interval', { km: 6 }, NOW), '2026-12-03', 80, NOW);
   const later = '2026-12-08T10:00:00.000Z';
 
   it('"future" behoudt voortgang, eerdere weken en hun trainingssoort', () => {

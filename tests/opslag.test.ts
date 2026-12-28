@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { completeTraining, generatePlan, saveProfile, saveWeight, skipTraining } from '../src/data/actions';
+import { finishTraining, generatePlan, saveProfile, saveWeight, skipTraining } from '../src/data/actions';
 import { LocalCache } from '../src/data/cache';
 import type { Cloud } from '../src/data/cloud';
 import { emptyDocument, parseDocument, type UserDocument } from '../src/data/document';
@@ -12,7 +12,7 @@ import legacy from './fixtures/legacy-results.json';
 const USER = 'gebruiker-1', NOW = '2026-12-07T10:00:00.000Z';
 const start = parseDocument(legacy.progress.doc);
 const A = { week: 5, day: 0 }, B = { week: 5, day: 4 };
-const finish = (slot: typeof A) => (doc: UserDocument) => completeTraining(doc, slot, 'kracht', undefined, NOW);
+const finish = (slot: typeof A) => (doc: UserDocument) => finishTraining(doc, slot, 'kracht', {}, NOW);
 
 class MemoryStorage {
   private data = new Map<string, string>();

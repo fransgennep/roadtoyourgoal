@@ -37,7 +37,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 form { display: grid; gap: 14px; }
 label { display: grid; gap: 5px; font-weight: 650; }
 label small { font-weight: 400; }
-input, select { font: inherit; font-size: 16px; font-weight: 400; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #a9bfce; border-radius: 9px; background: white; color: inherit; }
+input, select, textarea { font: inherit; font-size: 16px; font-weight: 400; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #a9bfce; border-radius: 9px; background: white; color: inherit; }
 input[type='radio'] { width: 20px; min-height: 20px; margin: 2px 0 0; accent-color: var(--green); }
 input:read-only, input:disabled { background: var(--surface-soft); }
 fieldset { margin: 0; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; display: grid; gap: 12px; min-width: 0; }
@@ -60,10 +60,14 @@ fieldset p { margin: 0; color: var(--muted); }
 .week-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
 .week-nav { display: flex; gap: 8px; }
 .days { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 13px; }
-.day { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 66px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.day { position: relative; display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 66px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .day.is-today { background: var(--green-soft); border-left: 4px solid var(--green-bright); }
 .day.is-today .day-date b { color: var(--green); }
-.day-date { display: grid; gap: 2px; }
+.day-date { display: grid; gap: 2px; background: none; color: inherit; border: 0; padding: 0; text-align: left; font-weight: 400; align-content: center; }
+.day-date::after { content: ''; position: absolute; inset: 0; border-radius: 10px; }
+.day-date:focus-visible { outline: none; }
+.day-date:focus-visible::after { outline: 3px solid var(--green-bright); }
+.day:hover { border-color: var(--green-bright); }
 .day-items { display: grid; gap: 8px; min-width: 0; }
 .item { display: grid; gap: 2px; }
 .item-title { display: flex; align-items: center; gap: 6px; }
@@ -74,9 +78,44 @@ fieldset p { margin: 0; color: var(--muted); }
 .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 8px; font-size: 0.78rem; color: var(--muted); }
 .chip { background: var(--surface-soft); border-radius: 5px; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Kleine stip met een ruim tikgebied, zonder de rij hoger te maken. */
-.health-dot { flex: none; width: 44px; min-height: 44px; margin: -11px -8px; padding: 0; background: none; display: grid; place-items: center; }
+.health-dot { position: relative; z-index: 1; flex: none; width: 44px; min-height: 44px; margin: -11px -8px; padding: 0; background: none; display: grid; place-items: center; }
 .health-dot::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--orange); }
 .health-dot.done::before { background: var(--green); }
+
+/* Training */
+h3 { font-size: 1.05rem; margin: 0; }
+h4 { font-size: 1rem; margin: 0; }
+.back, button.plain { background: var(--green-soft); color: #075d48; }
+.back { margin-top: 16px; }
+.training-head, .exercise-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.pill { background: var(--green-soft); color: #075d48; border-radius: 20px; padding: 3px 10px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.training { display: grid; gap: 12px; margin-top: 14px; }
+.training + .training { border-top: 1px solid var(--line-soft); padding-top: 14px; }
+.training p, .log p { margin: 4px 0 0; }
+.training small { display: block; margin-top: 4px; }
+.training-box { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); padding: 14px; }
+.training-box.is-done { background: var(--green-soft); }
+.done-text { color: #075d48; font-weight: 700; }
+.missed { color: var(--red); }
+.tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.tool { display: grid; justify-items: center; gap: 2px; background: var(--surface); color: var(--ink); border-color: var(--line); padding: 8px 2px; font-size: 0.75rem; font-weight: 600; }
+.tool span { font-size: 1.15rem; }
+.exercise { border: 1px solid var(--line-soft); border-radius: 16px; overflow: hidden; }
+.exercise img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: 50% 25%; }
+.exercise > div { padding: 12px 14px; }
+.focus { color: var(--green); font-weight: 650; }
+summary { cursor: pointer; font-weight: 650; padding: 10px 0 4px; }
+details ul { margin: 4px 0; padding-left: 20px; }
+.logs { display: grid; gap: 8px; }
+.log { display: flex; justify-content: space-between; align-items: start; gap: 10px; border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 10px; }
+.log .plain { margin-top: 8px; }
+.set { display: grid; grid-template-columns: 50px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 8px; }
+.option { display: grid; gap: 10px; border-top: 1px solid var(--line-soft); padding: 14px 0; }
+.option p { margin: 0; }
+.video { padding: 0; overflow: hidden; display: grid; text-align: left; background: #17334d; }
+.video img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.video span { padding: 10px 14px; }
+iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; }
 
 /* Vensters en meldingen */
 dialog { width: min(540px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 18px; padding: 18px; color: inherit; box-shadow: 0 15px 55px #0004; }

@@ -7,8 +7,8 @@ import type { RewardSettings } from '../domain/rewards';
 import { parseTime } from '../domain/time';
 import type { Profile, Rating, Slot } from '../domain/types';
 import { decode, isObject, readKey, type UserDocument } from './document';
-import { isProgressKey, isResultKey, keys, oldMoveKeys } from './keys';
-import { QUALITY_TYPE, getAdventure, getProfile, isCompleted, planInput, storedCategories, storedWeek } from './read';
+import { extraEntry, isProgressKey, isResultKey, keys, oldMoveKeys, plannedEntry } from './keys';
+import { QUALITY_TYPE, getAdventure, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, type StrengthLog } from './read';
 
 /**
  * Alles wat een gebruiker kan wijzigen. Elke actie krijgt het huidige document en geeft een nieuw
@@ -34,9 +34,6 @@ function requireProfile(doc: UserDocument): Profile {
   return profile;
 }
 
-const plannedEntry = ({ week, day }: Slot) => `planned-${week}-${day}-0`;
-const extraEntry = (date: string, index: number) => `extra-${date}-${index}`;
-
 function setDistance(doc: UserDocument, id: string, category: Category, km: number | null, now: string): UserDocument {
   const adventure = getAdventure(doc);
   const entries = { ...adventure.entries };
@@ -55,9 +52,25 @@ function checkedDistance(doc: UserDocument, category: Category, km: string | num
   return parsed;
 }
 
-export function completeTraining(doc: UserDocument, slot: Slot, category: Category, km: string | number | undefined, now: string) {
-  const distance = checkedDistance(doc, category, km);
-  const next = write(doc, { [keys.completed(slot)]: true, [keys.skipped(slot)]: undefined });
+export interface TrainingResult {
+  km?: string | number;
+  /** Alleen bij interval en tempo. Bepaalt mee hoe zwaar volgende trainingen worden. */
+  rating?: Rating | null;
+  actualPace?: string;
+  note?: string;
+}
+
+/** Rondt een training af, of past het resultaat van een afgeronde training aan. */
+export function finishTraining(doc: UserDocument, slot: Slot, category: Category, result: TrainingResult, now: string) {
+  const distance = checkedDistance(doc, category, result.km);
+  const runType = QUALITY_TYPE[category];
+  const pace = result.actualPace?.trim() ?? '', actualPaceSeconds = parseTime(pace);
+  if (pace && !actualPaceSeconds) throw new InputError('Gebruik voor je tempo m:ss, bijvoorbeeld 3:50.');
+  if (runType && !result.rating && (pace || result.note?.trim())) throw new InputError('Kies ook hoe zwaar de training was.');
+  const feedback = runType && result.rating
+    ? { rating: result.rating, saved: true, savedAt: now, actualPace: pace, actualPaceSeconds, note: result.note?.trim() ?? '', zone: runType === 'interval' ? 'I' : 'T', runType }
+    : undefined;
+  const next = write(doc, { [keys.completed(slot)]: true, [keys.skipped(slot)]: undefined, [keys.feedback(slot)]: feedback });
   return distance === null ? next : setDistance(next, plannedEntry(slot), category, distance, now);
 }
 
@@ -71,24 +84,6 @@ export function skipTraining(doc: UserDocument, slot: Slot, skipped: boolean) {
   return write(doc, { [keys.skipped(slot)]: skipped || undefined });
 }
 
-/** Nog een keer dezelfde beoordeling kiezen maakt hem ongedaan. */
-export function rateTraining(doc: UserDocument, slot: Slot, category: Category, rating: Rating, actualPace: string, now: string) {
-  const runType = QUALITY_TYPE[category];
-  if (!runType) throw new InputError('Alleen interval- en tempotrainingen krijgen een beoordeling.');
-  const pace = actualPace.trim(), actualPaceSeconds = parseTime(pace);
-  if (pace && !actualPaceSeconds) throw new InputError('Gebruik m:ss, bijvoorbeeld 3:50.');
-  const raw = readKey(doc, keys.feedback(slot));
-  const previous = isObject(raw) && raw.saved === true ? raw : null;
-  const completedBeforeRating = previous ? previous.completedBeforeRating === true : isCompleted(doc, slot);
-  if (previous?.rating === rating) {
-    return write(doc, { [keys.feedback(slot)]: undefined, [keys.completed(slot)]: completedBeforeRating || undefined });
-  }
-  return write(doc, {
-    [keys.feedback(slot)]: { rating, saved: true, savedAt: now, actualPace: pace, actualPaceSeconds, zone: runType === 'interval' ? 'I' : 'T', runType, completedBeforeRating },
-    [keys.completed(slot)]: true,
-  });
-}
-
 /** `target` is `null` om de training terug te zetten. */
 export function moveTraining(doc: UserDocument, slot: Slot, target: number | null, today: string, now: string) {
   const cleared = Object.fromEntries(oldMoveKeys(slot).map((key) => [key, undefined]));
@@ -99,17 +94,33 @@ export function moveTraining(doc: UserDocument, slot: Slot, target: number | nul
   return write(doc, { ...cleared, [keys.move(slot)]: { target, updatedAt: now } });
 }
 
+/** Vervangt de training door een andere soort. `null` zet de oorspronkelijke training terug. */
 export function swapTraining(doc: UserDocument, slot: Slot, choice: { type: Category; label: string } | null, now: string) {
   if (isCompleted(doc, slot)) throw new InputError('Een afgeronde training kun je niet vervangen.');
   const original = storedWeek(doc, slot.week)[slot.day]?.[0] ?? '';
-  return write(doc, { [keys.swap(slot)]: choice ? { ...choice, original, chosenAt: now } : undefined });
+  return write(doc, { [keys.swap(slot)]: choice ? { ...choice, original, chosenAt: now } : undefined, [keys.runAlternative(slot)]: undefined });
 }
 
-export const chooseQualityAlternative = (doc: UserDocument, slot: Slot, index: number | null) =>
-  write(doc, { [keys.runAlternative(slot)]: index === null ? undefined : { idx: index, accepted: true } });
+/** Kiest een andere interval- of tempotraining met een vergelijkbare belasting. */
+export function chooseQualityAlternative(doc: UserDocument, slot: Slot, index: number) {
+  if (isCompleted(doc, slot)) throw new InputError('Een afgeronde training kun je niet vervangen.');
+  return write(doc, { [keys.runAlternative(slot)]: { idx: index, accepted: true }, [keys.swap(slot)]: undefined });
+}
 
+/** Elke variant geeft een andere selectie oefeningen of video; 0 is de standaard. */
 export const setExerciseVariant = (doc: UserDocument, kind: string, slot: Slot, variant: number) =>
   write(doc, { [keys.exerciseVariant(kind, slot)]: variant > 0 ? variant : undefined });
+
+export function addStrengthLog(doc: UserDocument, slot: Slot, log: StrengthLog) {
+  if (!log.exercise.trim()) throw new InputError('Kies een oefening.');
+  if (!log.sets.length || log.sets.some((s) => !(s.reps > 0) || !(s.weight >= 0))) throw new InputError('Vul bij elke set het aantal herhalingen in.');
+  return write(doc, { [keys.strengthLog(slot)]: [...getStrengthLogs(doc, slot), log] });
+}
+
+export function removeStrengthLog(doc: UserDocument, slot: Slot, index: number) {
+  const logs = getStrengthLogs(doc, slot).filter((_, i) => i !== index);
+  return write(doc, { [keys.strengthLog(slot)]: logs.length ? logs : undefined });
+}
 
 const rawExtras = (doc: UserDocument, date: string): Record<string, unknown>[] => {
   const raw = readKey(doc, keys.extras(date));

@@ -8,17 +8,16 @@
 - [x] Inloggen en uitloggen
 - [x] Weekoverzicht met oefeningen en healthcheck (gewicht)
 - [x] Profiel met hartslaginstellingen, schema maken en vernieuwen
+- [x] Training: afronden en beoordelen, verplaatsen, vervangen, overslaan, uitleg, extra training, gewichten noteren
 - [x] Openingsscherm met nieuwe tune: één keer per start van de app, niet na uitloggen
 
 ## Nog te doen
 
 - [ ] Registreren, wachtwoord herstellen, account verwijderen
-- [ ] Training: afronden, evalueren, verplaatsen, vervangen, overslaan, extra training, krachtregistratie
 - [ ] Menu met beloningen en Adventures
 - [ ] Meetmomenten, coach en uitleg
 - [ ] Bibliotheek: eigen oefeningen, looptrainingen en video's; beheer van verplichte trainingen
 - [ ] Garmin bij een training: ophalen, koppelen, splits, route, grafieken en beoordeling
-- [ ] Afbeeldingen, verkleind overzetten vanuit de oude branch
 - [ ] Installeren als app en offline openen
 - [ ] Databasestructuur, toegangsregels en Garmin-functies in deze repository opnemen
 - [ ] Publiceren op GitHub Pages
