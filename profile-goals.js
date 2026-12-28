@@ -158,7 +158,8 @@ function repairVideoDays(w,days,p){
         <div id="pgStatus" class="pg-status"></div>
       </form>
     </div>`;
-    document.body.appendChild(m); var f=document.getElementById('pgForm');if(fromSchemaMenu){
+    document.body.appendChild(m);
+     var f=document.getElementById('pgForm');if(fromSchemaMenu){
       m.querySelector('h2').textContent='Schema genereren';
       // Keep form controls present so the existing generator can read profile settings.
       // Only the two regeneration options and actions are visible in this mode.
