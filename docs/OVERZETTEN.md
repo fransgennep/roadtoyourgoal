@@ -5,19 +5,19 @@
 - [x] Basis: TypeScript, Vite, tests en automatische controle op GitHub
 - [x] Rekenregels: schema, tempo, evaluaties, XP en levels, Adventures, hartslagzones, oefeningen kiezen
 - [x] Opslag: bestaande gegevens lezen, alle wijzigingen als actie, synchroniseren, werken zonder verbinding
-- [x] Tijdelijk controlescherm (alleen kijken)
+- [x] Inloggen en uitloggen
+- [x] Weekoverzicht met oefeningen en healthcheck (gewicht)
+- [x] Profiel met hartslaginstellingen, schema maken en vernieuwen
+- [x] Openingsscherm met nieuwe tune: één keer per start van de app, niet na uitloggen
 
 ## Nog te doen
 
-- [ ] Inloggen, registreren, wachtwoord herstellen, account verwijderen
-- [ ] Profiel en schema maken, inclusief hartslaginstellingen
-- [ ] Vandaag en week
+- [ ] Registreren, wachtwoord herstellen, account verwijderen
 - [ ] Training: afronden, evalueren, verplaatsen, vervangen, overslaan, extra training, krachtregistratie
-- [ ] Beloningen, Adventures en healthcheck (gewicht)
+- [ ] Menu met beloningen en Adventures
 - [ ] Meetmomenten, coach en uitleg
 - [ ] Bibliotheek: eigen oefeningen, looptrainingen en video's; beheer van verplichte trainingen
 - [ ] Garmin bij een training: ophalen, koppelen, splits, route, grafieken en beoordeling
-- [ ] Welkomstscherm
 - [ ] Afbeeldingen, verkleind overzetten vanuit de oude branch
 - [ ] Installeren als app en offline openen
 - [ ] Databasestructuur, toegangsregels en Garmin-functies in deze repository opnemen

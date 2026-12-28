@@ -6,9 +6,9 @@ import { validateProfile } from '../domain/profile';
 import type { RewardSettings } from '../domain/rewards';
 import { parseTime } from '../domain/time';
 import type { Profile, Rating, Slot } from '../domain/types';
-import { isObject, readKey, type UserDocument } from './document';
+import { decode, isObject, readKey, type UserDocument } from './document';
 import { isProgressKey, isResultKey, keys, oldMoveKeys } from './keys';
-import { QUALITY_TYPE, getAdventure, getProfile, isCompleted, storedCategories, storedWeek } from './read';
+import { QUALITY_TYPE, getAdventure, getProfile, isCompleted, planInput, storedCategories, storedWeek } from './read';
 
 /**
  * Alles wat een gebruiker kan wijzigen. Elke actie krijgt het huidige document en geeft een nieuw
@@ -180,7 +180,10 @@ export function saveProfile(doc: UserDocument, profile: Profile, required: reado
   if (old && trainingPlan && isObject(trainingPlan.frozenWeeks)) {
     // Leg vast welke soorten bij de bestaande weken hoorden, zodat die niet mee veranderen met het profiel.
     const weeks = Object.fromEntries(Object.keys(trainingPlan.frozenWeeks).map((w) => [w, storedCategories(doc, old, Number(w))]));
-    trainingPlan = { ...trainingPlan, weekCategories: { generatedAt: trainingPlan.generatedAt, weeks } };
+    // Onthoud ook met welk profiel het schema is gemaakt; oudere schema's missen dat geheel of gedeeltelijk.
+    const made = decode(trainingPlan.profileFingerprint);
+    const profileFingerprint = JSON.stringify({ ...planInput(old), ...(isObject(made) ? made : {}) });
+    trainingPlan = { ...trainingPlan, profileFingerprint, weekCategories: { generatedAt: trainingPlan.generatedAt, weeks } };
   }
   return { ...doc, trainingPlan, profile: toStoredProfile(doc, profile) };
 }
@@ -205,10 +208,9 @@ export function generatePlan(doc: UserDocument, mode: GenerateMode, today: strin
     frozenWeeks[week] = keep ? storedWeek(doc, week) : generateWeek(profile, week, now, activities);
     categories[week] = keep ? storedCategories(doc, profile, week) : profile.schedule;
   }
-  const { startDate, goalType, weeks, schedule } = profile;
   const trainingPlan = {
     ...doc.trainingPlan, frozenWeeks, weekCategories: { generatedAt: now, weeks: categories }, generatedAt: now, generationMode: mode,
-    profileFingerprint: JSON.stringify({ startDate, goalType, weeks, schedule: schedule.map((c) => [c]) }),
+    profileFingerprint: JSON.stringify(planInput(profile)),
   };
   const next = { ...doc, trainingPlan };
   return mode === 'all' ? clearProgress(next, now) : next;

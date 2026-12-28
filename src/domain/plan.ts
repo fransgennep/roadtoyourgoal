@@ -7,9 +7,15 @@ import type { Profile, WeekPlan } from './types';
 /** Welke wandel- en fietstrainingen de gebruiker in de bibliotheek heeft aanstaan. */
 export type ActivityOptions = Record<'wandelen' | 'fietsen', string[]>;
 
+export const ALL_ACTIVITIES: ActivityOptions = {
+  wandelen: ['20 min wandelen', '30 min wandelen', '40 min wandelen', '60 min wandelen'],
+  fietsen: ['30 min rustig fietsen', '45 min rustig fietsen', '60 min rustig fietsen', '90 min fietsen'],
+};
+
+/** Zonder eigen keuze in de bibliotheek doen de drie kortste mee. */
 export const DEFAULT_ACTIVITIES: ActivityOptions = {
-  wandelen: ['20 min wandelen', '30 min wandelen', '40 min wandelen'],
-  fietsen: ['30 min rustig fietsen', '45 min rustig fietsen', '60 min rustig fietsen'],
+  wandelen: ALL_ACTIVITIES.wandelen.slice(0, 3),
+  fietsen: ALL_ACTIVITIES.fietsen.slice(0, 3),
 };
 
 const isRecoveryWeek = (week: number) => week % 4 === 0;

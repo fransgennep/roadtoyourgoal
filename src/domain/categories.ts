@@ -1,13 +1,13 @@
 export const CATEGORIES = [
   { id: 'wandelen', label: 'Wandelen', icon: '🚶', distance: true },
   { id: 'duurloop', label: 'Duurloop', icon: '🏃', distance: true },
-  { id: 'interval', label: 'Intervaltraining', icon: '⚡', distance: true },
-  { id: 'tempoloop', label: 'Tempoloop', icon: '💨', distance: true },
+  { id: 'interval', label: 'Intervaltraining', icon: '🏃', distance: true },
+  { id: 'tempoloop', label: 'Tempoloop', icon: '🏃', distance: true },
   { id: 'kracht', label: 'Kracht', icon: '🏋️', distance: false },
-  { id: 'plyometrisch', label: 'Plyometrisch', icon: '🤸', distance: false },
+  { id: 'plyometrisch', label: 'Plyometrisch', icon: '⚡', distance: false },
   { id: 'fietsen', label: 'Fietsen', icon: '🚴', distance: true },
   { id: 'thuisvideo', label: 'Video Training', icon: '🎬', distance: false },
-  { id: 'rust', label: 'Geen activiteit', icon: '🛏️', distance: false },
+  { id: 'rust', label: 'Geen activiteit', icon: '💤', distance: false },
 ] as const;
 
 export type Category = (typeof CATEGORIES)[number]['id'];

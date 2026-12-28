@@ -5,12 +5,13 @@ src/
   content/   Oefeningen en trainingen als gegevens (JSON)
   domain/    Rekenregels. Geen scherm, geen opslag, geen huidige datum
   data/      Bewaren, lezen, wijzigen en synchroniseren
-  app/       Opstarten en schermen
+  screens/   Eén bestand of map per scherm
+  app/       Opstarten, sessie en bouwstenen voor schermen
   styles/    Kleuren en opmaak
 tests/       Tests, met uitkomsten van de oude app in fixtures/
 ```
 
-`app` gebruikt `data` en `domain`, `data` gebruikt `domain`, en `domain` gebruikt alleen `content`. Nooit andersom.
+`app` en `screens` gebruiken `data` en `domain`, `data` gebruikt `domain`, en `domain` gebruikt alleen `content`. Nooit andersom.
 
 ## Zo loopt een wijziging
 

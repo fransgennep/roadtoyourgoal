@@ -4,7 +4,7 @@ import { LocalCache } from '../src/data/cache';
 import type { Cloud } from '../src/data/cloud';
 import { emptyDocument, parseDocument, type UserDocument } from '../src/data/document';
 import { mergeDocuments } from '../src/data/merge';
-import { getTally, getWeight, isCompleted, isSkipped } from '../src/data/read';
+import { getHealthcheck, getTally, isCompleted, isSkipped } from '../src/data/read';
 import { Store } from '../src/data/store';
 import { readProfile } from '../src/domain/profile';
 import legacy from './fixtures/legacy-results.json';
@@ -74,7 +74,7 @@ describe('synchroniseren', () => {
     await phone.flush();
     await laptop.flush();
     const doc = cloud.document!;
-    expect([isCompleted(doc, A), isSkipped(doc, B), getWeight(doc, '2026-12-07'), getWeight(doc, '2026-12-08')]).toEqual([true, true, 80, 79]);
+    expect([isCompleted(doc, A), isSkipped(doc, B), getHealthcheck(doc, '2026-12-07')?.weight, getHealthcheck(doc, '2026-12-08')?.weight]).toEqual([true, true, 80, 79]);
   });
 
   it('probeert opnieuw als een ander apparaat er net tussendoor komt', async () => {
@@ -116,6 +116,16 @@ describe('synchroniseren', () => {
     await online.open();
     await online.flush();
     expect(isCompleted(cloud.document!, A)).toBe(true);
+  });
+
+  it('haalt wijzigingen van een ander apparaat op zonder eigen wijzigingen te verliezen', async () => {
+    const cloud = new FakeCloud(start);
+    const store = device(cloud);
+    await store.open();
+    store.update(finish(A));
+    cloud.put(finish(B)(cloud.document!));
+    await store.refresh();
+    expect([isCompleted(store.document, A), isCompleted(store.document, B)]).toEqual([true, true]);
   });
 
   it('een ongedaan gemaakte voltooiing komt niet terug', () => {

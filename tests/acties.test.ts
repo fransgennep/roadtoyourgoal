@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as actions from '../src/data/actions';
 import { emptyDocument, parseDocument, readKey, type UserDocument } from '../src/data/document';
 import { keys } from '../src/data/keys';
-import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getTally, getWeek, getWeight, isCompleted } from '../src/data/read';
+import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getTally, getHealthcheck, getWeek, isCompleted, planIsOutdated } from '../src/data/read';
 import { readProfile } from '../src/domain/profile';
 import legacy from './fixtures/legacy-results.json';
 
@@ -103,7 +103,7 @@ describe('schema opnieuw maken', () => {
     const settings = { ...doc, preferences: { ...doc.preferences, [keys.rewardSettings]: '{"x":1}', [keys.showTests]: 'true' } };
     const next = actions.generatePlan(settings, 'all', TODAY, later);
     expect(getTally(next)).toMatchObject({ xp: 0, done: 0, total: 58 });
-    expect(getWeight(next, '2026-12-03')).toBeNull();
+    expect(getHealthcheck(next, '2026-12-03')).toBeNull();
     expect(getAdventure(next).entries).toEqual({});
     expect(readKey(next, keys.showTests)).toBe(true);
     expect(getProfile(next)).toEqual(profile);
@@ -126,4 +126,16 @@ it('de coach kijkt naar de laatste vier trainingen en de eerstvolgende', () => {
   const facts = getCoachFacts(parseDocument(legacy.progress.doc), '2026-12-10')!;
   expect(facts).toMatchObject({ recent: 4, recentDone: 3 });
   expect(facts.next!.date).toBe('2026-12-11');
+});
+
+it('merkt dat het schema niet meer bij het profiel past', () => {
+  const doc = planned();
+  expect(planIsOutdated(doc)).toBe(false);
+  const changed = actions.saveProfile(doc, { ...profile, targetTime: '45:00' });
+  expect(planIsOutdated(changed)).toBe(true);
+  expect(planIsOutdated(actions.generatePlan(changed, 'future', TODAY, NOW))).toBe(false);
+  // Schema's van de oude app hebben een korter kenmerk.
+  const old = { ...doc, trainingPlan: { ...doc.trainingPlan, profileFingerprint: JSON.stringify({ startDate: profile.startDate, weeks: profile.weeks }) } };
+  expect(planIsOutdated(old)).toBe(false);
+  expect(planIsOutdated(actions.saveProfile(old, { ...profile, longestKm: 14 }))).toBe(true);
 });

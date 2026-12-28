@@ -61,6 +61,22 @@ export class Store {
     }
   }
 
+  /** Haalt wijzigingen van andere apparaten op, bijvoorbeeld als de app weer in beeld komt. */
+  refresh(): Promise<void> {
+    const run = this.queue.then(async () => {
+      const remote = await this.options.cloud.load();
+      if (!remote) return;
+      this.document = mergeDocuments(this.base, this.document, remote.document);
+      this.base = remote.document;
+      this.writeCache();
+      if (this.hasChanges()) this.scheduleSave();
+      else this.status = 'saved';
+      this.emit();
+    });
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
   update(change: (doc: UserDocument) => UserDocument): void {
     if (this.options.readOnly) throw new Error('Deze weergave is alleen om te bekijken.');
     const next = change(this.document);

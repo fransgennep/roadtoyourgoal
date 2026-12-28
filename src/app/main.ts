@@ -1,62 +1,120 @@
 import { createClient, type User } from '@supabase/supabase-js';
 import { LocalCache } from '../data/cache';
 import { supabaseCloud } from '../data/cloud';
-import { getCurrentWeek } from '../data/read';
+import { loadHeartRate } from '../data/heart-rate-settings';
+import { EMPTY_LIBRARY, loadLibrary } from '../data/library';
+import { getCurrentWeek, getProfile, hasPlan, planIsOutdated } from '../data/read';
 import { Store } from '../data/store';
 import { today } from '../domain/calendar';
+import type { Profile } from '../domain/types';
+import { showIntro } from '../screens/intro/intro';
+import { loginScreen } from '../screens/login';
+import { openGenerate, openPlan } from '../screens/plan';
+import { openProfile } from '../screens/profile';
+import { weekScreen } from '../screens/week';
 import '../styles/app.css';
 import { SUPABASE_KEY, SUPABASE_URL } from './config';
+import { errorText, openDialog, toast } from './dialog';
 import { h } from './dom';
-import { overview } from './overview';
+import type { Session } from './session';
 
 const client = createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.querySelector<HTMLElement>('#app')!;
+const show = (...content: Node[]) => app.replaceChildren(...content);
 
-function page(...content: Node[]) {
-  app.replaceChildren(
-    h('header', {}, h('h1', {}, 'RoadToYourGoal'), h('p', { className: 'notice' }, 'Versie 2 in opbouw. Je kunt hier alleen kijken; er wordt niets gewijzigd.')),
-    ...content,
-  );
-}
+const showLogin = () => show(loginScreen(client, (user) => void start(user)));
 
-function showLogin() {
-  const email = h('input', { type: 'email', name: 'email', autocomplete: 'email', required: true });
-  const password = h('input', { type: 'password', name: 'password', autocomplete: 'current-password', required: true });
-  const button = h('button', { type: 'submit' }, 'Inloggen');
-  const status = h('p', { role: 'status' });
-  const form = h('form', {}, h('label', {}, 'E-mailadres', email), h('label', {}, 'Wachtwoord', password), button, status);
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    button.disabled = true;
-    status.textContent = 'Bezig met inloggen…';
-    const { data, error } = await client.auth.signInWithPassword({ email: email.value.trim(), password: password.value });
-    button.disabled = false;
-    if (error) status.textContent = `Inloggen mislukt: ${error.message}`;
-    else await showOverview(data.user);
-  };
-  page(form);
-}
-
-async function showOverview(user: User) {
-  page(h('p', { role: 'status' }, 'Gegevens laden…'));
-  const store = new Store({
-    cloud: supabaseCloud(client, user.id), cache: new LocalCache(localStorage, user.id), userId: user.id, legacy: localStorage, readOnly: true,
-  });
-  const logout = h('button', { type: 'button', className: 'plain' }, 'Uitloggen');
-  logout.onclick = async () => {
-    // Alleen deze browser; andere apparaten blijven ingelogd.
+async function start(user: User) {
+  showIntro();
+  show(h('p', { role: 'status' }, 'Je trainingsschema wordt geladen…'));
+  const cache = new LocalCache(localStorage, user.id);
+  const store = new Store({ cloud: supabaseCloud(client, user.id), cache, userId: user.id, legacy: localStorage });
+  const session: Session = { client, userId: user.id, email: user.email ?? '', store, library: EMPTY_LIBRARY, libraryError: null, heartRate: null };
+  const signOut = async () => {
+    await store.flush();
+    stop.abort();
+    cache.clear();
     await client.auth.signOut({ scope: 'local' });
     showLogin();
   };
+  const stop = new AbortController();
+
   try {
-    await store.open();
-    const show = (week: number) => page(overview(store.document, week, today(), show), logout);
-    show(getCurrentWeek(store.document, today()));
+    await Promise.all([
+      store.open(),
+      loadLibrary(client, user.id).then((library) => { session.library = library; }, (error) => { session.libraryError = errorText(error); }),
+      loadHeartRate(client, user.id).then((settings) => { session.heartRate = settings; }, () => {}),
+    ]);
   } catch (error) {
-    page(h('p', { role: 'alert' }, error instanceof Error ? error.message : 'Er ging iets mis.'), logout);
+    show(h('p', { role: 'alert' }, errorText(error)), h('button', { type: 'button', onclick: () => location.reload() }, 'Opnieuw proberen'));
+    return;
   }
+
+  let week = getCurrentWeek(store.document, today());
+  let startDate = getProfile(store.document)?.startDate;
+  const render = () => {
+    const profile = getProfile(store.document);
+    // Andere startdatum of korter schema: ga terug naar de huidige week.
+    if (profile && (profile.startDate !== startDate || week > profile.weeks)) week = getCurrentWeek(store.document, today());
+    startDate = profile?.startDate;
+    show(header(session, profile, signOut), ...content(session, profile, week, (next) => { week = next; render(); }));
+  };
+  store.subscribe(render);
+  render();
+
+  // Terug in beeld of weer verbinding: haal wijzigingen van andere apparaten op en verstuur wat nog openstaat.
+  const sync = () => {
+    if (document.visibilityState === 'visible') void store.refresh().catch(() => {});
+    else void store.flush().catch(() => {});
+  };
+  document.addEventListener('visibilitychange', sync, { signal: stop.signal });
+  window.addEventListener('online', sync, { signal: stop.signal });
+}
+
+function header(session: Session, profile: Profile | null, signOut: () => Promise<void>): Node {
+  const [title, detail] = goalText(profile);
+  const account = h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Mijn account' }, '👤');
+  account.onclick = () => {
+    const logout = h('button', { type: 'button' }, 'Uitloggen');
+    const dialog = openDialog('Mijn account', h('p', {}, session.email), logout);
+    logout.onclick = () => {
+      logout.disabled = true;
+      logout.textContent = 'Wijzigingen opslaan…';
+      signOut().then(() => dialog.close(), (error) => {
+        logout.disabled = false;
+        logout.textContent = 'Uitloggen';
+        toast(`Uitloggen gestopt, zodat je wijzigingen niet verloren gaan. ${errorText(error)}`);
+      });
+    };
+  };
+  const offline = session.store.status === 'offline';
+  return h('header', {},
+    h('div', { className: 'header-top' }, h('span', { className: 'eyebrow' }, 'Jouw dagelijkse coach'), account),
+    h('h1', {}, title), h('p', { className: 'muted' }, detail),
+    offline && h('p', { className: 'warning', role: 'status' }, 'Geen verbinding. Wijzigingen staan op dit apparaat en worden later verstuurd.'),
+    !!profile && h('button', { type: 'button', className: 'manage', onclick: () => openPlan(session) }, '⚙ Mijn trainingsplan beheren ›'));
+}
+
+function goalText(p: Profile | null): [title: string, detail: string] {
+  if (!p) return ['Stel je trainingsdoel in', 'Vul je profiel in om je persoonlijke schema te maken.'];
+  const km = `${p.distanceKm.toLocaleString('nl-NL')} km`;
+  const named = p.raceTitle.toLowerCase() !== 'roadtoyourgoal';
+  if (p.goalType === 'fitness') return [named ? p.raceTitle : 'Fitter worden', 'Werken aan je algemene fitheid'];
+  return [named ? p.raceTitle : km, p.goalType === 'time' ? `${km} in ${p.targetTime}` : km];
+}
+
+function content(session: Session, profile: Profile | null, week: number, onWeek: (week: number) => void): Node[] {
+  const doc = session.store.document;
+  const prompt = (text: string, action: string, open: () => void) =>
+    h('section', { className: 'card prompt' }, h('p', {}, text), h('button', { type: 'button', onclick: open }, action));
+  if (!profile) return [prompt('Vertel ons je doel, je niveau en je trainingsdagen.', 'Profiel invullen', () => openProfile(session))];
+  if (!hasPlan(doc)) return [prompt('Je profiel is klaar. Nu nog je schema.', 'Schema maken', () => openGenerate(session))];
+  return [
+    ...(planIsOutdated(doc) ? [prompt('Je profiel is gewijzigd sinds je schema is gemaakt.', 'Schema vernieuwen', () => openGenerate(session))] : []),
+    weekScreen(session, week, today(), onWeek),
+  ];
 }
 
 const { data } = await client.auth.getSession();
-if (data.session) await showOverview(data.session.user);
+if (data.session) void start(data.session.user);
 else showLogin();

@@ -6,7 +6,7 @@ import { readProfile } from '../domain/profile';
 import { readRewardSettings, tally, type CountedTraining } from '../domain/rewards';
 import type { Feedback, Profile, QualityType, Slot, WeekPlan } from '../domain/types';
 import qualityAlternatives from '../content/quality-alternatives.json';
-import { isObject, readKey, type UserDocument } from './document';
+import { decode, isObject, readKey, type UserDocument } from './document';
 import { keys, oldMoveKeys } from './keys';
 
 export type Status = 'planned' | 'done' | 'skipped' | 'missed' | 'rest' | 'none';
@@ -204,11 +204,28 @@ export function getAdventure(doc: UserDocument): Adventure {
   return { enabled: raw.enabled !== false, startedAt: String(raw.startedAt ?? ''), entries: isObject(raw.entries) ? (raw.entries as Adventure['entries']) : {} };
 }
 
-export const getWeight = (doc: UserDocument, date: string): number | null => {
+/** `null` als de healthcheck van die dag nog open staat. Het gewicht mag leeg zijn. */
+export function getHealthcheck(doc: UserDocument, date: string): { weight: number | null } | null {
   const all = readKey(doc, keys.healthcheck);
   const entry = isObject(all) ? all[date] : null;
-  return isObject(entry) && typeof entry.weight === 'number' ? entry.weight : null;
-};
+  if (!isObject(entry) || entry.saved !== true) return null;
+  return { weight: typeof entry.weight === 'number' ? entry.weight : null };
+}
+
+export const hasPlan = (doc: UserDocument) => !!doc.trainingPlan?.generatedAt;
+
+/** Is het profiel gewijzigd sinds het schema is gemaakt? */
+export function planIsOutdated(doc: UserDocument): boolean {
+  const profile = getProfile(doc), made = decode(doc.trainingPlan?.profileFingerprint);
+  if (!profile || !isObject(made)) return false;
+  const now = planInput(profile);
+  // Oudere schema's bewaren minder gegevens: vergelijk alleen wat er staat.
+  return Object.entries(now).some(([key, value]) => key in made && JSON.stringify(made[key]) !== JSON.stringify(value));
+}
+
+/** De profielgegevens die bepalen hoe het schema eruitziet. */
+export const planInput = ({ startDate, goalType, weeks, schedule, distanceKm, targetTime, currentKm, longestKm }: Profile): Record<string, unknown> =>
+  ({ startDate, goalType, weeks, schedule: schedule.map((c) => [c]), distanceKm, targetTime, currentKm, longestKm });
 
 /** Korte samenvatting van de coach: hoe ging het, en wat is de volgende training? */
 export function getCoachFacts(doc: UserDocument, today: string) {
