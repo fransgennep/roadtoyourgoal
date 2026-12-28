@@ -19,7 +19,7 @@ const TYPES = CATEGORIES.filter((c) => c.id !== 'rust');
 let opened: Category | null = null;
 
 /** Mijn oefeningen: zelf bepalen wat er wel en niet in je trainingen komt. Elke keuze wordt direct bewaard. */
-export function libraryScreen(session: Session, back: () => void, redraw: () => void): Node {
+export function libraryScreen(session: Session, redraw: () => void): Node {
   const { store, library, libraryError } = session;
   const planned = getProfile(store.document)?.schedule ?? [];
   const category = (opened ??= TYPES.find((c) => planned.includes(c.id))?.id ?? 'kracht');
@@ -66,7 +66,6 @@ export function libraryScreen(session: Session, back: () => void, redraw: () => 
   const groups = [...new Set(items.map((x) => x.group))];
   const count = exerciseCount(library, category);
   return h('div', {},
-    h('button', { type: 'button', className: 'back', onclick: back }, '‹ Terug naar mijn week'),
     h('section', { className: 'card' }, h('h2', {}, '💪 Mijn oefeningen'), h('p', { className: 'muted' }, 'Zet uit wat je niet wilt doen. Je keuze wordt direct bewaard en geldt ook voor je huidige schema.'),
       h('div', { className: 'category-tabs' }, ...TYPES.map((c) => {
         const all = libraryItems(store.document, library, c.id);

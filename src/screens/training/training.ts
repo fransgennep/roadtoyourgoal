@@ -21,14 +21,13 @@ import { openStrengthLog } from './strength-log';
 import { openSwap } from './swap';
 
 /** Eén dag: de geplande training met alle acties, en extra trainingen. */
-export function trainingScreen(session: Session, slot: Slot, today: string, back: () => void, redraw: () => void): Node {
+export function trainingScreen(session: Session, slot: Slot, today: string, redraw: () => void): Node {
   const { week, day } = slot;
   const view = getWeek(session.store.document, week, today)[day]!;
   // Garmin hoort bij de eerste training waarbij je afstand aflegt.
   const moving = view.trainings.find((t) => categoryInfo(t.category).distance);
   const withGarmin = !!session.garmin && view.date <= today && (!!moving || view.extras.some((x) => x.category && categoryInfo(x.category).distance));
   return h('div', {},
-    h('button', { type: 'button', className: 'back', onclick: back }, '‹ Terug naar mijn week'),
     h('section', { className: 'card' },
       h('div', { className: 'training-head' }, h('h2', {}, `${DAY_NAMES[day]!} `, h('small', {}, formatDate(view.date))), h('span', { className: 'pill' }, `week ${week}`)),
       ...(view.trainings.length
@@ -63,7 +62,7 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
       !!detail && h('p', {}, detail),
       !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
       !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Dat is ${repetitionTime(t.quality)}.`),
-      !!t.quality?.target && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'tempolijn'; } }, '📈 Bekijk mijn tempolijn'),
+      !!t.quality?.target && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'koers-tempo'; } }, '📈 Bekijk mijn tempo'),
       !!easy && h('p', {}, `Rustig tempo: ${easy}`),
       !!t.replaces && h('small', {}, `Vervangt: ${t.replaces}`),
       t.shownOn !== t.slot.day && h('small', {}, `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`),

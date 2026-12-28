@@ -10,15 +10,14 @@ import { Store } from '../data/store';
 import { today } from '../domain/calendar';
 import { levelFor } from '../domain/rewards';
 import type { Profile, Slot } from '../domain/types';
-import { goalScreen } from '../screens/goal';
+import { courseScreen, planCheckScreen } from '../screens/course';
 import { showIntro } from '../screens/intro/intro';
 import { authScreen, newPasswordForm } from '../screens/account/auth';
 import { openDeleteAccount } from '../screens/account/delete';
 import { libraryScreen } from '../screens/library';
-import { openGenerate, openPlan } from '../screens/plan';
+import { openGenerate } from '../screens/plan';
 import { openProfile } from '../screens/profile';
 import { rewardsScreen } from '../screens/rewards';
-import { standingScreen } from '../screens/standing';
 import { trainingScreen } from '../screens/training/training';
 import { weekScreen } from '../screens/week';
 import '../styles/app.css';
@@ -33,6 +32,9 @@ const link = new URLSearchParams(location.hash.slice(1));
 const client = createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.querySelector<HTMLElement>('#app')!;
 const show = (...content: Node[]) => app.replaceChildren(...content);
+
+/** Adressen uit eerdere versies. */
+const PAGES: Record<string, string> = { '#doel': '#koers', '#tussenstand': '#koers', '#tempolijn': '#koers-tempo' };
 
 const showLogin = (notice = '') => show(authScreen(client, (user) => void start(user), notice));
 
@@ -88,22 +90,22 @@ async function start(user: User) {
     if (profile && (profile.startDate !== startDate || week > profile.weeks)) week = getCurrentWeek(store.document, today());
     startDate = profile?.startDate;
     const slot = openedDay();
-    const head = header(session, profile, signOut, removeAccount);
-    const toWeek = () => { location.hash = ''; };
-    if (profile && location.hash === '#prestaties') show(head, rewardsScreen(session, toWeek));
-    else if (profile && location.hash === '#oefeningen') show(head, libraryScreen(session, toWeek, render));
-    else if (profile && hasPlan(store.document) && ['#doel', '#tempolijn'].includes(location.hash)) show(head, goalScreen(session, today(), toWeek));
-    else if (profile?.goalType === 'time' && hasPlan(store.document) && location.hash === '#tussenstand') show(head, standingScreen(session, today(), toWeek));
-    else if (profile && hasPlan(store.document) && slot && slot.week >= 1 && slot.week <= profile.weeks) {
+    const page = PAGES[location.hash] ?? location.hash, planned = !!profile && hasPlan(store.document);
+    const sub = (...screen: Node[]) => show(header(session, profile, signOut, removeAccount, true), ...screen);
+    if (profile && page === '#prestaties') sub(rewardsScreen(session));
+    else if (profile && page === '#oefeningen') sub(libraryScreen(session, render));
+    else if (planned && (page.startsWith('#koers') || page === '#schema')) sub(profile.goalType === 'time' ? courseScreen(session, today()) : planCheckScreen(session, today()));
+    else if (planned && slot && slot.week >= 1 && slot.week <= profile.weeks) {
       week = slot.week;
-      show(head, trainingScreen(session, slot, today(), toWeek, render));
+      sub(trainingScreen(session, slot, today(), render));
     } else {
-      show(head, ...content(session, profile, week, (next) => { week = next; render(); }, (day) => { location.hash = `dag-${week}-${day}`; }));
+      show(header(session, profile, signOut, removeAccount, false), ...content(session, profile, week, (next) => { week = next; render(); }, (day) => { location.hash = `dag-${week}-${day}`; }));
     }
   };
   store.subscribe(render);
   const toTop = () => {
-    if (location.hash === '#tempolijn') document.querySelector('#pace-line')?.scrollIntoView();
+    const part = (PAGES[location.hash] ?? location.hash).match(/^#(koers-\w+)$/)?.[1], target = part && document.getElementById(part);
+    if (target) target.scrollIntoView();
     else scrollTo(0, 0);
   };
   render();
@@ -119,7 +121,7 @@ async function start(user: User) {
   window.addEventListener('online', sync, { signal: stop.signal });
 }
 
-function header(session: Session, profile: Profile | null, signOut: () => Promise<void>, removeAccount: () => Promise<void>): Node {
+function header(session: Session, profile: Profile | null, signOut: () => Promise<void>, removeAccount: () => Promise<void>, isSubPage: boolean): Node {
   const [title, detail] = goalText(profile);
   const account = h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Mijn account' }, '👤');
   account.onclick = () => {
@@ -143,11 +145,11 @@ function header(session: Session, profile: Profile | null, signOut: () => Promis
     };
   };
   const offline = session.store.status === 'offline';
+  const back = h('button', { type: 'button', className: 'back', ariaLabel: 'Terug naar mijn week', onclick: () => { location.hash = ''; } }, h('span', {}, '‹'), 'Mijn week');
   return h('header', {},
-    h('div', { className: 'header-top' }, h('span', { className: 'eyebrow' }, 'Jouw dagelijkse coach'), h('div', { className: 'header-buttons' }, !!profile && menuButton(session), account)),
-    h('h1', {}, title), h('p', { className: 'muted' }, detail),
-    offline && h('p', { className: 'warning', role: 'status' }, 'Geen verbinding. Wijzigingen staan op dit apparaat en worden later verstuurd.'),
-    !!profile && h('button', { type: 'button', className: 'manage', onclick: () => openPlan(session) }, '⚙ Mijn trainingsplan beheren ›'));
+    h('div', { className: 'header-top' }, isSubPage ? back : h('span', { className: 'eyebrow' }, 'Jouw dagelijkse coach'), h('div', { className: 'header-buttons' }, !!profile && menuButton(session), account)),
+    !isSubPage && h('h1', {}, title), !isSubPage && h('p', { className: 'muted' }, detail),
+    offline && h('p', { className: 'warning', role: 'status' }, 'Geen verbinding. Wijzigingen staan op dit apparaat en worden later verstuurd.'));
 }
 
 function menuButton(session: Session): Node {
@@ -156,13 +158,14 @@ function menuButton(session: Session): Node {
       h('button', { type: 'button', className: 'step', onclick: () => { dialog.close(); action(); } }, h('span', { className: 'menu-icon' }, icon), h('span', { className: 'menu-text' }, h('strong', {}, title), h('small', {}, help)), h('span', {}, '›'));
     const { xp } = getTally(session.store.document);
     const { level } = levelFor(xp, getRewardSettings(session.store.document).levels);
+    const doc = session.store.document, planned = hasPlan(doc);
     const dialog = openDialog('Menu',
-      item('📆', 'Mijn week', 'Je planning en trainingen', () => { location.hash = ''; }),
-      item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }),
-      ...(hasPlan(session.store.document) ? [item('🎯', 'Mijn doel', 'Past je schema bij je doel, en hoe ontstaan je tempo’s?', () => { location.hash = 'doel'; })] : []),
-      ...(hasPlan(session.store.document) && getProfile(session.store.document)?.goalType === 'time' ? [item('📍', 'Mijn tussenstand', 'Testloop doen en zien hoe je ervoor staat', () => { location.hash = 'tussenstand'; }), item('📈', 'Mijn tempolijn', 'Jouw tempo, en wat je beoordelingen doen', () => { location.hash = 'tempolijn'; })] : []),
-      item('💪', 'Mijn oefeningen', 'Kies wat je wel en niet wilt doen', () => { location.hash = 'oefeningen'; }),
-      item('⚙️', 'Mijn trainingsplan', 'Je profiel en schema', () => openPlan(session)));
+      h('section', { className: 'menu-group' }, h('h3', {}, 'Mijn trainingsplan'),
+        item('👟', 'Mijn profiel', 'Je doel, niveau en trainingsdagen', () => openProfile(session)),
+        item('💪', 'Mijn oefeningen', 'Kies wat je wel en niet wilt doen', () => { location.hash = 'oefeningen'; }),
+        item('🗓️', 'Schema maken', planIsOutdated(doc) ? 'Je profiel is gewijzigd: vernieuw je schema' : planned ? 'Vernieuw je planning' : 'Je hebt nog geen schema', () => openGenerate(session))),
+      ...(planned && getProfile(doc)?.goalType === 'time' ? [item('🧭', 'Mijn koers', 'Lig je op schema voor je doeltijd?', () => { location.hash = 'koers'; })] : []),
+      item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }));
   };
   return h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Menu', onclick: open }, '☰');
 }
@@ -184,7 +187,6 @@ function content(session: Session, profile: Profile | null, week: number, onWeek
   return [
     ...(planIsOutdated(doc) ? [prompt('Je profiel is gewijzigd sinds je schema is gemaakt.', 'Schema vernieuwen', () => openGenerate(session))] : []),
     weekScreen(session, week, today(), onWeek, onDay),
-    ...(profile.goalType === 'time' ? [h('button', { type: 'button', className: 'manage', onclick: () => { location.hash = 'tussenstand'; } }, '📍 Mijn tussenstand ›'), h('button', { type: 'button', className: 'manage', onclick: () => { location.hash = 'tempolijn'; } }, '📈 Mijn tempolijn ›')] : []),
   ];
 }
 

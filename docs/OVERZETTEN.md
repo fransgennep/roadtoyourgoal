@@ -11,13 +11,13 @@
 - [x] Training: afronden en beoordelen, verplaatsen, vervangen, overslaan, uitleg, extra training, gewichten noteren
 - [x] Menu, prestaties en punten per training
 - [x] Registreren, e-mailadres bevestigen, wachtwoord herstellen en wijzigen
-- [x] Mijn tussenstand: testlopen met verwachting, omrekening naar het doel en aanpassing van de tempo's
+- [x] Mijn koers (alleen bij een tijdsdoel): tussenstand, testlopen met verwachting, omrekening naar het doel en aanpassing van de tempo's
 - [x] Account verwijderen, inclusief de kopieën in de browser
 - [x] Garmin bij een training: route, grafieken, zones, herkende snelle delen en beoordeling
 - [x] Mijn oefeningen: kiezen wat je wel en niet doet, eigen oefeningen, looptrainingen en video's
 - [x] Tempo per persoon en per duur van het snelle deel, met tempolijn die meebeweegt met beoordelingen
 - [x] Schema per persoon bij een tijdsdoel: omvang, lange duurloop en zwaarte van interval en tempo
-- [x] Mijn doel: doelcheck en uitleg van schematempo en richttempo
+- [x] Controle of het schema bij het doel past, met kilometers per week; bij een ander doel te openen via Schema maken
 - [x] Openingsscherm met nieuwe tune: één keer per start van de app, niet na uitloggen
 
 ## Nog te doen
@@ -49,7 +49,7 @@
 | M- en HM-tempo is het doeltempo | Wedstrijdtempo dat past bij het niveau van die week |
 | Iedereen met dezelfde afstand krijgt dezelfde trainingen en kilometers | Omvang en zwaarte volgen uit huidige kilometers, langste loop en tempo (`src/domain/load.ts`) |
 | Pas vanaf 3 keer groen of 2 keer rood verandert het tempo | Elke groene (−1) of rode (+2) beoordeling telt; patronen houden hun oude gewicht |
-| Meetmomenten: drie vaste tests zonder gevolg | Mijn tussenstand (`src/domain/test-run.ts`): testloop in week 4 en 8, met verwachting vooraf en effect op het niveau. Oude meetmomenten worden niet overgenomen |
+| Meetmomenten: drie vaste tests zonder gevolg | Mijn koers (`src/domain/test-run.ts`): testloop in week 4 en 8, met verwachting vooraf en effect op het niveau. Oude meetmomenten worden niet overgenomen |
 | Krachtregistraties en andere oefenkeuzes blijven op één apparaat | Worden gesynchroniseerd |
 | "Hele schema opnieuw" wist ook instellingen | Alleen voortgang wordt gewist |
 | Tijden op andere afstanden uit oude profielen tellen onzichtbaar mee | Alleen de 10 km-tijd uit het profiel telt |

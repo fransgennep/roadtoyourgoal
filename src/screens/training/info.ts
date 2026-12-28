@@ -26,6 +26,6 @@ function paceLines(store: Session['store'], quality: NonNullable<PlannedTraining
     ['Schematempo', `${formatPaceRange(schema)}, op basis van je doel${profile.pr10k ? ` en je 10 km-tijd van ${profile.pr10k}` : ''}.`],
     ['Evaluaties', !count ? 'Nog geen beoordelingen van dit soort training.'
       : `${seconds ? `${Math.abs(seconds)} ${Math.abs(seconds) === 1 ? 'seconde' : 'seconden'} per km ${seconds > 0 ? 'rustiger' : 'sneller'}` : 'Geen aanpassing'}, op basis van je laatste ${count === 1 ? 'beoordeling' : `${count} beoordelingen`}.`],
-    ['Jouw richttempo', `${formatPaceRange(target)}. De hele berekening vind je in het menu onder Mijn doel.`],
+    ['Jouw richttempo', `${formatPaceRange(target)}. De hele berekening vind je in het menu onder Mijn koers.`],
   ];
 }

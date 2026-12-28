@@ -7,7 +7,7 @@ import { allFeedback, getAdventure, getResult, getRewardSettings, getTally, type
 import { categoryInfo } from '../../domain/categories';
 import { today } from '../../domain/calendar';
 import { testDistance } from '../../domain/test-run';
-import { openTest } from '../standing';
+import { openTest } from '../test-runs';
 import { feedbackCorrection } from '../../domain/pace';
 import { levelFor } from '../../domain/rewards';
 import type { Rating } from '../../domain/types';

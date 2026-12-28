@@ -7,7 +7,7 @@ import { finishTraining, planTest, removeTest, saveTest } from '../data/actions'
 import { getCurrentWeek, getProfile, getWeek, testSlot, type PlannedTraining } from '../data/read';
 import { weekOf } from '../domain/calendar';
 import { testKm, testWeeks } from '../domain/load';
-import { LEVEL_PER_WEEK, raceTime, trainingLevel } from '../domain/pace';
+import { raceTime, trainingLevel } from '../domain/pace';
 import { TEST_DISTANCES, expectedTestTime, predict, standing, testDistance, type Standing, type TestRun } from '../domain/test-run';
 import { formatTime, parseTime } from '../domain/time';
 import type { Profile } from '../domain/types';
@@ -16,9 +16,9 @@ import { formatDate } from './format';
 const STANDING: Record<Standing, [icon: string, title: string]> = {
   ahead: ['🚀', 'Je loopt voor op je schema'], on: ['✅', 'Je ligt op schema'], behind: ['🟠', 'Je loopt achter op je schema'], unclear: ['🤷', 'Hier valt nog niets uit op te maken'],
 };
-const distanceName = (km: number) => `${km.toLocaleString('nl-NL')} km`;
+export const distanceName = (km: number) => `${km.toLocaleString('nl-NL')} km`;
 const placeName = ({ place, incline }: Pick<TestRun, 'place' | 'incline'>) => (place === 'road' ? 'buiten' : `loopband ${incline.toLocaleString('nl-NL')}%`);
-const minutes = (seconds: number) => (seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${formatTime(seconds % 3600).padStart(5, '0')}` : formatTime(seconds));
+export const minutes = (seconds: number) => (seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${formatTime(seconds % 3600).padStart(5, '0')}` : formatTime(seconds));
 
 /** Wat het schema op die dag verwachtte, zonder deze en latere testlopen. */
 function expectation(profile: Profile, run: Pick<TestRun, 'date' | 'km' | 'place' | 'incline'>) {
@@ -34,41 +34,31 @@ function verdict(profile: Profile, run: TestRun) {
     race: `${run.allOut ? 'Dat past bij' : 'Dat past minstens bij'} ${distanceName(profile.distanceKm)} in ongeveer ${minutes(range.middle)} (${minutes(range.fast)} tot ${minutes(range.slow)}).` };
 }
 
-/** Hoe sta ik ervoor: verwachting, testlopen en de volgende test. */
-export function standingScreen(session: Session, today: string, back: () => void): Node {
-  const { store } = session, doc = store.document, profile = getProfile(doc)!;
-  const tests = profile.tests ?? [], week = getCurrentWeek(doc, today), { used, goal } = trainingLevel(profile, week);
-  const latest = tests.at(-1), km = testKm(profile), here: { place: TestRun['place']; incline: number } = { place: 'road', incline: 0 };
-  const left = Math.ceil((goal - used) / LEVEL_PER_WEEK);
-  const tile = (value: string, label: string) => h('div', { className: 'tile' }, h('strong', {}, value), h('small', {}, label));
-
-  return h('div', {},
-    h('button', { type: 'button', className: 'back', onclick: back }, '‹ Terug naar mijn week'),
-    h('section', { className: 'card goal' }, h('h2', {}, '📍 Mijn tussenstand'),
-      h('div', { className: 'tiles' }, tile(minutes(raceTime(used, profile.distanceKm)), `${distanceName(profile.distanceKm)} nu, geschat`), tile(minutes(parseTime(profile.targetTime)), 'je doel')),
-      h('p', {}, left <= 0 ? 'Op basis van je gegevens kun je je doel nu al lopen.' : `Bij rustige vooruitgang ben je ongeveer ${left} ${left === 1 ? 'week' : 'weken'} van je doel. Een testloop laat zien of het sneller gaat.`),
-      progressChart(profile, week)),
-    h('section', { className: 'card goal' }, h('h2', {}, '⏱️ Testloop'),
-      h('p', {}, 'Loop een korte afstand zo snel als je kunt. De app rekent uit wat dat zegt over je doel.'),
-      nextTest(session, profile, week, km),
-      h('button', { type: 'button', onclick: () => openTest(session, today, { km }) }, '＋ Testloop invoeren'),
-      h('h3', {}, 'Welke tijd is goed?'), h('p', { className: 'muted' }, 'Vandaag, buiten op een vlakke weg en voluit gelopen.'),
-      h('table', { className: 'targets' }, h('thead', {}, h('tr', {}, ...['Afstand', 'Op schema', 'Klaar voor je doel'].map((x) => h('th', {}, x)))),
-        h('tbody', {}, ...TEST_DISTANCES.filter((x) => x <= profile.distanceKm || x === km).map((x) => h('tr', {}, h('td', {}, distanceName(x)), h('td', {}, formatTime(expectedTestTime(used, { km: x, ...here }))), h('td', {}, formatTime(expectedTestTime(goal, { km: x, ...here })))))))),
-    !!latest && h('section', { className: 'card goal' }, h('h2', {}, '📋 Mijn testlopen'), ...[...tests].reverse().map((run) => {
+/** Testlopen: de volgende, welke tijd goed is en de uitslagen. */
+export function testCard(session: Session, profile: Profile, week: number, today: string): Node {
+  const tests = profile.tests ?? [], { used, goal } = trainingLevel(profile, week), km = testKm(profile);
+  const time = (level: number, x: number) => formatTime(expectedTestTime(level, { km: x, place: 'road', incline: 0 }));
+  return h('section', { className: 'card goal', id: 'koers-testloop' }, h('h2', {}, '⏱️ Testloop'),
+    h('p', {}, 'Loop een korte afstand zo snel als je kunt. De app rekent uit wat dat zegt over je doel.'),
+    nextTest(session, profile, week, km),
+    h('button', { type: 'button', className: 'plain', onclick: () => openTest(session, today, { km }) }, '＋ Testloop invoeren'),
+    h('h3', {}, 'Welke tijd is goed?'), h('p', { className: 'muted' }, 'Vandaag, buiten op een vlakke weg en voluit gelopen.'),
+    h('table', { className: 'targets' }, h('thead', {}, h('tr', {}, ...['Afstand', 'Op schema', 'Klaar voor je doel'].map((x) => h('th', {}, x)))),
+      h('tbody', {}, ...TEST_DISTANCES.filter((x) => x <= profile.distanceKm || x === km).map((x) => h('tr', {}, h('td', {}, distanceName(x)), h('td', {}, time(used, x)), h('td', {}, time(goal, x)))))),
+    !!tests.length && h('h3', {}, 'Mijn testlopen'),
+    ...[...tests].reverse().map((run) => {
       const { state, icon, title, text, race } = verdict(profile, run);
       return h('div', { className: `check${state === 'behind' || state === 'unclear' ? ' is-warn' : ''}` },
         h('strong', {}, `${distanceName(run.km)} in ${formatTime(run.seconds)}`), h('small', {}, `${formatDate(run.date)} · ${placeName(run)}${run.allOut ? '' : ' · niet voluit'}${run.use ? '' : ' · telt niet mee voor je tempo’s'}`),
         h('p', {}, `${icon} ${title}. ${text}`), h('p', {}, race), !!run.note && h('p', { className: 'muted' }, run.note),
         h('button', { type: 'button', className: 'plain', onclick: () => openTest(session, today, { run }) }, 'Aanpassen'));
-    })),
-    h('details', { className: 'card' }, h('summary', {}, 'Hoe rekent de app dit uit?'), h('ul', {}, ...[
+    }),
+    h('details', {}, h('summary', {}, 'Hoe rekent de app een testloop om?'), h('ul', {}, ...[
       'Je tijd wordt met de formules van Daniels en Gilbert omgerekend naar een conditiescore. Diezelfde score bepaalt je tempo’s.',
       'Een korte test zegt minder over een lange afstand. Daarom rekent de app 3 km (2%) en 5 km (1%) voorzichtiger door, met een ruimere marge.',
       'Een loopband op 1% kost ongeveer evenveel moeite als buiten. Meer helling is zwaarder en levert dus een betere omgerekende tijd op. Omdat loopbanden vaak afwijken, telt dat verschil voor de helft mee.',
       'Je tempo’s schuiven een deel van het verschil op: 10 km helemaal, 5 km voor driekwart, 3 km voor de helft. Op een loopband telt een test iets minder zwaar.',
-      'De marges en percentages zijn vuistregels. Hoe meer je test, hoe betrouwbaarder je tussenstand.'].map((x) => h('li', {}, x)))),
-  );
+      'De marges en percentages zijn vuistregels. Hoe meer je test, hoe betrouwbaarder de uitkomst.'].map((x) => h('li', {}, x)))));
 }
 
 /** De geplande testloop, of een voorstel om er een in te plannen. */
@@ -141,7 +131,7 @@ export function openTest(session: Session, today: string, { run: given, km = 5, 
     dialog.close();
     const after = raceTime(trainingLevel(getProfile(store.document)!, week).used, profile.distanceKm), change = Math.round(before - after);
     toast(`Testloop opgeslagen. ${Math.abs(change) < 2 ? 'Je tempo’s blijven gelijk.' : `Je schema rekent nu met ${distanceName(profile.distanceKm)} in ${minutes(after)} (was ${minutes(before)}).`}`);
-    if (training) location.hash = 'tussenstand';
+    if (training) location.hash = 'koers';
   });
   form.oninput = show;
   show();
@@ -152,7 +142,7 @@ export function openTest(session: Session, today: string, { run: given, km = 5, 
 const LEFT = 48, RIGHT = 14, TOP = 12, BOTTOM = 24, HEIGHT = 210;
 
 /** Verwachte eindtijd per week: het schema, met testlopen, en het doel. */
-function progressChart(profile: Profile, week: number): Node {
+export function progressChart(profile: Profile, week: number): Node {
   const weeks = Array.from({ length: profile.weeks }, (_, i) => i + 1), km = profile.distanceKm, goal = parseTime(profile.targetTime);
   const plan = weeks.map((w) => raceTime(trainingLevel(profile, w, []).used, km)), own = weeks.map((w) => raceTime(trainingLevel(profile, w).used, km));
   const dots = (profile.tests ?? []).map((run) => ({ run, week: weekOf(profile.startDate, run.date), ...predict(run, km) })).filter((d) => d.week >= -5 && d.week <= profile.weeks).map((d) => ({ ...d, week: Math.max(1, d.week) }));

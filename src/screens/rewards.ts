@@ -7,7 +7,7 @@ import { getRewardSettings, getTally } from '../data/read';
 import { CATEGORIES } from '../domain/categories';
 import { levelFor } from '../domain/rewards';
 
-export function rewardsScreen({ store }: Session, back: () => void): Node {
+export function rewardsScreen({ store }: Session): Node {
   const settings = getRewardSettings(store.document), score = getTally(store.document);
   const { number, level, next } = levelFor(score.xp, settings.levels);
   const share = next ? (score.xp - level.xp) / (next.xp - level.xp) : 1;
@@ -17,7 +17,6 @@ export function rewardsScreen({ store }: Session, back: () => void): Node {
   const tile = (value: number, label: string) => h('div', { className: 'tile' }, h('strong', {}, String(value)), h('small', {}, label));
 
   return h('div', {},
-    h('button', { type: 'button', className: 'back', onclick: back }, '‹ Terug naar mijn week'),
     h('section', { className: 'card level-card' },
       h('div', { className: 'level-icon' }, level.icon),
       h('div', {}, h('span', { className: 'eyebrow' }, `Level ${number}`), h('h2', {}, level.name), h('p', { className: 'muted' }, next ? `Nog ${next.xp - score.xp} XP tot ${next.icon} ${next.name}` : 'Je hebt het hoogste level bereikt!')),

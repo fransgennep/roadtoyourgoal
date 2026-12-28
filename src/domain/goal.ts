@@ -7,6 +7,8 @@ export interface GoalCheck {
   state: 'good' | 'warn';
   title: string;
   text: string;
+  /** `level` gaat over het haalbare tempo, de rest over het schema zelf. */
+  about?: 'level';
 }
 
 export interface GoalReview {
@@ -40,15 +42,15 @@ export function reviewGoal(profile: Profile, plans: WeekPlan[], week = 1): GoalR
   let level: GoalReview['level'] = null;
   if (goalType === 'time') {
     const { current, used } = trainingLevel(profile, week);
-    if (current === null) checks.push({ state: 'warn', title: 'Je huidige niveau is onbekend', text: 'Zonder recente 10 km-tijd rekent het schema alsof je je doel al kunt lopen. Je tempo’s zijn dan waarschijnlijk te snel. Vul je 10 km-tijd in.' });
+    if (current === null) checks.push({ about: 'level', state: 'warn', title: 'Je huidige niveau is onbekend', text: 'Zonder recente 10 km-tijd rekent het schema alsof je je doel al kunt lopen. Je tempo’s zijn dan waarschijnlijk te snel. Vul je 10 km-tijd in.' });
     else {
       level = { now: raceTime(used, distanceKm), end: raceTime(trainingLevel(profile, weeks).used, distanceKm), goal: parseTime(profile.targetTime) };
       const gap = level.now - level.goal, left = level.end - level.goal;
       checks.push(gap <= 0
-        ? { state: 'good', title: 'Je doel ligt binnen bereik', text: `Op basis van je 10 km-tijd kun je ${profile.targetTime} nu al lopen. Misschien mag je doel wat scherper.` }
+        ? { about: 'level', state: 'good', title: 'Je doel ligt binnen bereik', text: `Op basis van je 10 km-tijd kun je ${profile.targetTime} nu al lopen. Misschien mag je doel wat scherper.` }
         : left / level.goal < 0.01
-          ? { state: 'good', title: 'Je doel is dichtbij', text: `Het schema rekent aan het eind op een niveau van ongeveer ${formatTime(level.end)}. Op een goede dag is je doel haalbaar.` }
-          : { state: 'warn', title: 'Je doel is ambitieus voor één schema', text: `Je niveau is nu ongeveer ${formatTime(level.now)}. Bij normale vooruitgang kom je aan het eind uit op ongeveer ${formatTime(level.end)}, niet op ${profile.targetTime}. Een tussendoel of een extra trainingsblok is verstandig.` });
+          ? { about: 'level', state: 'good', title: 'Je doel is dichtbij', text: `Het schema rekent aan het eind op een niveau van ongeveer ${formatTime(level.end)}. Op een goede dag is je doel haalbaar.` }
+          : { about: 'level', state: 'warn', title: 'Je doel is ambitieus voor één schema', text: `Je niveau is nu ongeveer ${formatTime(level.now)}. Bij normale vooruitgang kom je aan het eind uit op ongeveer ${formatTime(level.end)}, niet op ${profile.targetTime}. Een tussendoel of een extra trainingsblok is verstandig.` });
     }
     if (interval && tempo) checks.push({ state: 'good', title: 'Goede mix van snelle trainingen', text: 'Je hebt elke week een intervaltraining en een tempoloop.' });
     else checks.push({ state: 'warn', title: interval ? 'Je mist een tempoloop' : tempo ? 'Je mist een intervaltraining' : 'Je mist snelle trainingen',
