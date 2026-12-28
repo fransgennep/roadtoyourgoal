@@ -160,7 +160,8 @@ function menuButton(session: Session): Node {
     const { level } = levelFor(xp, getRewardSettings(session.store.document).levels);
     const doc = session.store.document, planned = hasPlan(doc);
     const dialog = openDialog('Menu',
-      h('section', { className: 'menu-group' }, h('h3', {}, 'Mijn trainingsplan'),
+      h('section', { className: 'menu-group', ariaLabel: 'Mijn trainingsplan' },
+        h('div', { className: 'menu-parent' }, h('span', { className: 'menu-icon' }, '📋'), h('span', { className: 'menu-text' }, h('strong', {}, 'Mijn trainingsplan'))),
         item('👟', 'Mijn profiel', 'Je doel, niveau en trainingsdagen', () => openProfile(session)),
         item('💪', 'Mijn oefeningen', 'Kies wat je wel en niet wilt doen', () => { location.hash = 'oefeningen'; }),
         item('🗓️', 'Schema maken', planIsOutdated(doc) ? 'Je profiel is gewijzigd: vernieuw je schema' : planned ? 'Vernieuw je planning' : 'Je hebt nog geen schema', () => openGenerate(session))),
