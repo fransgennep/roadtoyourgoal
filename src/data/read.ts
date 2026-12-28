@@ -1,0 +1,231 @@
+import type { Adventure } from '../domain/adventures';
+import { currentWeek, slotDate } from '../domain/calendar';
+import { isCategory, isRestLabel, toCategory, type Category } from '../domain/categories';
+import { qualityWorkout, type QualityWorkout } from '../domain/pace';
+import { readProfile } from '../domain/profile';
+import { readRewardSettings, tally, type CountedTraining } from '../domain/rewards';
+import type { Feedback, Profile, QualityType, Slot, WeekPlan } from '../domain/types';
+import qualityAlternatives from '../content/quality-alternatives.json';
+import { isObject, readKey, type UserDocument } from './document';
+import { keys, oldMoveKeys } from './keys';
+
+export type Status = 'planned' | 'done' | 'skipped' | 'missed' | 'rest' | 'none';
+
+export interface PlannedTraining {
+  slot: Slot;
+  category: Category;
+  label: string;
+  /** Alleen bij interval en tempo. */
+  quality: QualityWorkout | null;
+  /** Wat er oorspronkelijk gepland stond, als de gebruiker iets anders koos. */
+  replaces: string | null;
+  /** Dag (0 = maandag) waarop de training nu staat. */
+  shownOn: number;
+  status: Status;
+}
+
+export interface ExtraTraining {
+  name: string;
+  note: string;
+  category: Category | null;
+  completed: boolean;
+}
+
+export interface DayView {
+  day: number;
+  date: string;
+  /** Dag vóór de startdatum. */
+  beforeStart: boolean;
+  trainings: PlannedTraining[];
+  extras: ExtraTraining[];
+  status: Status;
+}
+
+export const QUALITY_TYPE: Partial<Record<Category, QualityType>> = { interval: 'interval', tempoloop: 'tempo' };
+
+export const getProfile = (doc: UserDocument) => readProfile(doc.profile);
+
+export function storedWeek(doc: UserDocument, week: number): WeekPlan {
+  const weeks = doc.trainingPlan?.frozenWeeks;
+  const stored = isObject(weeks) ? weeks[week] : null;
+  return Array.from({ length: 7 }, (_, d) => {
+    const day = Array.isArray(stored) ? stored[d] : null;
+    return Array.isArray(day) ? day.map(String) : [];
+  });
+}
+
+/** De trainingssoorten van een week. v2 bewaart ze bij het schema; bij oudere schema's gelden de dagen uit het profiel. */
+export function storedCategories(doc: UserDocument, profile: Profile, week: number): Category[] {
+  const saved = doc.trainingPlan?.weekCategories;
+  // Alleen geldig bij het schema waarvoor ze zijn vastgelegd; de oude app kan intussen een nieuw schema maken.
+  const weeks = isObject(saved) && saved.generatedAt === doc.trainingPlan?.generatedAt ? saved.weeks : null;
+  const stored = isObject(weeks) ? weeks[week] : null;
+  return Array.isArray(stored) && stored.length === 7 && stored.every(isCategory) ? stored : profile.schedule;
+}
+
+export const isCompleted = (doc: UserDocument, slot: Slot) => readKey(doc, keys.completed(slot)) === true;
+export const isSkipped = (doc: UserDocument, slot: Slot) => readKey(doc, keys.skipped(slot)) === true;
+
+function toFeedback(raw: unknown): Feedback | null {
+  if (!isObject(raw) || raw.saved !== true || !['green', 'orange', 'red'].includes(raw.rating as string)) return null;
+  const interval = raw.runType ? raw.runType === 'interval' : raw.zone === 'I' || raw.zone === 'R';
+  return { rating: raw.rating as Feedback['rating'], savedAt: String(raw.savedAt ?? ''), runType: interval ? 'interval' : 'tempo' };
+}
+
+export const getFeedback = (doc: UserDocument, slot: Slot) => toFeedback(readKey(doc, keys.feedback(slot)));
+
+export const allFeedback = (doc: UserDocument): Feedback[] =>
+  Object.keys(doc.results)
+    .filter((key) => key.startsWith('tempo-feedback-'))
+    .map((key) => toFeedback(readKey(doc, key)))
+    .filter((f) => f !== null);
+
+export function getMove(doc: UserDocument, slot: Slot): number | null {
+  for (const key of [keys.move(slot), ...oldMoveKeys(slot)]) {
+    const raw = readKey(doc, key);
+    const target = isObject(raw) ? raw.target : null;
+    if (typeof target === 'number' && Number.isInteger(target) && target >= 0 && target <= 6 && target !== slot.day) return target;
+  }
+  return null;
+}
+
+export function getExtras(doc: UserDocument, date: string): ExtraTraining[] {
+  const raw = readKey(doc, keys.extras(date));
+  if (!Array.isArray(raw)) return [];
+  return raw.map((x) => {
+    const item = isObject(x) ? x : {};
+    return {
+      name: String(item.name ?? 'Training'),
+      note: String(item.note ?? ''),
+      category: toCategory(item.libraryType ?? item.category ?? item.name),
+      completed: item.completed === true,
+    };
+  });
+}
+
+function plannedTraining(doc: UserDocument, profile: Profile, slot: Slot, storedLabel: string, category: Category, today: string, feedback: Feedback[]): PlannedTraining {
+  let label = storedLabel, shownCategory = category, replaces: string | null = null;
+  let quality: QualityWorkout | null = null;
+
+  const type = QUALITY_TYPE[category];
+  if (type) {
+    const choice = readKey(doc, keys.runAlternative(slot));
+    const alternative = isObject(choice) && choice.accepted === true ? qualityAlternatives[Number(choice.idx)] : undefined;
+    const original = qualityWorkout(profile, slot.week, type, feedback);
+    quality = alternative ? qualityWorkout(profile, slot.week, type, feedback, alternative.name) : original;
+    label = quality.title;
+    if (alternative) replaces = original.title;
+  }
+
+  const swap = readKey(doc, keys.swap(slot));
+  if (isObject(swap) && swap.label) {
+    replaces = replaces ?? label;
+    label = String(swap.label);
+    shownCategory = toCategory(swap.type) ?? category;
+    const swapType = QUALITY_TYPE[shownCategory];
+    quality = swapType ? qualityWorkout(profile, slot.week, swapType, feedback, label) : null;
+  }
+
+  const shownOn = getMove(doc, slot) ?? slot.day;
+  const status: Status =
+    isCompleted(doc, slot) || getFeedback(doc, slot) ? 'done'
+    : isSkipped(doc, slot) ? 'skipped'
+    : slotDate(profile.startDate, { week: slot.week, day: shownOn }) < today ? 'missed'
+    : 'planned';
+  return { slot, category: shownCategory, label, quality, replaces, shownOn, status };
+}
+
+/** Alle geplande trainingen van een week, op hun oorspronkelijke dag. Rustdagen zitten er niet in. */
+function weekTrainings(doc: UserDocument, profile: Profile, week: number, today: string, feedback: Feedback[]): PlannedTraining[] {
+  const categories = storedCategories(doc, profile, week);
+  return storedWeek(doc, week).flatMap((labels, day) => {
+    const label = labels[0];
+    if (!label?.trim() || isRestLabel(label)) return [];
+    const category = categories[day]!;
+    // Label en profiel spreken elkaar tegen na een profielwijziging zonder nieuw schema: volg dan het schema.
+    return [plannedTraining(doc, profile, { week, day }, label, category === 'rust' ? guessCategory(label) : category, today, feedback)];
+  });
+}
+
+function guessCategory(label: string): Category {
+  const text = label.toLowerCase();
+  if (/run-walk|\bkm\b.*rustig/.test(text)) return 'duurloop';
+  if (/wandel/.test(text)) return 'wandelen';
+  if (/fiets/.test(text)) return 'fietsen';
+  if (/plyometr/.test(text)) return 'plyometrisch';
+  if (/video/.test(text)) return 'thuisvideo';
+  if (/kracht/.test(text)) return 'kracht';
+  return /× 5 min/.test(text) ? 'tempoloop' : 'interval';
+}
+
+/** De week zoals de gebruiker die ziet: met verplaatsingen, vervangingen en extra trainingen. */
+export function getWeek(doc: UserDocument, week: number, today: string): DayView[] {
+  const profile = getProfile(doc);
+  if (!profile) return [];
+  const planned = weekTrainings(doc, profile, week, today, allFeedback(doc));
+  return Array.from({ length: 7 }, (_, day) => {
+    const date = slotDate(profile.startDate, { week, day });
+    const trainings = planned.filter((t) => t.shownOn === day);
+    const extras = getExtras(doc, date);
+    const beforeStart = date < profile.startDate;
+    return { day, date, beforeStart, trainings, extras, status: dayStatus(trainings, extras, date, today, beforeStart) };
+  });
+}
+
+/** Een afgeronde extra training telt niet als vervanging van de geplande training. */
+function dayStatus(trainings: PlannedTraining[], extras: ExtraTraining[], date: string, today: string, beforeStart: boolean): Status {
+  if (trainings.length) {
+    for (const status of ['missed', 'planned', 'skipped'] as const) if (trainings.some((t) => t.status === status)) return status;
+    return 'done';
+  }
+  if (extras.length) return extras.some((x) => x.completed) ? 'done' : date < today ? 'missed' : 'planned';
+  return beforeStart ? 'none' : 'rest';
+}
+
+export function getTally(doc: UserDocument) {
+  const profile = getProfile(doc);
+  const counted: CountedTraining[] = [];
+  for (let week = 1; profile && week <= profile.weeks; week++) {
+    const categories = storedCategories(doc, profile, week);
+    for (const t of weekTrainings(doc, profile, week, '', [])) {
+      // XP hoort bij de geplande training, ook als de gebruiker een andere soort koos.
+      const planned = categories[t.slot.day]!;
+      counted.push({ week, category: planned === 'rust' ? t.category : planned, done: t.status === 'done' });
+    }
+  }
+  return tally(counted, getRewardSettings(doc));
+}
+
+export const getRewardSettings = (doc: UserDocument) => readRewardSettings(readKey(doc, keys.rewardSettings));
+
+export function getAdventure(doc: UserDocument): Adventure {
+  const raw = readKey(doc, keys.adventure);
+  if (!isObject(raw)) return { enabled: true, startedAt: '', entries: {} };
+  return { enabled: raw.enabled !== false, startedAt: String(raw.startedAt ?? ''), entries: isObject(raw.entries) ? (raw.entries as Adventure['entries']) : {} };
+}
+
+export const getWeight = (doc: UserDocument, date: string): number | null => {
+  const all = readKey(doc, keys.healthcheck);
+  const entry = isObject(all) ? all[date] : null;
+  return isObject(entry) && typeof entry.weight === 'number' ? entry.weight : null;
+};
+
+/** Korte samenvatting van de coach: hoe ging het, en wat is de volgende training? */
+export function getCoachFacts(doc: UserDocument, today: string) {
+  const profile = getProfile(doc);
+  if (!profile) return null;
+  const trainings = Array.from({ length: profile.weeks }, (_, i) => getWeek(doc, i + 1, today)).flat()
+    .flatMap((day) => day.trainings.map((training) => ({ date: day.date, training })));
+  const recent = trainings.filter((x) => x.date <= today && (x.date < today || x.training.status === 'done')).slice(-4).reverse();
+  return {
+    recent: recent.length,
+    recentDone: recent.filter((x) => x.training.status === 'done').length,
+    lastRating: recent.map((x) => getFeedback(doc, x.training.slot)?.rating).find(Boolean) ?? null,
+    next: trainings.find((x) => x.date >= today && x.training.status === 'planned') ?? null,
+  };
+}
+
+export const getCurrentWeek = (doc: UserDocument, today: string) => {
+  const profile = getProfile(doc);
+  return profile ? currentWeek(profile.startDate, profile.weeks, today) : 1;
+};

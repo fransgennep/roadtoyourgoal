@@ -1,0 +1,64 @@
+import type { Profile } from './types';
+
+export type RaceDistance = 5 | 10 | 21.1 | 42.2;
+
+interface RaceProgram {
+  weeks: number;
+  targetTimes: string[];
+  interval: string[];
+  tempo: string[];
+}
+
+/** Programma's voor "Sneller worden": per doelafstand het aantal weken, de doeltijden en de trainingen per week. */
+export const RACE_PROGRAMS: Record<RaceDistance, RaceProgram> = {
+  5: {
+    weeks: 8,
+    targetTimes: ['15:00', '16:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00', '23:00', '24:00', '25:00', '27:30', '30:00', '32:30', '35:00', '40:00'],
+    interval: ['8 x 400 m', '10 x 400 m', '6 x 600 m', '5 x 800 m', '5 x 1 km', '6 x 800 m', '4 x 1 km', '4 x 400 m'],
+    tempo: ['3 x 6 min', '20 min tempo', '2 x 10 min', '22 min tempo', '3 x 8 min', '25 min tempo', '15 min tempo', '10 min licht tempo'],
+  },
+  10: {
+    weeks: 10,
+    targetTimes: ['30:00', '32:30', '35:00', '37:30', '40:00', '42:30', '45:00', '47:30', '50:00', '52:30', '55:00', '57:30', '60:00', '65:00', '70:00', '75:00', '80:00'],
+    interval: ['5 x 1 km', '10 x 2 min', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '3 x 2 km', '5 x 1 km', '4 x 1,5 km', '3 x 2 km', '4 x 800 m'],
+    tempo: ['20 min tempo', '25 min tempo', '3 x 8 min', '25 min tempo', '2 x 15 min', '30 min tempo', '3 x 10 min', '5 km tempo', '20 min tempo', '12 min licht tempo'],
+  },
+  21.1: {
+    weeks: 12,
+    targetTimes: ['1:10:00', '1:15:00', '1:20:00', '1:25:00', '1:30:00', '1:35:00', '1:40:00', '1:45:00', '1:50:00', '1:55:00', '2:00:00', '2:10:00', '2:20:00', '2:30:00', '2:45:00', '3:00:00'],
+    interval: ['6 x 800 m', '5 x 1 km', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '4 x 1,5 km', '3 x 2 km', '5 x 1 km', '4 x 2 km', '3 x 3 km', '4 x 1 km', '3 x 800 m'],
+    tempo: ['3 x 8 min', '25 min tempo', '3 x 10 min', '30 min tempo', '2 x 15 min', '3 x 12 min', '35 min tempo', '2 x 20 min', '8 km HM-tempo', '10 km HM-tempo', '25 min tempo', '12 min licht tempo'],
+  },
+  42.2: {
+    weeks: 12,
+    targetTimes: ['2:20:00', '2:30:00', '2:45:00', '3:00:00', '3:15:00', '3:30:00', '3:45:00', '4:00:00', '4:15:00', '4:30:00', '4:45:00', '5:00:00', '5:15:00', '5:30:00', '5:45:00', '6:00:00'],
+    interval: ['6 x 800 m', '5 x 1 km', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '4 x 1,5 km', '3 x 2 km', '5 x 1 km', '4 x 2 km', '3 x 3 km', '4 x 1 km', '3 x 800 m'],
+    tempo: ['3 x 10 min', '30 min tempo', '2 x 20 min', '40 min progressief', '3 x 15 min', '10 km M-tempo', '2 x 6 km M-tempo', '12 km M-tempo', '14 km M-tempo', '16 km M-tempo', '8 km M-tempo', '15 min licht tempo'],
+  },
+};
+
+export const isRaceDistance = (km: number): km is RaceDistance => Object.hasOwn(RACE_PROGRAMS, km);
+
+/** Trainingen zonder tijdsdoel. De lijst wordt over het aantal weken verdeeld. */
+const GENERAL_WORKOUTS = {
+  fiveK: ['10 × 1 min', '8 × 400 m', '5 × 3 min', '3 × 6 min', '6 × 600 m', '5 × 1 km', '3 × 8 min', '12 × 400 m', '6 × 800 m', '5 × 1 km', '3 × 1 km', '6 × 400 m'],
+  tenK: ['6 × 3 min', '5 × 1 km', '4 × 5 min', '6 × 600 m', '3 × 8 min', '6 × 1 km', '4 × 6 min', '12 × 400 m', '3 × 2 km', '5 × 1200 m', '6 × 1 km', '5 × 800 m'],
+  half: ['4 × 5 min', '5 × 1 km', '3 × 8 min', '6 × 600 m', '4 × 8 min', '3 × 2 km', '5 × 6 min', '10 × 400 m', '3 × 10 min', '2 × 15 min', '4 × 1 km', '3 × 5 min'],
+  marathon: ['3 × 8 min', '5 × 1 km', '2 × 15 min', '6 × 600 m', '3 × 12 min', '4 × 2 km', '2 × 20 min', '8 × 400 m', '3 × 3 km', '2 × 5 km', '3 × 8 min', '4 × 5 min'],
+  trail: ['8 × 2 min heuvelop', '6 × 4 min heuvelop', '5 × 5 min heuvelop', '6 × 2 min heuvelop', '4 × 8 min heuvelop', '3 × 12 min heuvelop', '6 × 5 min heuvelop', '8 × 90 sec heuvelop', '4 × 10 min heuvelop', '3 × 15 min heuvelop', '4 × 6 min heuvelop', '6 × 2 min heuvelop'],
+  fitness: ['8 × 1 min', '6 × 2 min', '4 × 4 min', '6 × 1 min', '5 × 4 min', '4 × 5 min', '3 × 8 min', '8 × 1 min', '5 × 5 min', '4 × 6 min', '3 × 8 min', '6 × 2 min'],
+};
+
+export function generalWorkout(profile: Profile, week: number): string {
+  const { goalType, terrain, distanceKm: km } = profile;
+  const key =
+    goalType === 'fitness' ? 'fitness'
+    : terrain === 'trail' && km >= 42 ? 'trail'
+    : km >= 40 ? 'marathon'
+    : km >= 18 ? 'half'
+    : km >= 8 ? 'tenK'
+    : 'fiveK';
+  const list = GENERAL_WORKOUTS[key];
+  const index = Math.floor(((week - 1) * list.length) / profile.weeks);
+  return list[Math.max(0, Math.min(list.length - 1, index))]!;
+}

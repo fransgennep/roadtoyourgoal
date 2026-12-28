@@ -1,1 +1,22 @@
-{"name":"road-to-your-goal","private":true,"version":"1.0.0","scripts":{"test":"playwright test","test:mobile":"playwright test --project=pixel-393 --project=mobile-360 --project=mobile-412 --project=iphone-390"},"devDependencies":{"@playwright/test":"^1.49.0","http-server":"^14.1.1"}}
+{
+  "name": "road-to-your-goal",
+  "private": true,
+  "version": "2.0.0-alpha.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

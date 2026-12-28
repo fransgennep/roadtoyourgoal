@@ -1,0 +1,542 @@
+[
+ {
+  "title": "10 × 1 min",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-0",
+  "repeats": 10,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "8 × 400 m",
+  "type": "interval",
+  "zone": "R",
+  "id": "legacy-1",
+  "repeats": 8,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "5 × 3 min",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-2",
+  "repeats": 5,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 6 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-3",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 600 m",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-4",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "5 × 1 km",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-5",
+  "repeats": 5,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 8 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-6",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "12 × 400 m",
+  "type": "interval",
+  "zone": "R",
+  "id": "legacy-7",
+  "repeats": 12,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 800 m",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-8",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 1 km",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-9",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 400 m",
+  "type": "interval",
+  "zone": "R",
+  "id": "legacy-10",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 3 min",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-11",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 5 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-12",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 1 km",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-13",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 6 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-14",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 2 km",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-15",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "5 × 1200 m",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-16",
+  "repeats": 5,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "5 × 800 m",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-17",
+  "repeats": 5,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 8 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-18",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "5 × 6 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-19",
+  "repeats": 5,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "10 × 400 m",
+  "type": "interval",
+  "zone": "R",
+  "id": "legacy-20",
+  "repeats": 10,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 10 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-21",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "2 × 15 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-22",
+  "repeats": 2,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 1 km",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-23",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 5 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-24",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 12 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-25",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 2 km",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-26",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "2 × 20 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-27",
+  "repeats": 2,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 3 km",
+  "type": "tempo",
+  "zone": "M",
+  "id": "legacy-28",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "2 × 5 km",
+  "type": "tempo",
+  "zone": "M",
+  "id": "legacy-29",
+  "repeats": 2,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "8 × 2 min heuvelop",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-30",
+  "repeats": 8,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 4 min heuvelop",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-31",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "5 × 5 min heuvelop",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-32",
+  "repeats": 5,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 2 min heuvelop",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-33",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 8 min heuvelop",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-34",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 12 min heuvelop",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-35",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 5 min heuvelop",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-36",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "8 × 90 sec heuvelop",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-37",
+  "repeats": 1,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 10 min heuvelop",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-38",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "3 × 15 min heuvelop",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-39",
+  "repeats": 3,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 6 min heuvelop",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-40",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "8 × 1 min",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-41",
+  "repeats": 8,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 2 min",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-42",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "4 × 4 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-43",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "6 × 1 min",
+  "type": "interval",
+  "zone": "I",
+  "id": "legacy-44",
+  "repeats": 6,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "5 × 4 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-45",
+  "repeats": 5,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "5 × 5 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "legacy-46",
+  "repeats": 5,
+  "minutes": 4,
+  "recovery": 2,
+  "for_alternatives": true
+ },
+ {
+  "title": "30 minuten rustige duurloop",
+  "type": "duurloop",
+  "zone": "E",
+  "id": "legacy-47",
+  "repeats": 1,
+  "minutes": 45,
+  "recovery": 0,
+  "for_alternatives": true
+ },
+ {
+  "title": "45 minuten rustige duurloop",
+  "type": "duurloop",
+  "zone": "E",
+  "id": "legacy-48",
+  "repeats": 1,
+  "minutes": 45,
+  "recovery": 0,
+  "for_alternatives": true
+ },
+ {
+  "title": "60 minuten rustige duurloop",
+  "type": "duurloop",
+  "zone": "E",
+  "id": "legacy-49",
+  "repeats": 1,
+  "minutes": 45,
+  "recovery": 0,
+  "for_alternatives": true
+ },
+ {
+  "title": "75 minuten rustige duurloop",
+  "type": "duurloop",
+  "zone": "E",
+  "id": "legacy-50",
+  "repeats": 1,
+  "minutes": 45,
+  "recovery": 0,
+  "for_alternatives": true
+ },
+ {
+  "title": "90 minuten rustige duurloop",
+  "type": "duurloop",
+  "zone": "E",
+  "id": "legacy-51",
+  "repeats": 1,
+  "minutes": 45,
+  "recovery": 0,
+  "for_alternatives": true
+ },
+ {
+  "title": "105 minuten rustige duurloop",
+  "type": "duurloop",
+  "zone": "E",
+  "id": "legacy-52",
+  "repeats": 1,
+  "minutes": 45,
+  "recovery": 0,
+  "for_alternatives": true
+ },
+ {
+  "title": "120 minuten rustige duurloop",
+  "type": "duurloop",
+  "zone": "E",
+  "id": "legacy-53",
+  "repeats": 1,
+  "minutes": 45,
+  "recovery": 0,
+  "for_alternatives": true
+ }
+]

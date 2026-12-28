@@ -1,0 +1,43 @@
+# Overzetten
+
+## Klaar
+
+- [x] Basis: TypeScript, Vite, tests en automatische controle op GitHub
+- [x] Rekenregels: schema, tempo, evaluaties, XP en levels, Adventures, hartslagzones, oefeningen kiezen
+- [x] Opslag: bestaande gegevens lezen, alle wijzigingen als actie, synchroniseren, werken zonder verbinding
+- [x] Tijdelijk controlescherm (alleen kijken)
+
+## Nog te doen
+
+- [ ] Inloggen, registreren, wachtwoord herstellen, account verwijderen
+- [ ] Profiel en schema maken, inclusief hartslaginstellingen
+- [ ] Vandaag en week
+- [ ] Training: afronden, evalueren, verplaatsen, vervangen, overslaan, extra training, krachtregistratie
+- [ ] Beloningen, Adventures en healthcheck (gewicht)
+- [ ] Meetmomenten, coach en uitleg
+- [ ] Bibliotheek: eigen oefeningen, looptrainingen en video's; beheer van verplichte trainingen
+- [ ] Garmin bij een training: ophalen, koppelen, splits, route, grafieken en beoordeling
+- [ ] Welkomstscherm
+- [ ] Afbeeldingen, verkleind overzetten vanuit de oude branch
+- [ ] Installeren als app en offline openen
+- [ ] Databasestructuur, toegangsregels en Garmin-functies in deze repository opnemen
+- [ ] Publiceren op GitHub Pages
+
+## Vervalt
+
+- Garmin in het profiel. Ook het tempo-advies op basis van Garmin vervalt; dat kreeg in de oude app al geen gegevens meer. Garmin bij een training blijft.
+- Voeding: snoep- en alcoholvragen, het bijbehorende logboek en de punten. Opgeslagen voedingsgegevens blijven in de database staan, maar tellen niet meer mee voor XP.
+
+## Bewust anders dan de oude app
+
+| Oude app | v2 |
+| --- | --- |
+| Schema maken loopt vast (`previous is not defined`); bij "hele schema" is de voortgang dan al gewist | Eerst het hele schema berekenen, dan pas wijzigen |
+| Coach en verplichte trainingen werken niet door ontbrekende code (`goal`, `loadRequirements`) | Rekenregels hersteld, scherm volgt |
+| Evaluaties werden in het weekoverzicht dubbel verrekend in het tempo | Eén berekening, overal hetzelfde tempo |
+| Een week loopt voor de voortgang vanaf de startdatum, in het schema vanaf maandag | Altijd maandag tot en met zondag |
+| Krachtregistraties en andere oefenkeuzes blijven op één apparaat | Worden gesynchroniseerd |
+| "Hele schema opnieuw" wist ook instellingen | Alleen voortgang wordt gewist |
+| Tijden op andere afstanden uit oude profielen tellen onzichtbaar mee | Alleen de 10 km-tijd uit het profiel telt |
+
+Zonder tijdsdoel zijn de interval- en tempotraining in één week gelijk aan elkaar. Dat is in de oude app ook zo en nog niet aangepast.

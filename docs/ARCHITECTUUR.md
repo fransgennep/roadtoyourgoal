@@ -1,0 +1,46 @@
+# Architectuur
+
+```
+src/
+  content/   Oefeningen en trainingen als gegevens (JSON)
+  domain/    Rekenregels. Geen scherm, geen opslag, geen huidige datum
+  data/      Bewaren, lezen, wijzigen en synchroniseren
+  app/       Opstarten en schermen
+  styles/    Kleuren en opmaak
+tests/       Tests, met uitkomsten van de oude app in fixtures/
+```
+
+`app` gebruikt `data` en `domain`, `data` gebruikt `domain`, en `domain` gebruikt alleen `content`. Nooit andersom.
+
+## Zo loopt een wijziging
+
+1. Een scherm roept `store.update(doc => actie(doc, …))` aan.
+2. De actie in `data/actions.ts` controleert de invoer en geeft een nieuw document terug.
+3. De store bewaart het direct in de browser en kort daarna in Supabase.
+4. Schermen die met `store.subscribe` luisteren, tekenen zichzelf opnieuw.
+
+## Waar pas ik iets aan?
+
+| Ik wil… | Bestand |
+| --- | --- |
+| een oefening toevoegen | `content/exercises.json` |
+| een intervaltraining of doeltijd wijzigen | `domain/workouts.ts` |
+| de tempoberekening aanpassen | `domain/pace.ts` |
+| de opbouw van het schema aanpassen | `domain/plan.ts` |
+| punten of levels aanpassen | `domain/rewards.ts` |
+| iets nieuws bewaren | `data/keys.ts`, `data/read.ts` en `data/actions.ts` |
+
+## Afspraken
+
+- **Los de oorzaak op.** Geen script of stylesheet dat achteraf corrigeert wat een ander onderdeel maakt.
+- **Eén plek per regel.** Het tempo komt altijd uit `qualityWorkout`, de status van een training altijd uit `getWeek`.
+- **Opslagsleutels staan alleen in `data/keys.ts`.**
+- **Een schema wordt eerst helemaal berekend.** Pas daarna verandert er iets aan de gegevens.
+- **Elke gerepareerde fout krijgt een test.**
+- **Wat niet meer gebruikt wordt, gaat weg.** Git bewaart de geschiedenis.
+
+## Gegevens
+
+Per gebruiker is er één document in `app_state` (`state_key = main-v2`), in dezelfde vorm als de oude app. v2 laat velden die het niet kent staan.
+
+Bij het opslaan haalt v2 eerst de laatste versie op en voegt wijzigingen per onderdeel samen. Zo overschrijven telefoon en laptop elkaar niet. De oude app doet dit niet: gebruik beide versies dus niet tegelijk om gegevens in te voeren.

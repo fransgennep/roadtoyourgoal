@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import * as actions from '../src/data/actions';
+import { emptyDocument, parseDocument, readKey, type UserDocument } from '../src/data/document';
+import { keys } from '../src/data/keys';
+import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getTally, getWeek, getWeight, isCompleted } from '../src/data/read';
+import { readProfile } from '../src/domain/profile';
+import legacy from './fixtures/legacy-results.json';
+
+const NOW = '2026-12-01T10:00:00.000Z', TODAY = '2026-12-07';
+const slot = { week: 2, day: 1 };
+const profile = readProfile(legacy.plans.time10.profile)!;
+const planned = (): UserDocument => actions.generatePlan(actions.saveProfile(emptyDocument(), profile), 'all', TODAY, NOW);
+const day = (doc: UserDocument, d: number, week = 2) => getWeek(doc, week, TODAY)[d]!;
+
+it('een nieuw schema heeft alle weken', () => {
+  expect(getTally(planned())).toMatchObject({ xp: 0, done: 0, total: 58 });
+});
+
+describe('afronden', () => {
+  it('vraagt een afstand en telt die bij Adventures op', () => {
+    expect(() => actions.completeTraining(planned(), slot, 'duurloop', '', NOW)).toThrow('geldige afstand');
+    const doc = actions.completeTraining(planned(), slot, 'duurloop', '8,5', NOW);
+    expect(day(doc, 1).status).toBe('done');
+    expect(Object.values(getAdventure(doc).entries).map((e) => e.km)).toEqual([8.5]);
+    const undone = actions.reopenTraining(doc, slot, NOW);
+    expect(day(undone, 1).status).toBe('planned');
+    expect(getAdventure(undone).entries).toEqual({});
+  });
+
+  it('vraagt geen afstand bij kracht, of als Adventures uit staat', () => {
+    expect(isCompleted(actions.completeTraining(planned(), { week: 2, day: 0 }, 'kracht', undefined, NOW), { week: 2, day: 0 })).toBe(true);
+    const off = actions.setAdventureEnabled(planned(), false, NOW);
+    expect(isCompleted(actions.completeTraining(off, slot, 'duurloop', undefined, NOW), slot)).toBe(true);
+  });
+});
+
+it('overslaan kan niet na afronden', () => {
+  const doc = actions.completeTraining(planned(), slot, 'duurloop', 8, NOW);
+  expect(() => actions.skipTraining(doc, slot, true)).toThrow('voltooiing');
+  expect(day(actions.skipTraining(planned(), slot, true), 1).status).toBe('skipped');
+});
+
+it('dezelfde beoordeling nogmaals kiezen maakt alles ongedaan', () => {
+  const s = { week: 2, day: 3 };
+  const rated = actions.rateTraining(planned(), s, 'interval', 'red', '4:20', NOW);
+  expect(day(rated, 3).status).toBe('done');
+  expect(day(actions.rateTraining(rated, s, 'interval', 'red', '', NOW), 3).status).toBe('planned');
+  expect(() => actions.rateTraining(planned(), s, 'interval', 'red', 'snel', NOW)).toThrow('m:ss');
+});
+
+describe('verplaatsen', () => {
+  it('toont de training op de nieuwe dag en telt hem één keer', () => {
+    const doc = actions.moveTraining(planned(), slot, 2, TODAY, NOW);
+    expect(day(doc, 1).trainings).toEqual([]);
+    expect(day(doc, 2).trainings[0]!.slot).toEqual(slot);
+    expect(getTally(doc).total).toBe(58);
+    expect(getMove(actions.moveTraining(doc, slot, null, TODAY, NOW), slot)).toBeNull();
+  });
+  it('kan niet naar een dag die voorbij is', () => {
+    expect(() => actions.moveTraining(planned(), slot, 0, '2026-12-08', NOW)).toThrow('latere dag');
+  });
+  it('leest ook verplaatsingen van de oude app en ruimt ze op', () => {
+    const doc = planned();
+    const old = { ...doc, preferences: { ...doc.preferences, 'replan-2-3': '{"target":4}' } };
+    expect(getMove(old, { week: 2, day: 3 })).toBe(4);
+    expect(getMove(actions.moveTraining(old, { week: 2, day: 3 }, null, TODAY, NOW), { week: 2, day: 3 })).toBeNull();
+  });
+});
+
+it('vervangen bewaart wat er oorspronkelijk stond', () => {
+  const doc = actions.swapTraining(planned(), { week: 2, day: 3 }, { type: 'wandelen', label: '30 min wandelen' }, NOW);
+  expect(day(doc, 3).trainings[0]).toMatchObject({ label: '30 min wandelen', category: 'wandelen', replaces: '10 x 2 min', quality: null });
+  const alternative = actions.chooseQualityAlternative(planned(), { week: 2, day: 3 }, 1);
+  expect(day(alternative, 3).trainings[0]!.label).toBe('12 × 400 meter');
+});
+
+it('verwijderen van een extra training houdt de andere afstanden bij de juiste training', () => {
+  const date = '2026-12-09';
+  let doc = planned();
+  for (const name of ['A', 'B', 'C']) doc = actions.addExtra(doc, date, { name, libraryType: 'wandelen' });
+  doc = actions.completeExtra(doc, date, 0, 'wandelen', true, 1, NOW);
+  doc = actions.completeExtra(doc, date, 2, 'wandelen', true, 3, NOW);
+  doc = actions.removeExtra(doc, date, 1);
+  expect(getExtras(doc, date).map((x) => [x.name, x.completed])).toEqual([['A', true], ['C', true]]);
+  expect(Object.entries(getAdventure(doc).entries).map(([k, e]) => [k, e.km])).toEqual([[`extra-${date}-0`, 1], [`extra-${date}-1`, 3]]);
+});
+
+describe('schema opnieuw maken', () => {
+  const withProgress = () => actions.saveWeight(actions.completeTraining(planned(), { week: 1, day: 3 }, 'interval', 6, NOW), '2026-12-03', 80, NOW);
+  const later = '2026-12-08T10:00:00.000Z';
+
+  it('"future" behoudt voortgang, eerdere weken en hun trainingssoort', () => {
+    const doc = withProgress();
+    const changed = actions.saveProfile(doc, { ...profile, schedule: ['rust', 'duurloop', 'rust', 'kracht', 'rust', 'tempoloop', 'rust'] });
+    const next = actions.generatePlan(changed, 'future', TODAY, later);
+    expect(getWeek(next, 1, TODAY)).toEqual(getWeek(doc, 1, TODAY));
+    expect(day(next, 3).trainings[0]!.category).toBe('kracht');
+    expect(getTally(next).xp).toBe(getTally(doc).xp);
+  });
+
+  it('"all" wist voortgang maar niet het profiel en de instellingen', () => {
+    const doc = withProgress();
+    const settings = { ...doc, preferences: { ...doc.preferences, [keys.rewardSettings]: '{"x":1}', [keys.showTests]: 'true' } };
+    const next = actions.generatePlan(settings, 'all', TODAY, later);
+    expect(getTally(next)).toMatchObject({ xp: 0, done: 0, total: 58 });
+    expect(getWeight(next, '2026-12-03')).toBeNull();
+    expect(getAdventure(next).entries).toEqual({});
+    expect(readKey(next, keys.showTests)).toBe(true);
+    expect(getProfile(next)).toEqual(profile);
+  });
+
+  it('wist niets als het profiel niet klopt', () => {
+    const doc = withProgress();
+    const broken = { ...doc, profile: { ...doc.profile, targetTime: '1:23' } };
+    const before = JSON.stringify(broken);
+    expect(() => actions.generatePlan(broken, 'all', TODAY, later)).toThrow('doeltijd');
+    expect(JSON.stringify(broken)).toBe(before);
+  });
+});
+
+it('verplichte trainingen worden gecontroleerd', () => {
+  expect(() => actions.saveProfile(emptyDocument(), profile, ['fietsen'])).toThrow('fietsen');
+});
+
+it('de coach kijkt naar de laatste vier trainingen en de eerstvolgende', () => {
+  const facts = getCoachFacts(parseDocument(legacy.progress.doc), '2026-12-10')!;
+  expect(facts).toMatchObject({ recent: 4, recentDone: 3 });
+  expect(facts.next!.date).toBe('2026-12-11');
+});
