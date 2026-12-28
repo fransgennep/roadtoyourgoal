@@ -1,4 +1,5 @@
 import { createClient, type User } from '@supabase/supabase-js';
+import { clearLegacyCopies, deleteAccount } from '../data/account';
 import { LocalCache } from '../data/cache';
 import { supabaseCloud } from '../data/cloud';
 import { Garmin } from '../data/garmin';
@@ -12,6 +13,7 @@ import type { Profile, Slot } from '../domain/types';
 import { goalScreen } from '../screens/goal';
 import { showIntro } from '../screens/intro/intro';
 import { authScreen, newPasswordForm } from '../screens/account/auth';
+import { openDeleteAccount } from '../screens/account/delete';
 import { libraryScreen } from '../screens/library';
 import { openGenerate, openPlan } from '../screens/plan';
 import { openProfile } from '../screens/profile';
@@ -48,6 +50,17 @@ async function start(user: User) {
     history.replaceState(null, '', location.pathname);
     showLogin();
   };
+  const removeAccount = async () => {
+    // Eerst openstaande wijzigingen afhandelen, zodat er na het verwijderen niets meer wordt verstuurd.
+    await store.flush().catch(() => {});
+    await deleteAccount(client);
+    stop.abort();
+    store.close();
+    clearLegacyCopies(localStorage, user.id);
+    await client.auth.signOut({ scope: 'local' }).catch(() => {});
+    history.replaceState(null, '', location.pathname);
+    showLogin('Je account en al je gegevens zijn verwijderd.');
+  };
   const stop = new AbortController();
 
   try {
@@ -74,7 +87,7 @@ async function start(user: User) {
     if (profile && (profile.startDate !== startDate || week > profile.weeks)) week = getCurrentWeek(store.document, today());
     startDate = profile?.startDate;
     const slot = openedDay();
-    const head = header(session, profile, signOut);
+    const head = header(session, profile, signOut, removeAccount);
     const toWeek = () => { location.hash = ''; };
     if (profile && location.hash === '#prestaties') show(head, rewardsScreen(session, toWeek));
     else if (profile && location.hash === '#oefeningen') show(head, libraryScreen(session, toWeek, render));
@@ -104,13 +117,15 @@ async function start(user: User) {
   window.addEventListener('online', sync, { signal: stop.signal });
 }
 
-function header(session: Session, profile: Profile | null, signOut: () => Promise<void>): Node {
+function header(session: Session, profile: Profile | null, signOut: () => Promise<void>, removeAccount: () => Promise<void>): Node {
   const [title, detail] = goalText(profile);
   const account = h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Mijn account' }, '👤');
   account.onclick = () => {
     const logout = h('button', { type: 'button' }, 'Uitloggen');
     const password = h('button', { type: 'button', className: 'plain' }, '🔑 Wachtwoord wijzigen');
-    const dialog = openDialog('Mijn account', h('p', {}, session.email), h('div', { className: 'links' }, password, logout));
+    const remove = h('button', { type: 'button', className: 'plain danger-text' }, 'Account verwijderen');
+    const dialog = openDialog('Mijn account', h('p', {}, session.email), h('div', { className: 'links' }, password, logout, remove));
+    remove.onclick = () => { dialog.close(); openDeleteAccount(session.email, removeAccount); };
     password.onclick = () => {
       dialog.close();
       const change = openDialog('Wachtwoord wijzigen', newPasswordForm(session.client, () => { change.close(); toast('Je wachtwoord is gewijzigd.'); }));

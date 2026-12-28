@@ -11,6 +11,7 @@
 - [x] Training: afronden en beoordelen, verplaatsen, vervangen, overslaan, uitleg, extra training, gewichten noteren
 - [x] Menu, prestaties en punten per training
 - [x] Registreren, e-mailadres bevestigen, wachtwoord herstellen en wijzigen
+- [x] Account verwijderen, inclusief de kopieën in de browser
 - [x] Garmin bij een training: route, grafieken, zones, herkende snelle delen en beoordeling
 - [x] Mijn oefeningen: kiezen wat je wel en niet doet, eigen oefeningen, looptrainingen en video's
 - [x] Tempo per persoon en per duur van het snelle deel, met tempolijn die meebeweegt met beoordelingen
@@ -20,7 +21,6 @@
 
 ## Nog te doen
 
-- [ ] Account verwijderen
 - [ ] Adventures
 - [ ] Meetmomenten, coach en uitleg
 - [ ] Beheer van gedeelde video's en verplichte trainingen

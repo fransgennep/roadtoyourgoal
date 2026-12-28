@@ -29,6 +29,7 @@ export class Store {
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private queue: Promise<void> = Promise.resolve();
+  private closed = false;
 
   constructor(private readonly options: Options) {}
 
@@ -87,6 +88,14 @@ export class Store {
     this.emit();
   }
 
+  /** Stopt voorgoed, bijvoorbeeld na het verwijderen van het account: er wordt niets meer bewaard of verstuurd. */
+  close(): void {
+    this.closed = true;
+    clearTimeout(this.timer);
+    this.listeners.clear();
+    this.options.cache.clear();
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -104,7 +113,7 @@ export class Store {
 
   private async save(): Promise<void> {
     // Een leeg profiel mag nooit bestaande gegevens overschrijven.
-    if (this.options.readOnly || !this.hasChanges() || !this.document.profile) return;
+    if (this.closed || this.options.readOnly || !this.hasChanges() || !this.document.profile) return;
     this.setStatus('saving');
     try {
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -130,12 +139,13 @@ export class Store {
   }
 
   private scheduleSave() {
+    if (this.closed) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.flush().catch(() => {}), this.options.saveDelayMs ?? 800);
   }
 
   private writeCache() {
-    this.options.cache.write({ base: this.base, current: this.document });
+    if (!this.closed) this.options.cache.write({ base: this.base, current: this.document });
   }
 
   private setStatus(status: SyncStatus) {
