@@ -40,14 +40,14 @@ function summaryFromGarmin(raw: Record<string, unknown>): GarminSummary | null {
   };
 }
 
-/** Meetpunten uit het Garmin-antwoord. De kolomvolgorde staat in `metricDescriptors`. */
+/** Meetpunten uit het Garmin-antwoord. `metricDescriptors` vertelt welke kolom wat is; `metricsIndex` is daarbij leidend. */
 export function pointsFromGarmin(extended: unknown): Record<string, number | null>[] {
   const charts = isObject(extended) && isObject(extended.charts) ? extended.charts : {};
-  const names = list(charts.metricDescriptors).map((m) => String(m.key ?? m.name ?? '').toLowerCase());
+  const names = list(charts.metricDescriptors).map((m, i) => ({ name: String(m.key ?? m.name ?? '').toLowerCase(), column: number(m.metricsIndex) ?? i }));
   const index = (...options: string[]) => {
     for (const option of options) {
-      const i = names.findIndex((name) => name.includes(option));
-      if (i >= 0) return i;
+      const found = names.find(({ name }) => name.includes(option));
+      if (found) return found.column;
     }
     return -1;
   };
@@ -84,7 +84,15 @@ function zoneList(raw: unknown): Record<string, unknown>[] {
   return nested ? list(nested) : all;
 }
 
-function readZones(raw: unknown): GarminActivity['zones'] {
+export function readZones(raw: unknown): GarminActivity['zones'] {
+  // Garmin geeft per sport de ondergrens van elke zone: zone1Floor tot en met zone5Floor.
+  const sports = list(raw).filter((x) => number(x.zone1Floor) !== null);
+  const sport = sports.find((x) => /run/i.test(String(x.sport))) ?? sports.find((x) => /default/i.test(String(x.sport))) ?? sports[0];
+  if (sport) {
+    const floors = [1, 2, 3, 4, 5].map((n) => number(sport[`zone${n}Floor`]) ?? NaN);
+    const top = number(sport.maxHeartRateUsed) ?? floors[4]! + 20;
+    if (floors.every((low, i) => low > (floors[i - 1] ?? 0))) return floors.map((low, i) => ({ low, high: floors[i + 1] ?? top }));
+  }
   const zones = zoneList(raw).map((z) => ({
     low: number(z.minHeartRate ?? z.minHR ?? z.lowerLimit ?? z.low ?? z.from ?? z.min) ?? NaN, high: number(z.maxHeartRate ?? z.maxHR ?? z.upperLimit ?? z.high ?? z.to ?? z.max) ?? NaN,
   }));

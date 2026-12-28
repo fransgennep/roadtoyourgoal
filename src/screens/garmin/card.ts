@@ -18,6 +18,7 @@ const ZONE_NAMES = ['Herstel', 'Rustig', 'Stevig', 'Drempel', 'Maximaal'];
 /** Beoordeling van de gekoppelde activiteit, passend bij wat er gepland stond. */
 export function reviewFor(session: Session, activity: GarminActivity, t: PlannedTraining | null): Review | null {
   const maxHr = session.heartRate?.max ?? null, { samples, laps, km } = activity;
+  if (t?.quality && !samples.length) return null;
   if (t?.quality) return reviewQuality({ type: t.quality.type, title: t.quality.title, target: t.quality.target, samples, laps, maxHr });
   if (t && t.category !== 'duurloop') return null;
   const planned = t?.label.match(/^(\d+(?:[.,]\d+)?) km/)?.[1];
@@ -70,6 +71,7 @@ function filled(session: Session, activity: GarminActivity, t: PlannedTraining |
       tile(hr ? String(Math.round(hr)) : '–', maxHr ? `bpm · max ${Math.round(maxHr)}` : 'bpm')),
     ...(review ? [reviewSection(review)] : []),
     ...(review && review.blocks.length > 1 ? [blockTable(review)] : []),
+    ...(samples.length ? [] : [h('p', { className: 'muted' }, 'Garmin gaf voor deze activiteit geen meetpunten. Daarom zie je hier geen grafieken en beoordeling per deel.')]),
     ...(samples.length ? [activityCharts(samples, review?.blocks ?? [], review?.target ?? null)] : []),
     ...zoneSection(session, activity),
     ...splitSection(activity.laps),

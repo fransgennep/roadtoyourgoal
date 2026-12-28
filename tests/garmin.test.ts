@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lapsFromGarmin, pointsFromGarmin, readZones } from '../src/data/garmin';
 import { findBlocks, parseStructure } from '../src/domain/garmin/blocks';
 import { reviewEasy, reviewQuality } from '../src/domain/garmin/review';
 import { isIncomplete, kilometreSplits, thinOut, timeInZones, toSamples, type Sample } from '../src/domain/garmin/series';
@@ -144,4 +145,24 @@ describe('beoordeling duurloop', () => {
   it('te hard', () => expect(easy(run([[3300, 290, 166]])).title).toBe('Te snel voor een rustige loop'));
   it('hartslag loopt op', () => expect(easy(run([[2000, 330, 132], [2000, 330, 150]])).advice.join()).toContain('Start rustiger'));
   it('zonder maximale hartslag', () => expect(reviewEasy({ plannedKm: 10, km: 10, samples: run([[3300, 330, 138]]), maxHr: null }).advice[0]).toContain('maximale hartslag'));
+});
+
+describe('antwoord van Garmin lezen', () => {
+  it('volgt metricsIndex, ook als de beschrijving in een andere volgorde staat', () => {
+    const answer = { charts: { metricDescriptors: [{ metricsIndex: 2, key: 'directHeartRate' }, { metricsIndex: 0, key: 'directTimestamp' }, { metricsIndex: 1, key: 'directSpeed' }], activityDetailMetrics: [{ metrics: [1000, 3.5, 150] }] } };
+    expect(pointsFromGarmin(answer)[0]).toMatchObject({ time: 1000, speed: 3.5, hr: 150, lat: null });
+  });
+  it('leest ook meetpunten uit het FIT-bestand', () => {
+    const keys = ['directTimestamp', 'latitude', 'longitude', 'heartRate', 'speed', 'distance'].map((key) => ({ key }));
+    expect(pointsFromGarmin({ charts: { metricDescriptors: keys, activityDetailMetrics: [{ metrics: [1000, 51.8, 5.8, 150, 3.5, 12] }] } })[0])
+      .toEqual({ time: 1000, lat: 51.8, lon: 5.8, hr: 150, speed: 3.5, distance: 12 });
+    expect(lapsFromGarmin({ detail: { splitSummaries: [{ splitData: [{ distance: 1200, duration: 290, averageHR: 170 }] }] } })).toEqual([{ distance: 1200, seconds: 290, hr: 170 }]);
+  });
+  it('gebruikt je eigen hartslagzones voor hardlopen', () => {
+    const zones = { zone1Floor: 95, zone2Floor: 114, zone3Floor: 133, zone4Floor: 152, zone5Floor: 171, maxHeartRateUsed: 190 };
+    const result = readZones([{ sport: 'DEFAULT', ...zones }, { sport: 'RUNNING', ...zones, zone5Floor: 175 }])!;
+    expect(result.map((z) => z.low)).toEqual([95, 114, 133, 152, 175]);
+    expect(readZones({ available: false, status: 404 })).toBeNull();
+    expect(readZones([])).toBeNull();
+  });
 });
