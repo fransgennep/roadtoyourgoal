@@ -1,6 +1,6 @@
 import { parseDistance } from '../domain/adventures';
 import { currentWeek, isDate, slotDate } from '../domain/calendar';
-import { categoryInfo, type Category } from '../domain/categories';
+import type { Category } from '../domain/categories';
 import { generateWeek, type ActivityOptions } from '../domain/plan';
 import { validateProfile } from '../domain/profile';
 import type { RewardSettings } from '../domain/rewards';
@@ -9,7 +9,7 @@ import { testTitle, type TestRun } from '../domain/test-run';
 import type { Profile, Rating, Slot } from '../domain/types';
 import { decode, isObject, readKey, type UserDocument } from './document';
 import { extraEntry, isProgressKey, isResultKey, keys, oldMoveKeys, plannedEntry } from './keys';
-import { QUALITY_TYPE, getAdventure, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, testSlot, type StrengthLog } from './read';
+import { QUALITY_TYPE, distanceNeed, getAdventure, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, testSlot, type StrengthLog } from './read';
 
 /**
  * Alles wat een gebruiker kan wijzigen. Elke actie krijgt het huidige document en geeft een nieuw
@@ -45,9 +45,10 @@ function setDistance(doc: UserDocument, id: string, category: Category, km: numb
   return write(doc, { [keys.adventure]: { ...adventure, startedAt: adventure.startedAt || now, entries } });
 }
 
-/** Bij wandelen, fietsen en hardlopen is een afstand nodig zolang de gebruiker meedoet aan Adventures. */
+/** Bij wandelen, fietsen en hardlopen is een afstand nodig zolang de gebruiker meedoet aan Adventures. Anders mag het alleen bij hardlopen, voor de weekomvang. */
 function checkedDistance(doc: UserDocument, category: Category, km: string | number | undefined): number | null {
-  if (!getAdventure(doc).enabled || !categoryInfo(category).distance) return null;
+  const need = distanceNeed(doc, category);
+  if (need === 'none' || (need === 'optional' && !String(km ?? '').trim())) return null;
   const parsed = km === undefined ? null : parseDistance(km);
   if (parsed === null) throw new InputError('Vul een geldige afstand groter dan 0 km in.');
   return parsed;

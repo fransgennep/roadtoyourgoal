@@ -254,10 +254,16 @@ input.switch:checked::after { transform: translateX(18px); }
 .check.is-warn { background: #fff6e5; border-color: var(--orange); }
 .steps { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
 .steps p { margin-top: 3px; }
-.week-km { display: grid; grid-template-columns: 62px 1fr 52px; gap: 10px; align-items: center; font-size: 0.85rem; }
+.week-km { display: grid; grid-template-columns: 62px 1fr 84px; gap: 10px; align-items: center; font-size: 0.85rem; }
 .week-km.current { font-weight: 800; }
-.week-fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #62bd9d; }
-.current .week-fill { background: var(--green); }
+.week-km .zone-bar { position: relative; }
+.week-fill, .week-run { position: absolute; left: 0; border-radius: 0 4px 4px 0; }
+.week-fill { inset-block: 0; background: #b5dfcf; }
+.week-run { inset-block: 4px; background: var(--green); }
+.week-legend { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.week-legend span { width: 18px; border-radius: 3px; }
+.key-run { height: 6px; background: var(--green); }
+.key-plan { height: 14px; margin-left: 12px; background: #b5dfcf; }
 
 /* Vensters en meldingen */
 dialog { width: min(540px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 18px; padding: 18px; color: inherit; box-shadow: 0 15px 55px #0004; }

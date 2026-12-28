@@ -22,8 +22,27 @@ export interface GoalReview {
 const km = (n: number) => `${n.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} km`;
 const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 
+/** Hoeveel iemand nu loopt: het gemiddelde van de laatste vier weken, of het profiel zolang er te weinig is ingevuld. */
+export function currentVolume(profile: Profile, runKm: (number | null)[], week: number): { km: number; weeks: number } {
+  const known = runKm.slice(Math.max(0, week - 5), week - 1).filter((x) => x !== null);
+  return known.length >= 2 ? { km: average(known), weeks: known.length } : { km: profile.currentKm, weeks: 0 };
+}
+
+/** Past de geplande omvang, vanaf deze week, bij wat iemand nu loopt? */
+function volumeCheck(profile: Profile, weekKm: number[], runKm: (number | null)[], week: number): GoalCheck | null {
+  const now = currentVolume(profile, runKm, week), last = Math.max(1, profile.weeks - 2), planned = weekKm[week - 1] ?? 0;
+  if (!now.km) return null;
+  if (week > last) return { state: 'good', title: 'Je bouwt nu af', text: 'In de laatste twee weken loop je bewust minder, zodat je uitgerust aan de start staat.' };
+  const round = (n: number) => km(Math.round(n)), ahead = weekKm.slice(week - 1, Math.min(last, week + 2)), next = average(ahead);
+  const basis = now.weeks ? `Je liep de laatste tijd gemiddeld ${round(now.km)} per week (${now.weeks} ingevulde weken).` : `In je profiel staat ${round(now.km)} per week. Zodra je bij twee afgelopen weken je kilometers hebt ingevuld, rekent de app daarmee.`;
+  // Vuistregel: ruim 30% boven je recente gemiddelde is een grote sprong. Bij kleine aantallen telt een paar kilometer niet.
+  if (planned > now.km * 1.3 && planned - now.km >= 5) return { state: 'warn', title: 'De stap naar deze week is groot', text: `Deze week staat er ${round(planned)}. ${basis} Kort je rustige duurlopen wat in, tot ongeveer ${round(now.km * 1.2)} in totaal.` };
+  if (ahead.length > 1 && next < now.km * 0.9) return { state: 'warn', title: 'Je loopt minder dan je gewend bent', text: `De komende weken staat er gemiddeld ${round(next)} per week. ${basis} Een extra rustige duurloop vult dat aan.` };
+  return { state: 'good', title: 'Je kilometers passen bij wat je gewend bent', text: `Deze week staat er ${round(planned)}. ${basis}` };
+}
+
 /** Kijkt eerlijk of het schema bij het doel past. Dit zijn vuistregels, geen voorspelling. */
-export function reviewGoal(profile: Profile, plans: WeekPlan[], week = 1): GoalReview {
+export function reviewGoal(profile: Profile, plans: WeekPlan[], week = 1, runKm: (number | null)[] = []): GoalReview {
   const checks: GoalCheck[] = [];
   const { schedule, goalType, distanceKm, weeks } = profile;
   const runs = schedule.filter((c) => c === 'duurloop' || c === 'interval' || c === 'tempoloop').length;
@@ -72,11 +91,11 @@ export function reviewGoal(profile: Profile, plans: WeekPlan[], week = 1): GoalR
 
   if (goalType !== 'fitness') {
     if (runs < 3) checks.push({ state: 'warn', title: `Je loopt ${runs} keer per week`, text: 'Drie keer per week lopen geeft een duidelijk betere basis voor dit doel.' });
-    if (endurance.some((x) => x.length) && profile.currentKm > 0) {
-      const start = average(building.slice(0, 2)), end = average(building.slice(-2)), now = profile.currentKm;
-      if (start < now * 0.9) checks.push({ state: 'warn', title: 'Je loopt minder dan je gewend bent', text: `Je schema begint met ongeveer ${km(Math.round(start))} per week. In je profiel staat ${km(now)}. Een extra rustige duurloop vult dat aan.` });
-      else if (end < start * 1.05) checks.push({ state: 'warn', title: 'Je weekomvang groeit nauwelijks', text: `Je loopt het hele schema ongeveer ${km(Math.round(average(building)))} per week. Vooral extra rustige kilometers kunnen je verder helpen.` });
-      else checks.push({ state: 'good', title: 'Je weekomvang bouwt op', text: `Van ongeveer ${km(Math.round(start))} naar ${km(Math.round(end))} per week.` });
+    if (endurance.some((x) => x.length)) {
+      const volume = volumeCheck(profile, weekKm, runKm, week);
+      if (volume) checks.push(volume);
+      const start = average(building.slice(0, 2)), end = average(building.slice(-2));
+      if (volume?.state === 'good' && week <= building.length && end < start * 1.05) checks.push({ state: 'warn', title: 'Je weekomvang groeit nauwelijks', text: `Je loopt het hele schema ongeveer ${km(Math.round(average(building)))} per week. Vooral extra rustige kilometers kunnen je verder helpen.` });
     }
   }
   return { level, weekKm, checks };

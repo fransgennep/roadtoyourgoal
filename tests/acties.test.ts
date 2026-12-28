@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as actions from '../src/data/actions';
 import { emptyDocument, parseDocument, readKey, type UserDocument } from '../src/data/document';
 import { keys } from '../src/data/keys';
-import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getResult, getStrengthLogs, getTally, getWeek, isCompleted, planIsOutdated } from '../src/data/read';
+import { getAdventure, getCoachFacts, getExtras, getMove, getProfile, getResult, getRunKm, getStrengthLogs, getTally, getWeek, isCompleted, planIsOutdated } from '../src/data/read';
 import { readProfile } from '../src/domain/profile';
 import legacy from './fixtures/legacy-results.json';
 
@@ -151,4 +151,28 @@ it('merkt dat het schema niet meer bij het profiel past', () => {
   const old = { ...doc, trainingPlan: { ...doc.trainingPlan, profileFingerprint: JSON.stringify({ startDate: profile.startDate, weeks: profile.weeks }) } };
   expect(planIsOutdated(old)).toBe(false);
   expect(planIsOutdated(actions.saveProfile(old, { ...profile, longestKm: 14 }))).toBe(true);
+});
+
+describe('gelopen kilometers per week', () => {
+  const day = (doc: UserDocument, week: number, category: string) => getWeek(doc, week, '').flatMap((d) => d.trainings).find((t) => t.category === category)!;
+  const later = (week: number) => getWeek(planned(), week, '')[0]!.date;
+  const run = (doc: UserDocument, week: number, km: string) => actions.finishTraining(doc, day(doc, week, 'duurloop').slot, 'duurloop', { km }, NOW);
+  it('telt afgeronde lopen en extra lopen, geen wandelingen', () => {
+    let doc = run(planned(), 1, '12,5');
+    const date = getWeek(doc, 1, '')[0]!.date;
+    for (const [i, type] of (['duurloop', 'wandelen'] as const).entries()) {
+      doc = actions.addExtra(doc, date, { name: type, libraryType: type });
+      doc = actions.completeExtra(doc, date, i, type, true, '5', NOW);
+    }
+    expect(getRunKm(doc, later(3)).slice(0, 4)).toEqual([17.5, null, 0, null]);
+  });
+  it('een week met een afgeronde loop zonder afstand is onbekend', () => {
+    const doc = run(actions.setAdventureEnabled(planned(), false, NOW), 1, '');
+    expect(getRunKm(doc, later(2))[0]).toBeNull();
+    expect(getRunKm(run(doc, 1, '9'), later(2))[0]).toBe(9);
+  });
+  it('een losse testloop telt mee', () => {
+    const doc = run(planned(), 1, '10'), date = getWeek(doc, 1, '').find((d) => !d.trainings.some((t) => t.status === 'done'))!.date;
+    expect(getRunKm(actions.saveTest(doc, { date, km: 3, seconds: 700, place: 'treadmill', incline: 2, allOut: true, note: '', use: true }, later(2)), later(2))[0]).toBe(13);
+  });
 });

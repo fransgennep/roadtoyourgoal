@@ -4,7 +4,7 @@ import { applyLibrary, closestTraining } from '../src/data/apply-library';
 import { emptyDocument, type UserDocument } from '../src/data/document';
 import { EMPTY_LIBRARY, libraryItems, runItems, type Library } from '../src/data/library';
 import { getWeek } from '../src/data/read';
-import { reviewGoal } from '../src/domain/goal';
+import { currentVolume, reviewGoal } from '../src/domain/goal';
 import { qualityWorkout, raceTime, vdot } from '../src/domain/pace';
 import { generateWeek } from '../src/domain/plan';
 import { readProfile } from '../src/domain/profile';
@@ -82,7 +82,18 @@ describe('doelcheck', () => {
   it('zegt eerlijk dat het schema niet op het doel uitkomt', () => {
     const { level, checks } = review({ schedule: own });
     expect(Math.round(level!.end)).toBe(40 * 60 + 44);
-    expect(checks.map((c) => c.title)).toEqual(['Je doel is ambitieus voor één schema', 'Je mist een tempoloop', 'Je loopt minder dan je gewend bent']);
+    expect(checks.map((c) => c.title)).toEqual(['Je doel is ambitieus voor één schema', 'Je mist een tempoloop', 'Je kilometers passen bij wat je gewend bent']);
+  });
+  it('vergelijkt de omvang vanaf deze week met wat je echt liep', () => {
+    const p: Profile = { ...profile, targetTime: '40:00', pr10k: '42:00', currentKm: 35, longestKm: 15, schedule: ['kracht', 'duurloop', 'interval', 'rust', 'tempoloop', 'rust', 'duurloop'] };
+    const plans = Array.from({ length: p.weeks }, (_, i) => generateWeek(p, i + 1, NOW));
+    const titles = (run: (number | null)[], week = 5) => reviewGoal(p, plans, week, run).checks.map((c) => c.title);
+    expect(titles([35, 37, 39, 31])).toContain('Je kilometers passen bij wat je gewend bent');
+    expect(titles([20, 24, 25, 18])).toContain('De stap naar deze week is groot');
+    expect(titles([55, 60, 58, 56])).toContain('Je loopt minder dan je gewend bent');
+    expect(titles([20, 24, 25, 18], p.weeks)).toContain('Je bouwt nu af');
+    expect(currentVolume(p, [90, null, 30, null, 40, 99], 6)).toEqual({ km: 35, weeks: 2 });
+    expect(currentVolume(p, [null, null, null, 20], 5)).toEqual({ km: 35, weeks: 0 });
   });
   it('ziet een doel dat dichtbij ligt of al gehaald is', () => {
     expect(review({ pr10k: '40:20' }).checks[0]!.state).toBe('good');

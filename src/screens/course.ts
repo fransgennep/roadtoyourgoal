@@ -1,6 +1,6 @@
 import { h } from '../app/dom';
 import type { Session } from '../app/session';
-import { allFeedback, getCurrentWeek, getProfile, getWeek, storedWeek } from '../data/read';
+import { allFeedback, getCurrentWeek, getProfile, getRunKm, getWeek, storedWeek } from '../data/read';
 import { categoryInfo } from '../domain/categories';
 import { reviewGoal, type GoalCheck, type GoalReview } from '../domain/goal';
 import { LEVEL_PER_WEEK, easyPace, formatPaceRange, qualityWorkout, raceTime, trainingLevel, type QualityWorkout } from '../domain/pace';
@@ -14,7 +14,7 @@ import { distanceName, minutes, progressChart, testCard } from './test-runs';
 /** Mijn koers: hoe sta ik ervoor, welk tempo loop ik en past mijn schema bij mijn doel. Alleen bij een tijdsdoel. */
 export function courseScreen(session: Session, today: string): Node {
   const doc = session.store.document, profile = getProfile(doc)!, week = getCurrentWeek(doc, today);
-  const review = planReview(session, profile, week), { current, used, goal } = trainingLevel(profile, week);
+  const runKm = getRunKm(doc, today), review = planReview(session, profile, week, runKm), { current, used, goal } = trainingLevel(profile, week);
   const feedback = allFeedback(doc), km = distanceName(profile.distanceKm);
   const planned = getWeek(doc, week, today).flatMap((day) => day.trainings).flatMap((t) => (t.quality?.target ? [t.quality] : []));
   const easy = easyPace(used), left = Math.ceil((goal - used) / LEVEL_PER_WEEK);
@@ -39,33 +39,44 @@ export function courseScreen(session: Session, today: string): Node {
       h('h3', {}, 'Wat je beoordelingen doen'), h('p', { className: 'muted' }, 'Seconden per kilometer ten opzichte van het schema. Omhoog is sneller.'),
       correctionChart(feedback, 'interval'), correctionChart(feedback, 'tempo'),
       paceSteps(profile, week, feedback, planned)),
-    planCard(session, week, review),
+    planCard(session, week, review, runKm),
   );
 }
 
 /** Voor wie wil uitlopen of fitter worden: alleen de controle van het schema. */
 export function planCheckScreen(session: Session, today: string): Node {
-  const doc = session.store.document, profile = getProfile(doc)!, week = getCurrentWeek(doc, today);
-  return h('div', {}, planCard(session, week, planReview(session, profile, week)));
+  const doc = session.store.document, profile = getProfile(doc)!, week = getCurrentWeek(doc, today), runKm = getRunKm(doc, today);
+  return h('div', {}, planCard(session, week, planReview(session, profile, week, runKm), runKm));
 }
 
-const planReview = ({ store }: Session, profile: Profile, week: number) =>
-  reviewGoal(profile, Array.from({ length: profile.weeks }, (_, i) => storedWeek(store.document, i + 1)), week);
+const planReview = ({ store }: Session, profile: Profile, week: number, runKm: (number | null)[]) =>
+  reviewGoal(profile, Array.from({ length: profile.weeks }, (_, i) => storedWeek(store.document, i + 1)), week, runKm);
 
 const tile = (value: string, label: string) => h('div', { className: 'tile' }, h('strong', {}, value), h('small', {}, label));
 const checkBox = (c: GoalCheck) => h('div', { className: `check is-${c.state}` }, h('strong', {}, `${c.state === 'good' ? '✓' : '!'} ${c.title}`), h('p', {}, c.text));
 
 /** Past het schema bij het doel, en hoeveel kilometer is dat per week? */
-function planCard(session: Session, week: number, { checks, weekKm }: GoalReview): Node {
-  const max = Math.max(...weekKm, 1);
+function planCard(session: Session, week: number, { checks, weekKm }: GoalReview, runKm: (number | null)[]): Node {
+  const max = Math.max(...weekKm, ...runKm.map((x) => x ?? 0), 1), planned = weekKm.some(Boolean);
+  const fill = (className: string, value: number) => {
+    const bar = h('span', { className });
+    bar.style.width = `${(value / max) * 100}%`;
+    return bar;
+  };
+  // Een lopende week zonder kilometers is nog geen week van 0 km.
+  const past = weekKm.map((_, i) => i + 1 < week || !!runKm[i]);
   return h('section', { className: 'card goal', id: 'koers-schema' }, h('h2', {}, '🗓️ Past mijn schema bij mijn doel?'),
     ...checks.filter((c) => c.about !== 'level').map(checkBox),
-    weekKm.some(Boolean) && h('h3', {}, 'Kilometers per week'), weekKm.some(Boolean) && h('p', { className: 'muted' }, 'Geschat, inclusief in- en uitlopen.'),
-    ...(weekKm.some(Boolean) ? weekKm : []).map((value, i) => {
-      const bar = h('span', { className: 'week-fill' });
-      bar.style.width = `${(value / max) * 100}%`;
-      return h('div', { className: `week-km${i + 1 === week ? ' current' : ''}` }, h('span', {}, `Week ${i + 1}`), h('span', { className: 'zone-bar' }, bar), h('span', { className: 'zone-value' }, `${Math.round(value)} km`));
+    planned && h('h3', {}, 'Kilometers per week'),
+    planned && h('p', { className: 'week-legend' }, h('span', { className: 'key-run' }), 'Gelopen', h('span', { className: 'key-plan' }), 'Gepland'),
+    ...(planned ? weekKm : []).map((value, i) => {
+      const run = runKm[i] ?? null, plan = Math.round(value);
+      return h('div', { className: `week-km${i + 1 === week ? ' current' : ''}` }, h('span', {}, `Week ${i + 1}`),
+        h('span', { className: 'zone-bar' }, fill('week-fill', value), !!run && fill('week-run', run)),
+        h('span', { className: 'zone-value' }, past[i] ? `${run === null ? '–' : Math.round(run)} / ${plan} km` : `${plan} km`));
     }),
+    planned && h('p', { className: 'muted' }, 'Gepland is een schatting, inclusief in- en uitlopen. Gelopen is wat je bij je trainingen invult.',
+      past.some((x, i) => x && (runKm[i] ?? null) === null) && ' Bij een streepje ontbreken kilometers; die week telt niet mee.'),
     h('button', { type: 'button', className: 'plain', onclick: () => openProfile(session) }, 'Profiel en trainingsdagen aanpassen'),
     h('small', {}, 'Dit zijn vuistregels, geen voorspelling. Slaap, gezondheid en ervaring tellen net zo goed mee.'));
 }

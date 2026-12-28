@@ -1,6 +1,6 @@
 import type { Adventure } from '../domain/adventures';
 import { currentWeek, slotDate } from '../domain/calendar';
-import { isCategory, isRestLabel, toCategory, type Category } from '../domain/categories';
+import { categoryInfo, isCategory, isRestLabel, toCategory, type Category } from '../domain/categories';
 import { plannedTitle } from '../domain/load';
 import { qualityWorkout, type QualityWorkout } from '../domain/pace';
 import { readProfile } from '../domain/profile';
@@ -282,6 +282,38 @@ export const getCurrentWeek = (doc: UserDocument, today: string) => {
   const profile = getProfile(doc);
   return profile ? currentWeek(profile.startDate, profile.weeks, today) : 1;
 };
+
+const isRun = (category: Category | null) => category === 'duurloop' || category === 'interval' || category === 'tempoloop';
+
+/** Moet of mag er bij het afronden een afstand worden ingevuld? */
+export function distanceNeed(doc: UserDocument, category: Category): 'required' | 'optional' | 'none' {
+  if (!categoryInfo(category).distance) return 'none';
+  return getAdventure(doc).enabled ? 'required' : isRun(category) ? 'optional' : 'none';
+}
+
+/**
+ * Echt gelopen kilometers per schemaweek, zoals ingevuld bij het afronden. Wandelen en fietsen tellen niet mee.
+ * `null` betekent onbekend: de week moet nog komen, er is niets bijgehouden, of bij een afgeronde loop ontbreekt de afstand.
+ */
+export function getRunKm(doc: UserDocument, today: string): (number | null)[] {
+  const profile = getProfile(doc);
+  if (!profile) return [];
+  const tests = getTests(doc);
+  return Array.from({ length: profile.weeks }, (_, i) => {
+    const days = getWeek(doc, i + 1, today);
+    if (days[0]!.date > today) return null;
+    let km = 0, tracked = days[6]!.date >= today;
+    for (const day of days) {
+      const planned = day.trainings.filter((t) => isRun(t.category)), extras = day.extras.filter((x) => isRun(x.category) && x.completed);
+      if (planned.some((t) => t.status === 'done' || t.status === 'skipped') || extras.length) tracked = true;
+      const done = [...planned.filter((t) => t.status === 'done').map((t) => getResult(doc, t.slot).km), ...extras.map((x) => x.km)];
+      if (done.includes(null)) return null;
+      // Een losse testloop telt mee, tenzij die dag al een afgeronde loop heeft: dan is het dezelfde.
+      km += done.length ? done.reduce<number>((sum, x) => sum + x!, 0) : tests.filter((t) => t.date === day.date).reduce((sum, t) => sum + t.km, 0);
+    }
+    return tracked ? km : null;
+  });
+}
 
 /** De snelle training in een week waar een testloop voor in de plaats kan komen; bij voorkeur de interval. */
 export function testSlot(doc: UserDocument, week: number): (Slot & { category: Category }) | null {

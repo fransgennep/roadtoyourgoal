@@ -3,7 +3,7 @@ import { h } from '../../app/dom';
 import { distanceInput, field, simpleForm } from '../../app/form';
 import type { Session } from '../../app/session';
 import { finishTraining } from '../../data/actions';
-import { allFeedback, getAdventure, getResult, getRewardSettings, getTally, type PlannedTraining } from '../../data/read';
+import { allFeedback, distanceNeed, getResult, getRewardSettings, getTally, type PlannedTraining } from '../../data/read';
 import { categoryInfo } from '../../domain/categories';
 import { today } from '../../domain/calendar';
 import { testDistance } from '../../domain/test-run';
@@ -20,17 +20,17 @@ export function openResult(session: Session, t: PlannedTraining, date: string) {
   const { store } = session, testKm = t.quality && testDistance(t.quality.title);
   if (testKm) return openTest(session, today(), { km: testKm, date, training: t });
   const result = getResult(store.document, t.slot);
-  const { distance, label } = categoryInfo(t.category);
+  const { label } = categoryInfo(t.category);
   // Gekoppelde Garmin-gegevens staan alvast ingevuld; aanpassen kan altijd.
   const activity = session.garmin?.activities.get(date) ?? null;
   const review = activity && t.quality ? reviewFor(session, activity, t) : null;
   const km = distanceInput(result.km ?? (activity ? Math.round(activity.km * 100) / 100 : null));
   const pace = h('input', { type: 'text', name: 'pace', autocomplete: 'off', placeholder: 'Bijv. 3:50', value: result.actualPace || (review?.fastPace ? formatTime(review.fastPace) : '') });
   const note = h('textarea', { name: 'note', rows: 2, value: result.note });
-  const askDistance = distance && getAdventure(store.document).enabled;
+  const need = distanceNeed(store.document, t.category), askDistance = need !== 'none';
 
   const fields: Node[] = [];
-  if (askDistance) fields.push(field('Afgelegde afstand (km)', km));
+  if (askDistance) fields.push(field(`Afgelegde afstand (km)${need === 'optional' ? ' (optioneel)' : ''}`, km));
   if (t.quality) {
     fields.push(
       h('fieldset', {}, h('legend', {}, 'Hoe zwaar was het?'),

@@ -4,7 +4,7 @@ import { distanceInput, field, options, simpleForm } from '../../app/form';
 import type { Session } from '../../app/session';
 import { addExtra, completeExtra, removeExtra } from '../../data/actions';
 import { exercisesFor, trainingChoices } from '../../data/library';
-import { QUALITY_TYPE, allFeedback, getAdventure, getProfile, type DayView, type ExtraTraining } from '../../data/read';
+import { QUALITY_TYPE, allFeedback, distanceNeed, getProfile, type DayView, type ExtraTraining } from '../../data/read';
 import { CATEGORIES, categoryInfo, type Category } from '../../domain/categories';
 import { qualityWorkout } from '../../domain/pace';
 import type { Slot } from '../../domain/types';
@@ -19,9 +19,10 @@ export function extrasSection(session: Session, view: DayView, slot: Slot): Node
   const complete = (x: ExtraTraining, index: number) => {
     const save = (completed: boolean, km?: string) => store.update((doc) => completeExtra(doc, date, index, x.category, completed, km, now()));
     if (x.completed) return save(false);
-    if (!x.category || !categoryInfo(x.category).distance || !getAdventure(store.document).enabled) return save(true);
+    const need = x.category ? distanceNeed(store.document, x.category) : 'none';
+    if (need === 'none') return save(true);
     const km = distanceInput(null);
-    const dialog = openDialog(`${x.name} afronden`, simpleForm('Afronden', [field('Afgelegde afstand (km)', km)], () => { save(true, km.value); dialog.close(); }));
+    const dialog = openDialog(`${x.name} afronden`, simpleForm('Afronden', [field(`Afgelegde afstand (km)${need === 'optional' ? ' (optioneel)' : ''}`, km)], () => { save(true, km.value); dialog.close(); }));
   };
   const remove = (x: ExtraTraining, index: number) => {
     const dialog = openDialog('Extra training verwijderen', h('p', {}, `Weet je zeker dat je ${x.name} wilt verwijderen?`),
