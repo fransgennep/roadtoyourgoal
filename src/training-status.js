@@ -12,7 +12,7 @@ function resolve(w,d,acts){if(!Number.isInteger(w)||w<1||!Number.isInteger(d)||d
   // An extra completed workout must not mark an unfinished planned workout as done.
   if(rest(acts)&&additions.some(x=>x?.completed===true))return 'done';
  const feedback=get(`tempo-feedback-${w}-${d}`);if(feedback?.saved===true&&!!feedback.rating)return 'done';
- if(get(`rtyg.skip.${w}-${d}`)===true)return 'skipped';
+ if(get(`rtyg.skip.${w}-${d}`)===true||get(`rtyg.skip.${w}-${d}-0`)===true)return 'skipped';
  const t=date(w,d);if(!t)return 'planned';t.setHours(0,0,0,0);const now=new Date();now.setHours(0,0,0,0);
  return t<now?'missed':'planned';}
 window.RTYGTrainingStatus={resolve,date,extra};
