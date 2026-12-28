@@ -22,12 +22,16 @@ export interface GoalReview {
 const km = (n: number) => `${n.toLocaleString('nl-NL', { maximumFractionDigits: 1 })} km`;
 const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 
-/** Hoeveel iemand nu loopt: het gemiddelde van de laatste vier weken, of het profiel zolang er te weinig is ingevuld. */
+/**
+ * Hoeveel iemand nu loopt, of het profiel zolang er te weinig is ingevuld. Het hoogste telt van de laatste vier en de laatste twee weken:
+ * wie net heeft opgebouwd wordt niet afgeremd door een oude rustige week, en wie even rust nam verliest zijn basis niet meteen.
+ */
 export function currentVolume(profile: Profile, runKm: (number | null)[], week: number): { km: number; weeks: number } {
-  const known = runKm.slice(Math.max(0, week - 5), week - 1).filter((x) => x !== null);
+  const known = (count: number) => runKm.slice(Math.max(0, week - 1 - count), week - 1).filter((x) => x !== null);
+  const four = known(4), two = known(2);
   // Oude weken alleen zeggen te weinig: minstens één van de laatste twee moet bekend zijn.
-  const recent = runKm.slice(Math.max(0, week - 3), week - 1).some((x) => x !== null);
-  return known.length >= 2 && recent ? { km: average(known), weeks: known.length } : { km: profile.currentKm, weeks: 0 };
+  if (four.length < 2 || !two.length) return { km: profile.currentKm, weeks: 0 };
+  return two.length === 2 && average(two) > average(four) ? { km: average(two), weeks: 2 } : { km: average(four), weeks: four.length };
 }
 
 /** Past de geplande omvang, vanaf deze week, bij wat iemand nu loopt? */
@@ -36,8 +40,8 @@ function volumeCheck(profile: Profile, weekKm: number[], runKm: (number | null)[
   if (!now.km) return null;
   if (week > last) return { state: 'good', title: 'Je bouwt nu af', text: 'In de laatste twee weken loop je bewust minder, zodat je uitgerust aan de start staat.' };
   const round = (n: number) => km(Math.round(n)), ahead = weekKm.slice(week - 1, Math.min(last, week + 2)), next = average(ahead);
-  const basis = now.weeks ? `Je liep de laatste tijd gemiddeld ${round(now.km)} per week (over ${now.weeks} bijgehouden weken).` : `In je profiel staat ${round(now.km)} per week. Er zijn nog te weinig recente weken bijgehouden om met je echte kilometers te rekenen.`;
-  // Vuistregel: ruim 30% boven je recente gemiddelde is een grote sprong. Bij kleine aantallen telt een paar kilometer niet.
+  const basis = now.weeks ? `Je liep de laatste ${now.weeks} bijgehouden weken gemiddeld ${round(now.km)} per week.` : `In je profiel staat ${round(now.km)} per week. Er zijn nog te weinig recente weken bijgehouden om met je echte kilometers te rekenen.`;
+  // Vuistregel: ruim 30% boven wat je gewend bent is een grote sprong. Bij kleine aantallen telt een paar kilometer niet.
   if (planned > now.km * 1.3 && planned - now.km >= 5) return { state: 'warn', title: 'De stap naar deze week is groot', text: `Deze week staat er ${round(planned)}. ${basis} Kort je rustige duurlopen wat in, tot ongeveer ${round(now.km * 1.2)} in totaal.` };
   if (ahead.length > 1 && next < now.km * 0.9) return { state: 'warn', title: 'Je loopt minder dan je gewend bent', text: `De komende weken staat er gemiddeld ${round(next)} per week. ${basis} Een extra rustige duurloop vult dat aan.` };
   return { state: 'good', title: 'Je kilometers passen bij wat je gewend bent', text: `Deze week staat er ${round(planned)}. ${basis}` };

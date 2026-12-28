@@ -93,6 +93,10 @@ describe('doelcheck', () => {
     expect(titles([55, 60, 58, 56])).toContain('Je loopt minder dan je gewend bent');
     expect(titles([20, 24, 25, 18], p.weeks)).toContain('Je bouwt nu af');
     expect(currentVolume(p, [90, null, 30, null, 40, 99], 6)).toEqual({ km: 35, weeks: 2 });
+    // Net opgebouwd: een oude rustige week telt niet meer mee. Net rust gehad: de basis blijft staan.
+    expect(titles([8, 26, 36, 37])).toContain('Je kilometers passen bij wat je gewend bent');
+    expect(currentVolume(p, [8, 26, 36, 38], 5)).toEqual({ km: 37, weeks: 2 });
+    expect(currentVolume(p, [40, 40, 40, 10], 5)).toEqual({ km: 32.5, weeks: 4 });
     expect(currentVolume(p, [null, null, null, 20], 5)).toEqual({ km: 35, weeks: 0 });
     expect(currentVolume(p, [8, 26, null, null], 5)).toEqual({ km: 35, weeks: 0 });
   });
