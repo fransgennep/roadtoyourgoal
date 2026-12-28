@@ -28,6 +28,8 @@ tests/       Tests, met uitkomsten van de oude app in fixtures/
 | een intervaltraining of doeltijd wijzigen | `domain/workouts.ts` |
 | de tempoberekening aanpassen | `domain/pace.ts` |
 | de opbouw van het schema aanpassen | `domain/plan.ts` |
+| de beoordeling van een Garmin-training aanpassen | `domain/garmin/review.ts` |
+| het herkennen van snelle delen aanpassen | `domain/garmin/blocks.ts` |
 | punten of levels aanpassen | `domain/rewards.ts` |
 | iets nieuws bewaren | `data/keys.ts`, `data/read.ts` en `data/actions.ts` |
 

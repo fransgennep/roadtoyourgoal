@@ -1,36 +1,42 @@
 import { createClient, type User } from '@supabase/supabase-js';
 import { LocalCache } from '../data/cache';
 import { supabaseCloud } from '../data/cloud';
+import { Garmin } from '../data/garmin';
 import { loadHeartRate } from '../data/heart-rate-settings';
 import { EMPTY_LIBRARY, loadLibrary } from '../data/library';
-import { getCurrentWeek, getProfile, hasPlan, planIsOutdated } from '../data/read';
+import { getCurrentWeek, getProfile, getRewardSettings, getTally, hasPlan, planIsOutdated } from '../data/read';
 import { Store } from '../data/store';
 import { today } from '../domain/calendar';
+import { levelFor } from '../domain/rewards';
 import type { Profile, Slot } from '../domain/types';
 import { showIntro } from '../screens/intro/intro';
-import { loginScreen } from '../screens/login';
+import { authScreen, newPasswordForm } from '../screens/account/auth';
 import { openGenerate, openPlan } from '../screens/plan';
 import { openProfile } from '../screens/profile';
+import { rewardsScreen } from '../screens/rewards';
 import { trainingScreen } from '../screens/training/training';
 import { weekScreen } from '../screens/week';
 import '../styles/app.css';
-import { SUPABASE_KEY, SUPABASE_URL } from './config';
+import { GARMIN_ACCOUNTS, SUPABASE_KEY, SUPABASE_URL } from './config';
 import { errorText, openDialog, toast } from './dialog';
 import { h } from './dom';
 import type { Session } from './session';
 
+// Links uit e-mails zetten hun gegevens achter het #; Supabase ruimt dat op bij het starten.
+const link = new URLSearchParams(location.hash.slice(1));
 const client = createClient(SUPABASE_URL, SUPABASE_KEY);
 const app = document.querySelector<HTMLElement>('#app')!;
 const show = (...content: Node[]) => app.replaceChildren(...content);
 
-const showLogin = () => show(loginScreen(client, (user) => void start(user)));
+const showLogin = (notice = '') => show(authScreen(client, (user) => void start(user), notice));
 
 async function start(user: User) {
   showIntro();
   show(h('p', { role: 'status' }, 'Je trainingsschema wordt geladen…'));
   const cache = new LocalCache(localStorage, user.id);
   const store = new Store({ cloud: supabaseCloud(client, user.id), cache, userId: user.id, legacy: localStorage });
-  const session: Session = { client, userId: user.id, email: user.email ?? '', store, library: EMPTY_LIBRARY, libraryError: null, heartRate: null };
+  const session: Session = { client, userId: user.id, email: user.email ?? '', store, library: EMPTY_LIBRARY, libraryError: null, heartRate: null, garmin: null };
+  if (GARMIN_ACCOUNTS.includes(session.email.toLowerCase())) session.garmin = { service: new Garmin(client, user.id, SUPABASE_URL, SUPABASE_KEY), activities: new Map(), cards: new Map() };
   const signOut = async () => {
     await store.flush();
     stop.abort();
@@ -66,9 +72,11 @@ async function start(user: User) {
     startDate = profile?.startDate;
     const slot = openedDay();
     const head = header(session, profile, signOut);
-    if (profile && hasPlan(store.document) && slot && slot.week >= 1 && slot.week <= profile.weeks) {
+    const toWeek = () => { location.hash = ''; };
+    if (profile && location.hash === '#prestaties') show(head, rewardsScreen(session, toWeek));
+    else if (profile && hasPlan(store.document) && slot && slot.week >= 1 && slot.week <= profile.weeks) {
       week = slot.week;
-      show(head, trainingScreen(session, slot, today(), () => { location.hash = ''; }));
+      show(head, trainingScreen(session, slot, today(), toWeek, render));
     } else {
       show(head, ...content(session, profile, week, (next) => { week = next; render(); }, (day) => { location.hash = `dag-${week}-${day}`; }));
     }
@@ -91,7 +99,12 @@ function header(session: Session, profile: Profile | null, signOut: () => Promis
   const account = h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Mijn account' }, '👤');
   account.onclick = () => {
     const logout = h('button', { type: 'button' }, 'Uitloggen');
-    const dialog = openDialog('Mijn account', h('p', {}, session.email), logout);
+    const password = h('button', { type: 'button', className: 'plain' }, '🔑 Wachtwoord wijzigen');
+    const dialog = openDialog('Mijn account', h('p', {}, session.email), h('div', { className: 'links' }, password, logout));
+    password.onclick = () => {
+      dialog.close();
+      const change = openDialog('Wachtwoord wijzigen', newPasswordForm(session.client, () => { change.close(); toast('Je wachtwoord is gewijzigd.'); }));
+    };
     logout.onclick = () => {
       logout.disabled = true;
       logout.textContent = 'Wijzigingen opslaan…';
@@ -104,10 +117,24 @@ function header(session: Session, profile: Profile | null, signOut: () => Promis
   };
   const offline = session.store.status === 'offline';
   return h('header', {},
-    h('div', { className: 'header-top' }, h('span', { className: 'eyebrow' }, 'Jouw dagelijkse coach'), account),
+    h('div', { className: 'header-top' }, h('span', { className: 'eyebrow' }, 'Jouw dagelijkse coach'), h('div', { className: 'header-buttons' }, !!profile && menuButton(session), account)),
     h('h1', {}, title), h('p', { className: 'muted' }, detail),
     offline && h('p', { className: 'warning', role: 'status' }, 'Geen verbinding. Wijzigingen staan op dit apparaat en worden later verstuurd.'),
     !!profile && h('button', { type: 'button', className: 'manage', onclick: () => openPlan(session) }, '⚙ Mijn trainingsplan beheren ›'));
+}
+
+function menuButton(session: Session): Node {
+  const open = () => {
+    const item = (icon: string, title: string, help: string, action: () => void) =>
+      h('button', { type: 'button', className: 'step', onclick: () => { dialog.close(); action(); } }, h('span', { className: 'menu-icon' }, icon), h('span', { className: 'menu-text' }, h('strong', {}, title), h('small', {}, help)), h('span', {}, '›'));
+    const { xp } = getTally(session.store.document);
+    const { level } = levelFor(xp, getRewardSettings(session.store.document).levels);
+    const dialog = openDialog('Menu',
+      item('📆', 'Mijn week', 'Je planning en trainingen', () => { location.hash = ''; }),
+      item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }),
+      item('⚙️', 'Mijn trainingsplan', 'Je profiel en schema', () => openPlan(session)));
+  };
+  return h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Menu', onclick: open }, '☰');
 }
 
 function goalText(p: Profile | null): [title: string, detail: string] {
@@ -131,5 +158,10 @@ function content(session: Session, profile: Profile | null, week: number, onWeek
 }
 
 const { data } = await client.auth.getSession();
-if (data.session) void start(data.session.user);
-else showLogin();
+const { session } = data;
+if (link.has('error_description')) history.replaceState(null, '', location.pathname);
+if (session && link.get('type') === 'recovery') {
+  history.replaceState(null, '', location.pathname);
+  show(newPasswordForm(client, () => { toast('Je nieuwe wachtwoord is opgeslagen.'); void start(session.user); }));
+} else if (session) void start(session.user);
+else showLogin(link.has('error_description') ? 'Deze link is verlopen of al gebruikt. Vraag hieronder een nieuwe aan.' : '');

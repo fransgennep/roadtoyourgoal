@@ -7,15 +7,20 @@ import { getAdventure, getResult, getRewardSettings, getTally, type PlannedTrain
 import { categoryInfo } from '../../domain/categories';
 import { levelFor } from '../../domain/rewards';
 import type { Rating } from '../../domain/types';
-
-export const RATINGS: Record<Rating, string> = { green: '✅ Prima te doen', orange: '🟠 Hakken over de sloot', red: '🔴 Niet gehaald' };
+import { formatTime } from '../../domain/time';
+import { reviewFor } from '../garmin/card';
+import { RATINGS } from '../ratings';
 
 /** Afronden en beoordelen in één keer. Ook om een resultaat achteraf aan te passen. */
-export function openResult({ store }: Session, t: PlannedTraining) {
+export function openResult(session: Session, t: PlannedTraining, date: string) {
+  const { store } = session;
   const result = getResult(store.document, t.slot);
   const { distance, label } = categoryInfo(t.category);
-  const km = distanceInput(result.km);
-  const pace = h('input', { type: 'text', name: 'pace', autocomplete: 'off', placeholder: 'Bijv. 3:50', value: result.actualPace });
+  // Gekoppelde Garmin-gegevens staan alvast ingevuld; aanpassen kan altijd.
+  const activity = session.garmin?.activities.get(date) ?? null;
+  const review = activity && t.quality ? reviewFor(session, activity, t) : null;
+  const km = distanceInput(result.km ?? (activity ? Math.round(activity.km * 100) / 100 : null));
+  const pace = h('input', { type: 'text', name: 'pace', autocomplete: 'off', placeholder: 'Bijv. 3:50', value: result.actualPace || (review?.fastPace ? formatTime(review.fastPace) : '') });
   const note = h('textarea', { name: 'note', rows: 2, value: result.note });
   const askDistance = distance && getAdventure(store.document).enabled;
 
@@ -24,6 +29,7 @@ export function openResult({ store }: Session, t: PlannedTraining) {
   if (t.quality) {
     fields.push(
       h('fieldset', {}, h('legend', {}, 'Hoe zwaar was het?'),
+        !!review?.rating && h('p', { className: 'suggestion' }, `⌚ Voorstel op basis van Garmin: ${RATINGS[review.rating]}`),
         h('p', {}, 'Dit past het tempo van volgende trainingen aan. Eén afwijkende dag verandert niets.'),
         ...Object.entries(RATINGS).map(([value, text]) => h('label', { className: 'choice' }, h('input', { type: 'radio', name: 'rating', value, checked: value === result.rating }), text))),
       field('Gemiddeld tempo van de snelle delen (optioneel)', pace), field('Notitie (optioneel)', note));

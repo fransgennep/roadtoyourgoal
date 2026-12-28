@@ -12,28 +12,34 @@ import { formatDate, paceText } from '../format';
 import { extrasSection } from './extras';
 import { openInfo } from './info';
 import { openMove } from './move';
-import { RATINGS, openResult } from './result';
+import { garminCard } from '../garmin/card';
+import { RATINGS } from '../ratings';
+import { openResult } from './result';
 import { openStrengthLog } from './strength-log';
 import { openSwap } from './swap';
 
 const IMAGES = import.meta.glob<string>('../../assets/exercises/*.webp', { eager: true, query: '?url', import: 'default' });
 
 /** Eén dag: de geplande training met alle acties, en extra trainingen. */
-export function trainingScreen(session: Session, slot: Slot, today: string, back: () => void): Node {
+export function trainingScreen(session: Session, slot: Slot, today: string, back: () => void, redraw: () => void): Node {
   const { week, day } = slot;
   const view = getWeek(session.store.document, week, today)[day]!;
+  // Garmin hoort bij de eerste training waarbij je afstand aflegt.
+  const moving = view.trainings.find((t) => categoryInfo(t.category).distance);
+  const withGarmin = !!session.garmin && view.date <= today && (!!moving || view.extras.some((x) => x.category && categoryInfo(x.category).distance));
   return h('div', {},
     h('button', { type: 'button', className: 'back', onclick: back }, '‹ Terug naar mijn week'),
     h('section', { className: 'card' },
       h('div', { className: 'training-head' }, h('h2', {}, `${DAY_NAMES[day]!} `, h('small', {}, formatDate(view.date))), h('span', { className: 'pill' }, `week ${week}`)),
       ...(view.trainings.length
-        ? view.trainings.map((t) => training(session, t, today))
+        ? view.trainings.map((t) => training(session, t, today, view.date))
         : [h('p', { className: 'muted' }, view.beforeStart ? 'Je schema was op deze dag nog niet begonnen.' : 'Rust / herstel. Er staat geen training gepland.')])),
+    withGarmin && garminCard(session, view.date, moving ?? null, redraw),
     extrasSection(session, view, slot),
   );
 }
 
-function training(session: Session, t: PlannedTraining, today: string): Node {
+function training(session: Session, t: PlannedTraining, today: string, date: string): Node {
   const { store, library } = session;
   const { icon, label, distance } = categoryInfo(t.category);
   const done = t.status === 'done', skipped = t.status === 'skipped';
@@ -58,10 +64,10 @@ function training(session: Session, t: PlannedTraining, today: string): Node {
       skipped && h('p', { className: 'muted' }, 'Je hebt deze training overgeslagen.'),
       t.status === 'missed' && h('p', { className: 'missed' }, 'Nog niet afgerond. Heb je hem wel gedaan? Rond hem dan alsnog af.'),
       done && resultSummary(session, t)),
-    !done && !skipped && h('button', { type: 'button', className: 'finish', onclick: () => openResult(session, t) }, '✓ Training afronden'),
+    !done && !skipped && h('button', { type: 'button', className: 'finish', onclick: () => openResult(session, t, date) }, '✓ Training afronden'),
     h('div', { className: 'tools' },
       ...(done
-        ? [distance && tool('✏️', 'Resultaat', () => openResult(session, t)), tool('↩️', 'Ongedaan', reopen)]
+        ? [distance && tool('✏️', 'Resultaat', () => openResult(session, t, date)), tool('↩️', 'Ongedaan', reopen)]
         : [
             tool('🔄', 'Vervangen', () => openSwap(session, t)),
             tool('🗓️', 'Verplaatsen', () => openMove(session, t, today)),
