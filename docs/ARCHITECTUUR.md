@@ -48,3 +48,10 @@ tests/       Tests, met uitkomsten van de oude app in fixtures/
 Per gebruiker is er één document in `app_state` (`state_key = main-v2`), in dezelfde vorm als de oude app. v2 laat velden die het niet kent staan.
 
 Bij het opslaan haalt v2 eerst de laatste versie op en voegt wijzigingen per onderdeel samen. Zo overschrijven telefoon en laptop elkaar niet. De oude app doet dit niet: gebruik beide versies dus niet tegelijk om gegevens in te voeren.
+
+## Installeren en zonder internet
+
+- `src/sw.js` bewaart de bestanden van de app op het apparaat. De bouwstap (`vite.config.ts`) vult de lijst en de versie in. Met internet komt de pagina altijd vers van de server; de kopie is een terugval.
+- Gegevens staan niet in de service worker maar in `LocalCache` (`src/data/cache.ts`), en worden bij uitloggen gewist.
+- `src/app/session-start.ts` laat de laatst ingelogde gebruiker verder werken als de server onbereikbaar is. De server beslist daarna alsnog over de toegang.
+- `src/app/install.ts` toont de installatieknop, of uitleg als de browser geen installatievenster aanbiedt.

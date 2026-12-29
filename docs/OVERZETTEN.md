@@ -25,7 +25,7 @@
 - [ ] Adventures
 - [ ] Coach en uitleg
 - [ ] Beheer van gedeelde video's en verplichte trainingen
-- [ ] Installeren als app en offline openen
+- [x] Installeren als app en offline openen
 - [ ] Databasestructuur, toegangsregels en Garmin-functies in deze repository opnemen
 - [x] Live op het hoofdadres; `/v2/` stuurt door
 

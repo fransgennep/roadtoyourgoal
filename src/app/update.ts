@@ -21,11 +21,9 @@ export function watchForUpdate() {
   void check();
 }
 
-/** De oude app bewaarde bestanden op dit adres. Ruim dat op, zodat nooit meer een oude versie verschijnt. */
-export async function removeOldApp() {
-  try {
-    const here = new URL('./', location.href).href;
-    for (const worker of (await navigator.serviceWorker?.getRegistrations()) ?? []) if (worker.scope === here) await worker.unregister();
-    for (const key of await caches.keys()) if (key.startsWith('road-to-your-goal')) await caches.delete(key);
-  } catch { /* Niet beschikbaar in deze browser. */ }
+/** Bewaart de app op het apparaat voor gebruik zonder internet, en vervangt daarmee ook de service worker van de oude app. */
+export function keepOffline() {
+  if (!import.meta.env.PROD) return;
+  // `updateViaCache: none`: de browser kijkt altijd op de server of er een nieuwere versie is.
+  navigator.serviceWorker?.register('./sw.js', { updateViaCache: 'none' }).catch(() => { /* Dan werkt de app alleen met internet. */ });
 }

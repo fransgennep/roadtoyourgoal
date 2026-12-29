@@ -7,6 +7,7 @@ import { mergeDocuments } from '../src/data/merge';
 import { getTally, isCompleted, isSkipped } from '../src/data/read';
 import { Store } from '../src/data/store';
 import { readProfile } from '../src/domain/profile';
+import { storedUser } from '../src/app/session-start';
 import legacy from './fixtures/legacy-results.json';
 
 const USER = 'gebruiker-1', NOW = '2026-12-07T10:00:00.000Z';
@@ -195,4 +196,30 @@ describe('overnemen uit de oude app', () => {
 
 it('weigert gegevens uit een onbekende versie', () => {
   expect(() => parseDocument({ schemaVersion: 9 })).toThrow('onbekende versie');
+});
+
+describe('zonder internet', () => {
+  it('opent na korte tijd met de kopie van het apparaat als de cloud niet antwoordt', async () => {
+    const cloud = new FakeCloud(), storage = new MemoryStorage();
+    const first = device(cloud, storage);
+    await first.open();
+    first.update((doc) => saveProfile(doc, { ...readProfile(legacy.plans.time10.profile)!, raceTitle: 'Bewaard' }));
+    const slow = { load: () => new Promise<never>(() => {}), save: async () => null };
+    const second = new Store({ cloud: slow, cache: new LocalCache(storage, USER), userId: USER, openTimeoutMs: 10 });
+    await second.open();
+    expect(second.status).toBe('offline');
+    expect(JSON.stringify(second.document.profile)).toContain('Bewaard');
+  });
+  it('wist bij uitloggen ook de kopie van oefeningen en hartslag', () => {
+    const cache = new LocalCache(new MemoryStorage(), USER);
+    cache.writeExtras({ heartRate: { max: 173, resting: null } });
+    expect(cache.readExtras().heartRate?.max).toBe(173);
+    cache.clear();
+    expect(cache.readExtras()).toEqual({});
+  });
+  it('herkent de ingelogde gebruiker, maar niet zonder geldige gegevens', () => {
+    const url = 'https://abc.supabase.co', at = (value: string | null) => storedUser({ getItem: (k: string) => (k === 'sb-abc-auth-token' ? value : null) }, url);
+    expect(at(JSON.stringify({ refresh_token: 'r', user: { id: 'u1' } }))?.id).toBe('u1');
+    for (const value of [null, 'kapot', '{}', JSON.stringify({ user: { id: 'u1' } })]) expect(at(value)).toBeNull();
+  });
 });

@@ -63,6 +63,7 @@ function planCard(session: Session, profile: Profile, week: number, today: strin
   if (!garmin || garmin.runKm) return draw();
   // Eerst tekenen met wat er is, daarna aanvullen met de afstanden van gekoppelde lopen.
   const card = draw('⌚ Kilometers uit Garmin laden…');
+  if (!navigator.onLine) return draw('Zonder internet tellen gekoppelde Garmin-lopen niet mee.');
   garmin.service.linkedRuns().then((runs) => { garmin.runKm = runs; card.replaceWith(draw()); }, (error) => card.replaceWith(draw(errorText(error))));
   return card;
 }

@@ -6,7 +6,7 @@ import { Garmin } from '../data/garmin';
 import { loadHeartRate } from '../data/heart-rate-settings';
 import { EMPTY_LIBRARY, loadLibrary } from '../data/library';
 import { getCurrentWeek, getProfile, getRewardSettings, getTally, hasPlan, planIsOutdated } from '../data/read';
-import { Store } from '../data/store';
+import { Store, withTimeout } from '../data/store';
 import { today } from '../domain/calendar';
 import { levelFor } from '../domain/rewards';
 import type { Profile, Slot } from '../domain/types';
@@ -25,8 +25,10 @@ import '../styles/app.css';
 import { GARMIN_ACCOUNTS, SUPABASE_KEY, SUPABASE_URL } from './config';
 import { errorText, openDialog, toast } from './dialog';
 import { h } from './dom';
+import { canInstall, install, installCard } from './install';
 import type { Session } from './session';
-import { removeOldApp, watchForUpdate } from './update';
+import { currentUser } from './session-start';
+import { keepOffline, watchForUpdate } from './update';
 
 // Links uit e-mails zetten hun gegevens achter het #; Supabase ruimt dat op bij het starten.
 const link = new URLSearchParams(location.hash.slice(1));
@@ -37,17 +39,21 @@ const show = (...content: Node[]) => app.replaceChildren(...content);
 /** Adressen uit eerdere versies. */
 const PAGES: Record<string, string> = { '#doel': '#koers', '#tussenstand': '#koers', '#tempolijn': '#koers-tempo' };
 
-const showLogin = (notice = '') => show(authScreen(client, (user) => void start(user), notice));
+const showLogin = (notice = '') => show(authScreen(client, (user) => void start(user), notice), installCard());
 
-async function start(user: User) {
+/** `reachable`: is de server net bereikt? Zo niet, open dan meteen met de kopie van dit apparaat; bijwerken volgt vanzelf. */
+async function start(user: User, reachable = true) {
+  const waitMs = reachable && navigator.onLine ? 4000 : 0;
   showIntro();
   show(h('p', { role: 'status' }, 'Je trainingsschema wordt geladen…'));
   const cache = new LocalCache(localStorage, user.id);
-  const store = new Store({ cloud: supabaseCloud(client, user.id), cache, userId: user.id, legacy: localStorage });
+  const store = new Store({ cloud: supabaseCloud(client, user.id), cache, userId: user.id, legacy: localStorage, openTimeoutMs: waitMs });
   const session: Session = { client, userId: user.id, email: user.email ?? '', store, library: EMPTY_LIBRARY, libraryError: null, heartRate: null, garmin: null };
   if (GARMIN_ACCOUNTS.includes(session.email.toLowerCase())) session.garmin = { service: new Garmin(client, user.id, SUPABASE_URL, SUPABASE_KEY), activities: new Map(), cards: new Map(), runKm: null };
+  let leaving = false;
   const signOut = async () => {
     await store.flush();
+    leaving = true;
     stop.abort();
     cache.clear();
     await client.auth.signOut({ scope: 'local' });
@@ -58,6 +64,7 @@ async function start(user: User) {
     // Eerst openstaande wijzigingen afhandelen, zodat er na het verwijderen niets meer wordt verstuurd.
     await store.flush().catch(() => {});
     await deleteAccount(client);
+    leaving = true;
     stop.abort();
     store.close();
     clearLegacyCopies(localStorage, user.id);
@@ -66,12 +73,28 @@ async function start(user: User) {
     showLogin('Je account en al je gegevens zijn verwijderd.');
   };
   const stop = new AbortController();
+  // Oefeningen en hartslag. Zonder verbinding geldt de laatste kopie; een nieuw schema maken of keuzes wijzigen kan dan niet.
+  let extrasFresh = false;
+  const loadExtras = async (first = false) => {
+    const saved = cache.readExtras(), wait = <T>(work: Promise<T>) => (saved.library ? withTimeout(work, first ? waitMs : 15_000) : work);
+    const [library, heartRate] = await Promise.allSettled([wait(loadLibrary(client, user.id)), wait(loadHeartRate(client, user.id))]);
+    extrasFresh = library.status === 'fulfilled' && heartRate.status === 'fulfilled';
+    if (library.status === 'fulfilled') {
+      session.library = library.value;
+      session.libraryError = null;
+      cache.writeExtras({ library: library.value });
+    } else {
+      session.library = saved.library ?? session.library;
+      session.libraryError = navigator.onLine ? errorText(library.reason) : 'Hiervoor heb je internet nodig.';
+    }
+    if (heartRate.status === 'fulfilled') cache.writeExtras({ heartRate: heartRate.value });
+    session.heartRate = heartRate.status === 'fulfilled' ? heartRate.value : session.heartRate ?? saved.heartRate ?? null;
+  };
 
   try {
     await Promise.all([
       store.open(),
-      loadLibrary(client, user.id).then((library) => { session.library = library; }, (error) => { session.libraryError = errorText(error); }),
-      loadHeartRate(client, user.id).then((settings) => { session.heartRate = settings; }, () => {}),
+      loadExtras(true),
     ]);
   } catch (error) {
     show(h('p', { role: 'alert' }, errorText(error)), h('button', { type: 'button', onclick: () => location.reload() }, 'Opnieuw proberen'));
@@ -103,7 +126,7 @@ async function start(user: User) {
       show(header(session, profile, signOut, removeAccount, planned ? weekNav(session, week, today(), (next) => { week = next; render(); }) : false), ...content(session, profile, week, (day) => { location.hash = `dag-${week}-${day}`; }));
     }
   };
-  store.subscribe(render);
+  const unsubscribe = store.subscribe(render);
   const toTop = () => {
     const part = (PAGES[location.hash] ?? location.hash).match(/^#(koers-\w+)$/)?.[1], target = part && document.getElementById(part);
     if (target) target.scrollIntoView();
@@ -115,11 +138,23 @@ async function start(user: User) {
 
   // Terug in beeld of weer verbinding: haal wijzigingen van andere apparaten op en verstuur wat nog openstaat.
   const sync = () => {
-    if (document.visibilityState === 'visible') void store.refresh().catch(() => {});
-    else void store.flush().catch(() => {});
+    if (document.visibilityState !== 'visible') return void store.flush().catch(() => {});
+    void store.refresh().catch(() => {});
+    if (!extrasFresh) void loadExtras().then(() => { if (extrasFresh && !stop.signal.aborted) store.redraw(); });
   };
   document.addEventListener('visibilitychange', sync, { signal: stop.signal });
-  window.addEventListener('online', sync, { signal: stop.signal });
+  window.addEventListener('online', () => { store.redraw(); sync(); }, { signal: stop.signal });
+  window.addEventListener('offline', () => store.redraw(), { signal: stop.signal });
+  // Geopend met de kopie van dit apparaat, bijvoorbeeld door een trage verbinding: haal de rest meteen alsnog op.
+  if (navigator.onLine && (store.status === 'offline' || !extrasFresh)) sync();
+  // De server kan een oude sessie weigeren. Wat nog niet verstuurd is, blijft op dit apparaat staan tot de gebruiker weer inlogt.
+  const { data: watch } = client.auth.onAuthStateChange((event) => {
+    if (event !== 'SIGNED_OUT' || leaving || stop.signal.aborted) return;
+    stop.abort();
+    unsubscribe();
+    showLogin('Je bent uitgelogd. Log opnieuw in; je wijzigingen op dit apparaat blijven bewaard.');
+  });
+  stop.signal.addEventListener('abort', () => watch.subscription.unsubscribe());
 }
 
 function header(session: Session, profile: Profile | null, signOut: () => Promise<void>, removeAccount: () => Promise<void>, nav: Node | false | null): Node {
@@ -147,7 +182,7 @@ function header(session: Session, profile: Profile | null, signOut: () => Promis
       });
     };
   };
-  const offline = session.store.status === 'offline';
+  const offline = session.store.status === 'offline' || !navigator.onLine;
   const back = h('button', { type: 'button', className: 'back', ariaLabel: 'Terug naar mijn week', onclick: () => { location.hash = ''; } }, h('span', {}, '‹'), 'Mijn week');
   return h('header', { className: isSubPage ? '' : 'hero' },
     h('div', { className: 'header-top' }, isSubPage ? back : h('div', {}, h('h1', {}, title), h('p', { className: 'muted' }, detail)), h('div', { className: 'header-buttons' }, !!profile && menuButton(session), account)),
@@ -169,7 +204,8 @@ function menuButton(session: Session): Node {
         item('💪', 'Mijn oefeningen', 'Kies wat je wel en niet wilt doen', () => { location.hash = 'oefeningen'; }),
         item('🗓️', 'Schema maken', planIsOutdated(doc) ? 'Je profiel is gewijzigd: vernieuw je schema' : planned ? 'Vernieuw je planning' : 'Je hebt nog geen schema', () => openGenerate(session))),
       ...(planned && getProfile(doc)?.goalType === 'time' ? [item('🧭', 'Mijn koers', 'Lig je op schema voor je doeltijd?', () => { location.hash = 'koers'; })] : []),
-      item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }));
+      item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }),
+      ...(canInstall() ? [item('📲', 'Zet op je apparaat', 'Met een eigen icoon, ook zonder internet te openen', () => void install())] : []));
   };
   return h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Menu', onclick: open }, lineIcon('M4 7h16M4 12h16M4 17h16'));
 }
@@ -191,16 +227,16 @@ function content(session: Session, profile: Profile | null, week: number, onDay:
   return [
     ...(planIsOutdated(doc) ? [prompt('Je profiel is gewijzigd sinds je schema is gemaakt.', 'Schema vernieuwen', () => openGenerate(session))] : []),
     weekScreen(session, week, today(), onDay),
+    installCard(),
   ];
 }
 
 watchForUpdate();
-void removeOldApp();
-const { data } = await client.auth.getSession();
-const { session } = data;
+keepOffline();
+const { user, session } = await currentUser(client, localStorage, SUPABASE_URL, navigator.onLine);
 if (link.has('error_description')) history.replaceState(null, '', location.pathname);
 if (session && link.get('type') === 'recovery') {
   history.replaceState(null, '', location.pathname);
   show(newPasswordForm(client, () => { toast('Je nieuwe wachtwoord is opgeslagen.'); void start(session.user); }));
-} else if (session) void start(session.user);
+} else if (user) void start(user, !!session);
 else showLogin(link.has('error_description') ? 'Deze link is verlopen of al gebruikt. Vraag hieronder een nieuwe aan.' : '');

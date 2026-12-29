@@ -15,8 +15,13 @@ interface Options {
   /** Alleen bekijken: er wordt nooit iets opgeslagen. */
   readOnly?: boolean;
   saveDelayMs?: number;
+  /** Zo lang wachten we bij het openen op de cloud als er een kopie op het apparaat staat. */
+  openTimeoutMs?: number;
   now?: () => string;
 }
+
+export const withTimeout = <T>(work: Promise<T>, ms: number): Promise<T> =>
+  Promise.race([work, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Geen verbinding.')), ms))]);
 
 /**
  * De enige plek die gegevens bewaart. Schermen lezen `document`, wijzigen via `update` en
@@ -39,7 +44,7 @@ export class Store {
     const cached = cache.read();
     let remote;
     try {
-      remote = await cloud.load();
+      remote = await (cached ? withTimeout(cloud.load(), this.options.openTimeoutMs ?? 5000) : cloud.load());
     } catch (error) {
       if (!cached) throw error;
       this.base = cached.base;

@@ -56,7 +56,7 @@ export function garminCard(session: Session, date: string, t: PlannedTraining | 
   if (known !== undefined) show(known);
   else {
     card.append(h('p', { className: 'muted', role: 'status' }, '⌚ Garmin-gegevens laden…'));
-    garmin.service.linked(date).then((activity) => {
+    (navigator.onLine ? garmin.service.linked(date) : Promise.reject(new Error('Voor Garmin heb je internet nodig.'))).then((activity) => {
       garmin.activities.set(date, activity);
       show(activity);
     }, (error) => {
