@@ -88,6 +88,11 @@ export class Store {
     this.emit();
   }
 
+  /** Tekent opnieuw als er iets buiten het document is gewijzigd, zoals de hartslag. */
+  redraw(): void {
+    this.emit();
+  }
+
   /** Stopt voorgoed, bijvoorbeeld na het verwijderen van het account: er wordt niets meer bewaard of verstuurd. */
   close(): void {
     this.closed = true;

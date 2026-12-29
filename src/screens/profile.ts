@@ -86,7 +86,7 @@ export function openProfile(session: Session) {
     card('Doelgegevens', '', field('Naam van je doel', title), field('Startdatum', start, 'Bepaalt wanneer week 1 begint.'), field('Trainingsdoel', goal), distanceField, targetField, weeksField),
     card('Weekplanning', 'Kies per dag welke training je wilt doen.', ...days.map((select, i) => h('label', { className: 'day-choice' }, DAY_NAMES[i]!, select))),
     running,
-    card('❤️ Hartslaginstellingen', heart ? 'Voor de hartslagzones bij je trainingen.' : 'Je hartslaggegevens konden niet worden geladen. De rest van je profiel kun je wel opslaan.', field('Maximale hartslag', maxHr), field('Rusthartslag (optioneel)', restHr)),
+    card('❤️ Hartslaginstellingen', heart ? `Voor je rustige duurlopen en hartslagzones.${session.garmin ? ' Meet Garmin een hogere hartslag, dan wordt je maximum bijgewerkt.' : ''}` : 'Je hartslaggegevens konden niet worden geladen. De rest van je profiel kun je wel opslaan.', field('Maximale hartslag', maxHr), field('Rusthartslag (optioneel)', restHr)),
     status, submit);
   form.onchange = refresh;
   refresh();
@@ -101,11 +101,13 @@ export function openProfile(session: Session) {
     try {
       const problem = heartChanged ? validateHeartRate(nextHeart) : null;
       if (problem) throw new Error(problem);
-      store.update((doc) => saveProfile(doc, read()));
+      saveProfile(store.document, read()); // Controleert de invoer voordat er iets wordt bewaard.
       if (heartChanged) {
         await saveHeartRate(session.client, session.userId, nextHeart);
         session.heartRate = nextHeart;
       }
+      store.update((doc) => saveProfile(doc, read()));
+      if (heartChanged) store.redraw();
       dialog.close();
       if (planIsOutdated(store.document) || !store.document.trainingPlan) openGenerate(session);
       else toast('Profiel opgeslagen.');

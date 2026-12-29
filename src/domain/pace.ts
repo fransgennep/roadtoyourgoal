@@ -103,6 +103,9 @@ export function easyPace(level: number) {
   return { fast: paceAt(level, 0.72), slow: paceAt(level, 0.6), middle: paceAt(level, 0.67) };
 }
 
+/** Verwacht tempo van een rustige duurloop: de langzame helft, want sneller levert weinig extra op en kost wel herstel. */
+export const easyRange = (level: number): PaceRange => ({ fast: Math.round(easyPace(level).middle), slow: Math.round(easyPace(level).slow) });
+
 /** Midden van het tempo volgens het schema, zonder evaluaties. `null` als een tempo hier niets zegt. */
 export function expectedPace(profile: Profile, week: number, type: QualityType, title: string): number | null {
   // Heuvelop en bij sprints zegt een tempo per kilometer niets: daar telt de inspanning.

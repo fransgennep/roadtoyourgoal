@@ -10,6 +10,7 @@ import type { PlannedTraining } from '../../data/read';
 import { RATINGS } from '../ratings';
 import { activityCharts } from './charts';
 import { routeMap } from './map';
+import { maxHeartRateNotice } from './max-heart-rate';
 import { openPicker } from './picker';
 
 const VERDICTS: Record<Verdict, string> = { good: '🟢', mixed: '🟠', bad: '🔴', unknown: '⚪' };
@@ -70,6 +71,7 @@ function filled(session: Session, activity: GarminActivity, t: PlannedTraining |
     h('div', { className: 'tiles' },
       tile(km.toLocaleString('nl-NL', { maximumFractionDigits: 2 }), 'km'), tile(duration(seconds), 'tijd'), tile(km > 0 ? formatTime(seconds / km) : '–', 'min/km'),
       tile(hr ? String(Math.round(hr)) : '–', maxHr ? `bpm · max ${Math.round(maxHr)}` : 'bpm')),
+    ...maxHeartRateNotice(session, activity),
     ...(review ? [reviewSection(review)] : []),
     ...(review && review.blocks.length > 1 ? [blockTable(review)] : []),
     ...(samples.length ? [] : [h('p', { className: 'muted' }, 'Garmin gaf voor deze activiteit geen meetpunten. Daarom zie je hier geen grafieken en beoordeling per deel.')]),

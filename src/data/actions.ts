@@ -9,7 +9,7 @@ import { testTitle, type TestRun } from '../domain/test-run';
 import type { Profile, Rating, Slot } from '../domain/types';
 import { decode, isObject, readKey, type UserDocument } from './document';
 import { extraEntry, isProgressKey, isResultKey, keys, oldMoveKeys, plannedEntry } from './keys';
-import { QUALITY_TYPE, distanceNeed, getAdventure, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, testSlot, type StrengthLog } from './read';
+import { QUALITY_TYPE, distanceNeed, getAdventure, getMaxHeartRateChanges, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, testSlot, type MaxHeartRateChange, type StrengthLog } from './read';
 
 /**
  * Alles wat een gebruiker kan wijzigen. Elke actie krijgt het huidige document en geeft een nieuw
@@ -176,6 +176,9 @@ export function planTest(doc: UserDocument, week: number, km: number, now: strin
   if (!slot) throw new InputError('In die week staat geen interval of tempoloop meer open.');
   return swapTraining(doc, slot, { type: slot.category, label: testTitle(km) }, now);
 }
+
+export const saveMaxHeartRateChange = (doc: UserDocument, activity: string, change: MaxHeartRateChange) =>
+  write(doc, { [keys.maxHeartRate]: { ...getMaxHeartRateChanges(doc), [activity]: change } });
 
 export function saveRewardSettings(doc: UserDocument, settings: RewardSettings) {
   if (settings.levels[0]?.xp !== 0 || settings.levels.some((l, i) => i > 0 && l.xp <= settings.levels[i - 1]!.xp)) {

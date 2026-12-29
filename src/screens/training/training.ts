@@ -7,10 +7,12 @@ import { getProfile, getResult, getStrengthLogs, getWeek, type PlannedTraining }
 import { DAY_NAMES } from '../../domain/calendar';
 import { categoryInfo } from '../../domain/categories';
 import type { Exercise } from '../../domain/exercises';
-import { easyPace, effortText, formatPaceRange, repetitionTime, trainingLevel } from '../../domain/pace';
-import type { Slot } from '../../domain/types';
+import { easyHeartRate } from '../../domain/heart-rate';
+import { easyRange, effortText, formatPaceRange, repetitionTime, trainingLevel } from '../../domain/pace';
+import type { Profile, Slot } from '../../domain/types';
 import { exerciseImage } from '../exercise-image';
 import { formatDate, paceText } from '../format';
+import { openProfile } from '../profile';
 import { extrasSection } from './extras';
 import { openInfo } from './info';
 import { openMove } from './move';
@@ -47,8 +49,6 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
   const detail = t.quality ? t.quality.title : hasExercises(t.category) || t.category === 'thuisvideo' ? '' : t.label;
 
   const profile = getProfile(store.document);
-  const range = profile?.goalType === 'time' && t.category === 'duurloop' ? easyPace(trainingLevel(profile, t.slot.week).used) : null;
-  const easy = range && formatPaceRange({ fast: Math.round(range.fast), slow: Math.round(range.slow) });
   const tool = (symbol: string, text: string, onclick: () => void) => h('button', { type: 'button', className: 'tool', onclick }, h('span', {}, symbol), text);
   const change = (action: () => void) => () => {
     try { action(); } catch (error) { toast(errorText(error)); }
@@ -63,7 +63,7 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
       !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
       !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Tijd per herhaling: ${repetitionTime(t.quality)!.replace(' per ', ' over ')}`),
       !!t.quality?.target && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'koers-tempo'; } }, '📈 Bekijk mijn tempo'),
-      !!easy && h('p', {}, `Rustig tempo: ${easy}`),
+      ...(profile && t.category === 'duurloop' ? easyGuide(session, profile, t.slot.week, done) : []),
       !!t.replaces && h('small', {}, `Vervangt: ${t.replaces}`),
       t.shownOn !== t.slot.day && h('small', {}, `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`),
       skipped && h('p', { className: 'muted' }, 'Je hebt deze training overgeslagen.'),
@@ -84,6 +84,19 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
     ...exercises.map(exerciseCard),
     t.category === 'kracht' && strengthLogs(session, t, exercises),
   );
+}
+
+/** Een rustige loop stuur je op inspanning: hartslag als die bekend is, anders praten. Het tempo is alleen een verwachting. */
+function easyGuide(session: Session, profile: Profile, week: number, done: boolean): (Node | false)[] {
+  const max = session.heartRate?.max, heart = max ? easyHeartRate(max) : null;
+  const pace = profile.goalType === 'time' && formatPaceRange(easyRange(trainingLevel(profile, week).used));
+  return [
+    h('p', {}, heart ? `❤️ Hartslag: ${heart.low}–${heart.high}` : '💬 Zo rustig dat je nog hele zinnen kunt praten'),
+    !!pace && h('p', {}, `Verwacht tempo: ${pace}, langzamer mag altijd`),
+    !done && h('small', {}, heart ? `Op basis van je maximum van ${max}. Kom je erboven, loop dan langzamer. De eerste 10 minuten zegt je hartslag nog weinig. Twijfel je aan de meting? Je moet nog hele zinnen kunnen praten.`
+      : 'Lukt praten niet meer? Loop dan langzamer of wandel even.'),
+    !heart && !done && !!session.heartRate && h('button', { type: 'button', className: 'plain', onclick: () => openProfile(session) }, '❤️ Maximale hartslag invullen'),
+  ];
 }
 
 function resultSummary({ store }: Session, t: PlannedTraining): Node {

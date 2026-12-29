@@ -19,6 +19,8 @@ export const keys = {
   rewardSettings: 'rtyg.rewards.settings.v1',
   adventure: 'rtyg.adventures.v1',
   showTests: 'rtyg.showTestsForAllGoals.v1',
+  /** Per Garmin-activiteit wat er met een hogere maximale hartslag is gedaan. */
+  maxHeartRate: 'rtyg.heartRate.fromGarmin.v1',
   personalRuns: 'rtyg.running.personal.v1',
   personalVideos: 'rtyg.personalVideos.v1',
   hiddenVideos: 'rtyg.hiddenVideos.v1',

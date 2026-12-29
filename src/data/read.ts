@@ -248,6 +248,19 @@ export function getAdventure(doc: UserDocument): Adventure {
   return { enabled: raw.enabled !== false, startedAt: String(raw.startedAt ?? ''), entries: isObject(raw.entries) ? (raw.entries as Adventure['entries']) : {} };
 }
 
+export interface MaxHeartRateChange {
+  from: number;
+  to: number;
+  /** `false`: de gebruiker wilde deze meting niet overnemen. */
+  used: boolean;
+}
+
+/** Hogere maximale hartslagen uit Garmin die al zijn afgehandeld, per activiteit. */
+export function getMaxHeartRateChanges(doc: UserDocument): Record<string, MaxHeartRateChange> {
+  const raw = readKey(doc, keys.maxHeartRate);
+  return isObject(raw) ? (raw as Record<string, MaxHeartRateChange>) : {};
+}
+
 export const hasPlan = (doc: UserDocument) => !!doc.trainingPlan?.generatedAt;
 
 /** Is het profiel gewijzigd sinds het schema is gemaakt? */

@@ -4,7 +4,7 @@ import type { Session } from '../app/session';
 import { allFeedback, getCurrentWeek, getProfile, getRunKm, getWeek, storedWeek, type RunVolume } from '../data/read';
 import { categoryInfo } from '../domain/categories';
 import { reviewGoal, type GoalCheck } from '../domain/goal';
-import { LEVEL_PER_WEEK, easyPace, formatPaceRange, qualityWorkout, raceTime, trainingLevel, type QualityWorkout } from '../domain/pace';
+import { LEVEL_PER_WEEK, easyRange, formatPaceRange, qualityWorkout, raceTime, trainingLevel, type QualityWorkout } from '../domain/pace';
 import { formatTime, parseTime } from '../domain/time';
 import type { Feedback, Profile } from '../domain/types';
 import { correctionChart, paceLineChart } from './pace-chart';
@@ -18,7 +18,7 @@ export function courseScreen(session: Session, today: string): Node {
   const review = planReview(session, profile, week), { current, used, goal } = trainingLevel(profile, week);
   const feedback = allFeedback(doc), km = distanceName(profile.distanceKm);
   const planned = getWeek(doc, week, today).flatMap((day) => day.trainings).flatMap((t) => (t.quality?.target ? [t.quality] : []));
-  const easy = easyPace(used), left = Math.ceil((goal - used) / LEVEL_PER_WEEK);
+  const left = Math.ceil((goal - used) / LEVEL_PER_WEEK);
   const jump = (label: string, id: string) => h('button', { type: 'button', onclick: () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }) }, label);
   // Zolang het schema geen rekening houdt met de eigen omvang, gaat vernieuwen voor alles.
   const oldPlan = Array.from({ length: profile.weeks }, (_, i) => storedWeek(doc, i + 1)).slice(week - 1).flat(2).some((label) => / @ /.test(label));
@@ -36,7 +36,7 @@ export function courseScreen(session: Session, today: string): Node {
     h('section', { className: 'card goal', id: 'koers-tempo' }, h('h2', {}, '📈 Mijn tempo'),
       h('p', { className: 'muted' }, `Je tempo in week ${week}. Hoe korter het snelle deel, hoe sneller. Na elke beoordeling schuift de lijn mee.`),
       paceLineChart(profile, week, feedback, planned),
-      h('p', {}, `Rustige duurlopen: ${formatPaceRange({ fast: Math.round(easy.fast), slow: Math.round(easy.slow) })}.`),
+      h('p', {}, `Rustige duurlopen: ${formatPaceRange(easyRange(used))}, langzamer mag altijd.`),
       h('h3', {}, 'Wat je beoordelingen doen'), h('p', { className: 'muted' }, 'Seconden per kilometer ten opzichte van het schema. Omhoog is sneller.'),
       correctionChart(feedback, 'interval'), correctionChart(feedback, 'tempo'),
       paceSteps(profile, week, feedback, planned)),
@@ -110,6 +110,7 @@ function paceSteps(profile: Profile, week: number, feedback: Feedback[], thisWee
       step('Je doel', `${distance} in ${profile.targetTime} vraagt een score van ${goal.toFixed(1)}, ofwel ${pace(parseTime(profile.targetTime) / profile.distanceKm)}.`),
       step(`Waar je in week ${week} op traint`, current === null ? `Score ${used.toFixed(1)}.` : `Score ${used.toFixed(1)}, gelijk aan ${distance} in ${time(used)}. Je begint op je huidige niveau. Daarna rekent het schema met hoogstens ${LEVEL_PER_WEEK.toLocaleString('nl-NL')} punt groei per week, tot je bij je doel bent. Dat is een vuistregel. Een testloop past je niveau aan op wat je echt kunt. Zo train je niet boven je kunnen.`),
       step('Schematempo', 'Hoe langer één snel deel duurt, hoe rustiger het tempo. De inspanning volgt de zones van Daniels: herhalingen tot 2 minuten rond 105 tot 110% van je maximale zuurstofopname, 3 tot 5 minuten rond 100%, en een tempoloop rond 85 tot 88%. Dit geldt ook voor trainingen die je zelf toevoegt.', ...today.filter((x) => x.work.schema).map(({ label, work, planned }) => `${label} deze week: ${work.title} op ${formatPaceRange(work.schema!)}${planned ? '' : ' (staat niet in jouw week)'}.`)),
+      step('Rustige duurlopen', `Rustig is ongeveer 60 tot 67% van je maximale zuurstofopname. Bij jouw score is dat ${formatPaceRange(easyRange(used))}. Dit is een verwachting: je hartslag en of je nog kunt praten gaan voor.`),
       step('Hoeveel je loopt', `Het schema vertrekt vanaf je huidige ${profile.currentKm} km per week en je langste loop van ${profile.longestKm} km. De omvang groeit in gewone weken hoogstens 6%, met af en toe een rustigere week. In de laatste twee weken loop je ongeveer de helft minder, op hetzelfde tempo.`, 'Interval en tempo zijn samen een klein deel van je week. Grenzen staan in minuten, omdat een uur lopen voor iedereen ongeveer even zwaar is en 10 km niet.'),
       step('Richttempo: dit loop je', 'Je eigen beoordelingen passen het schematempo aan. De laatste vijf trainingen van dezelfde soort tellen mee.', ...today.filter((x) => x.work.target).map(({ label, work: { target, correction } }) => {
         const { seconds, count } = correction;

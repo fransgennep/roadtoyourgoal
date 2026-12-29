@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { easyHeartRate, higherMax } from '../src/domain/heart-rate';
 import { lapsFromGarmin, pointsFromGarmin, readZones } from '../src/data/garmin';
 import { findBlocks, parseStructure } from '../src/domain/garmin/blocks';
 import { reviewEasy, reviewQuality } from '../src/domain/garmin/review';
@@ -165,4 +166,20 @@ describe('antwoord van Garmin lezen', () => {
     expect(readZones({ available: false, status: 404 })).toBeNull();
     expect(readZones([])).toBeNull();
   });
+});
+
+describe('maximale hartslag', () => {
+  const at = (peak: number, seconds: number): Sample[] => Array.from({ length: 600 }, (_, t) => ({ t, speed: 3, hr: t < seconds ? peak : 150, distance: null, lat: null, lon: null }));
+  it('neemt een kleine, vastgehouden stap over', () => expect(higherMax(173, 175, at(175, 10))).toEqual({ max: 175, sure: true }));
+  it('vraagt het bij een korte piek, een grote sprong of zonder meetpunten', () => {
+    expect(higherMax(173, 175, at(175, 2))).toEqual({ max: 175, sure: false });
+    expect(higherMax(173, 190, at(190, 30))).toEqual({ max: 190, sure: false });
+    expect(higherMax(173, 175, [])).toEqual({ max: 175, sure: false });
+  });
+  it('verlaagt nooit en negeert onmogelijke waarden', () => {
+    expect(higherMax(173, 173, at(173, 60))).toBeNull();
+    expect(higherMax(173, 160, at(160, 60))).toBeNull();
+    expect(higherMax(173, 250, [])).toBeNull();
+  });
+  it('rustige duurloop blijft onder 80%, net als in de beoordeling', () => expect(easyHeartRate(173)).toEqual({ low: 112, high: 138 }));
 });
