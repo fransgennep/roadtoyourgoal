@@ -278,6 +278,53 @@
       "group": "plyometrisch",
       "image": "plyo-hurdle-hops",
       "description": "Spring kort en ritmisch over lage obstakels met minimale grondcontacttijd."
+    },
+    {
+      "name": "Countermovement jumps",
+      "dose": "3 × 5",
+      "group": "plyometrisch",
+      "image": "plyo-squat-jump",
+      "description": "Zak vanuit stand snel kort in, spring direct zo hoog mogelijk en sta tussen de sprongen even stil.",
+      "variantOf": "Squat jumps"
+    },
+    {
+      "name": "Pause squat jumps",
+      "dose": "3 × 6",
+      "group": "plyometrisch",
+      "image": "plyo-squat-jump",
+      "description": "Zak in een squat, houd 2 seconden stil en spring dan zonder extra vering explosief omhoog.",
+      "variantOf": "Squat jumps"
+    },
+    {
+      "name": "Split squat jumps",
+      "dose": "3 × 6 per been",
+      "group": "plyometrisch",
+      "image": "plyo-lunge-jumps",
+      "description": "Spring vanuit een lunge omhoog en land met dezelfde voet voor. Wissel pas na de hele set van been.",
+      "variantOf": "Lunge jumps"
+    },
+    {
+      "name": "Forward pogo jumps",
+      "dose": "3 × 15 meter",
+      "group": "plyometrisch",
+      "image": "plyo-pogo",
+      "description": "Veer met beide voeten tegelijk in kleine sprongen vooruit, met stijve enkels en kort grondcontact.",
+      "variantOf": "Pogo jumps"
+    },
+    {
+      "name": "Skater stick landings",
+      "dose": "3 × 6 per kant",
+      "group": "plyometrisch",
+      "image": "plyo-side-skaters",
+      "description": "Spring zijwaarts naar één been en houd de landing 2 seconden stil voordat je terugspringt.",
+      "variantOf": "Side skaters"
+    },
+    {
+      "name": "High knees",
+      "dose": "3 × 20 seconden",
+      "group": "plyometrisch",
+      "image": "home-dribble",
+      "description": "Trek je knieën snel om en om op tot heuphoogte en land licht op je voorvoeten."
     }
   ],
   "thuis": [

@@ -6,7 +6,7 @@ import { ALL_ACTIVITIES, DEFAULT_ACTIVITIES, type ActivityOptions } from '../dom
 import type { Slot } from '../domain/types';
 import { isObject, readKey, type UserDocument } from './document';
 import { testDistance } from '../domain/test-run';
-import { RACE_PROGRAMS, isRaceDistance } from '../domain/workouts';
+import { RACE_PROGRAMS, isRaceDistance, normalTitle, recoveryText, workoutGuide } from '../domain/workouts';
 import { keys } from './keys';
 import { getProfile, storedCategories, storedWeek } from './read';
 import { plannedTitle } from '../domain/load';
@@ -119,7 +119,6 @@ export interface RunItem {
 
 /** "5 x 1,2 km" en "5 × 1.2 km" zijn dezelfde training. */
 export const sameTitle = (a: string, b: string) => normalTitle(a) === normalTitle(b);
-const normalTitle = (title: string) => title.toLowerCase().replace(/x/g, '×').replace(/,/g, '.').replace(/\s+/g, '');
 
 /** Looptrainingen: de standaardlijst, wat er in het programma van dit doel zit, en eigen trainingen. */
 export function runItems(doc: UserDocument, type: RunType): RunItem[] {
@@ -177,7 +176,10 @@ const item = (values: Partial<LibraryItem> & { key: string; name: string; enable
 /** Alles waaruit de gebruiker bij een soort kan kiezen, met wat er aan en uit staat. */
 export function libraryItems(doc: UserDocument, library: Library, category: Category): LibraryItem[] {
   const type = RUN_TYPE[category];
-  if (type) return runItems(doc, type).map((x) => item({ key: x.id, name: x.title, own: x.own, enabled: x.enabled }));
+  if (type) return runItems(doc, type).map((x) => {
+    const guide = workoutGuide(x.title);
+    return item({ key: x.id, name: x.title, own: x.own, enabled: x.enabled, detail: guide ? `${recoveryText(guide.recovery)} rust` : '', description: guide?.how ?? '' });
+  });
   const enabled = library.enabled[category];
   if (category === 'thuisvideo') {
     return allVideos(doc, library).map((v) => item({ key: `video:${v.id}`, name: v.title, description: v.description, image: youtubeId(v.url) ?? '', own: v.own, enabled: !!enabled?.includes(`video:${v.id}`) }));

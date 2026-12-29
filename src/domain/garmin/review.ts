@@ -1,5 +1,6 @@
 import { formatPaceRange, isSprint, type PaceRange } from '../pace';
 import { formatTime } from '../time';
+import { workoutGuide } from '../workouts';
 import type { QualityType, Rating } from '../types';
 import { findBlocks, parseStructure, type Block } from './blocks';
 import { average, type Sample, type Split } from './series';
@@ -90,11 +91,13 @@ export function reviewQuality(input: {
 
   // 4. Inspanning.
   const peaks = blocks.map((b) => b.peakHr).filter((x) => x !== null), averages = blocks.map((b) => b.hr).filter((x) => x !== null);
-  const [low, high] = type === 'interval' ? [0.86, 0.97] : [0.8, 0.92];
+  const [low, high] = (workoutGuide(title)?.heart ?? (type === 'interval' ? [0.86, 0.97] : [0.8, 0.92])) as [number, number];
   const load = maxHr ? (type === 'interval' ? peaks.length && mean(peaks) / maxHr : averages.length && mean(averages) / maxHr) || null : null;
   if (load) findings.push(`${type === 'interval' ? 'Je hartslag piekte gemiddeld op' : 'Je hartslag was gemiddeld'} ${percent(load)} van je maximum. Passend voor deze training is ongeveer ${percent(low)} tot ${percent(high)}.`);
   const recoveries = blocks.map((b) => b.recovery).filter((x) => x !== null);
-  const poorRecovery = type === 'interval' && recoveries.length >= 2 && mean(recoveries) < 15;
+  // Bij pauzes tot een minuut hoort je hartslag hoog te blijven.
+  const shortRest = (workoutGuide(title)?.recovery ?? 2) <= 1;
+  const poorRecovery = type === 'interval' && !shortRest && recoveries.length >= 2 && mean(recoveries) < 15;
   if (recoveries.length >= 2) findings.push(`In de rust zakte je hartslag gemiddeld ${Math.round(mean(recoveries))} slagen.`);
 
   // 5. Oordeel en advies.

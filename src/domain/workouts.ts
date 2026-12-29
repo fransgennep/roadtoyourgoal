@@ -1,4 +1,5 @@
-import type { Profile } from './types';
+import runningWorkouts from '../content/running-workouts.json';
+import type { Profile, QualityType } from './types';
 
 export type RaceDistance = 5 | 10 | 21.1 | 42.2;
 
@@ -62,3 +63,24 @@ export function generalWorkout(profile: Profile, week: number): string {
   const index = Math.floor(((week - 1) * list.length) / profile.weeks);
   return list[Math.max(0, Math.min(list.length - 1, index))]!;
 }
+
+/** Uitvoering van een training die afwijkt van de standaard (ongeveer 2 minuten dribbelen tussen de snelle delen). */
+export interface WorkoutGuide {
+  title: string;
+  type: QualityType;
+  how: string;
+  /** Minuten rust tussen de snelle delen. */
+  recovery: number;
+  /** Vaste inspanning als deel van de maximale zuurstofopname, als de korte rust een ander tempo vraagt dan de duur. */
+  fraction?: number;
+  /** Hartslag als deel van het maximum: laag en hoog. */
+  heart?: number[];
+}
+
+/** "5 x 1,2 km" en "5 × 1.2 km" zijn dezelfde training. */
+export const normalTitle = (title: string) => title.toLowerCase().replace(/x/g, '×').replace(/,/g, '.').replace(/\s+/g, '');
+
+const GUIDES = new Map(runningWorkouts.flatMap((x) => ('how' in x && x.how ? [[normalTitle(x.title), x as WorkoutGuide] as const] : [])));
+
+export const workoutGuide = (title: string): WorkoutGuide | undefined => GUIDES.get(normalTitle(title));
+export const recoveryText = (minutes: number) => (minutes < 1 ? `${Math.round(minutes * 60)} sec` : `${minutes} min`);

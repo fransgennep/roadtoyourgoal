@@ -4,7 +4,7 @@ import { formatTime, parseTime } from './time';
 import { weekOf } from './calendar';
 import type { Feedback, Profile, QualityType } from './types';
 import { paceAt, raceTime, vdot } from './vdot';
-import { RACE_PROGRAMS, generalWorkout, isRaceDistance } from './workouts';
+import { RACE_PROGRAMS, generalWorkout, isRaceDistance, workoutGuide } from './workouts';
 
 export { raceTime, vdot };
 
@@ -116,6 +116,8 @@ export function expectedPace(profile: Profile, week: number, type: QualityType, 
   if (testKm) return raceTime(level, testKm) / testKm;
   // Wedstrijdtempo volgt uit het niveau van deze week, zodat niemand boven zijn kunnen traint.
   if (usesRacePace(distanceKm, title)) return raceTime(level, distanceKm) / distanceKm;
+  const fixed = workoutGuide(title)?.fraction;
+  if (fixed) return paceAt(level, fixed);
   return paceAt(level, type === 'interval' ? intervalFraction(level, title) : tempoFraction(level, title));
 }
 

@@ -6,10 +6,12 @@ import { EMPTY_LIBRARY, activityOptions, exercisesFor, trainingChoices, videoFor
 
 const exerciseNames = (...args: Parameters<typeof exercisesFor>) => exercisesFor(...args).map((x) => x.name);
 const slot = { week: 5, day: 0 };
+/** De acht sprongen uit de oude app. */
+const OLD_PLYO = CATALOG.plyometrisch.slice(0, 8).map((x) => x.name);
 
 it('kiest standaard drie oefeningen en volgt het ingestelde aantal', () => {
   expect(exerciseNames(emptyDocument(), EMPTY_LIBRARY, 'plyometrisch', slot)).toHaveLength(3);
-  const five = exerciseNames(emptyDocument(), { ...EMPTY_LIBRARY, counts: { plyometrisch: 5 } }, 'plyometrisch', slot);
+  const five = exerciseNames(emptyDocument(), { ...EMPTY_LIBRARY, enabled: { plyometrisch: OLD_PLYO }, counts: { plyometrisch: 5 } }, 'plyometrisch', slot);
   // Zelfde week en instelling als in de oude app: 28 december, week 5.
   expect(five.slice(0, 3)).toEqual(['Pogo jumps', '2/20 side hops', 'Side-to-side hops']);
   expect(five).toHaveLength(5);
@@ -52,4 +54,14 @@ it('vat oefeningen kort samen voor het weekoverzicht', () => {
 
 it('elke oefening heeft een bestaande foto', () => {
   for (const x of Object.values(CATALOG).flat()) expect(exerciseImage(x.image), x.name).not.toBe('');
+});
+
+it('zet geen twee varianten van dezelfde sprong in één training, tenzij er te weinig keuze is', () => {
+  for (let week = 1; week <= 40; week++) {
+    const kinds = exercisesFor(emptyDocument(), EMPTY_LIBRARY, 'plyometrisch', { week, day: 0 }).map((x) => x.variantOf ?? x.name);
+    expect(new Set(kinds).size, `week ${week}`).toBe(3);
+  }
+  const jumps = ['Squat jumps', 'Pause squat jumps', 'Countermovement jumps'];
+  expect(exerciseNames(emptyDocument(), { ...EMPTY_LIBRARY, enabled: { plyometrisch: jumps } }, 'plyometrisch', slot).sort()).toEqual([...jumps].sort());
+  for (const x of CATALOG.plyometrisch) if (x.variantOf) expect(CATALOG.plyometrisch.some((y) => y.name === x.variantOf), x.name).toBe(true);
 });

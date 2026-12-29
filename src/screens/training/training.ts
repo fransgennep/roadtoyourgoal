@@ -10,6 +10,7 @@ import type { Exercise } from '../../domain/exercises';
 import { easyHeartRate } from '../../domain/heart-rate';
 import { easyRange, effortText, formatPaceRange, repetitionTime, trainingLevel } from '../../domain/pace';
 import type { Profile, Slot } from '../../domain/types';
+import { workoutGuide } from '../../domain/workouts';
 import { exerciseImage } from '../exercise-image';
 import { formatDate, paceText } from '../format';
 import { openProfile } from '../profile';
@@ -48,6 +49,8 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
   const exercises = exercisesFor(store.document, library, t.category, t.slot);
   const detail = t.quality ? t.quality.title : hasExercises(t.category) || t.category === 'thuisvideo' ? '' : t.label;
 
+  const guide = t.quality && workoutGuide(t.quality.title), maxHr = session.heartRate?.max;
+
   const profile = getProfile(store.document);
   const tool = (symbol: string, text: string, onclick: () => void) => h('button', { type: 'button', className: 'tool', onclick }, h('span', {}, symbol), text);
   const change = (action: () => void) => () => {
@@ -62,6 +65,8 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
       !!detail && h('p', {}, detail),
       !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
       !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Tijd per herhaling: ${repetitionTime(t.quality)!.replace(' per ', ' over ')}`),
+      !!guide?.heart && !!maxHr && h('p', {}, `❤️ Hartslag in de snelle delen: ${guide.heart.map((x) => Math.round(x * maxHr)).join('–')}`),
+      !!guide && !done && h('small', {}, guide.how),
       !!t.quality?.target && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'koers-tempo'; } }, '📈 Bekijk mijn tempo'),
       ...(profile && t.category === 'duurloop' ? easyGuide(session, profile, t.slot.week, done) : []),
       !!t.replaces && h('small', {}, `Vervangt: ${t.replaces}`),

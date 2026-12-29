@@ -10,16 +10,24 @@ export interface Exercise {
   description: string;
   focus?: string;
   tips?: string[];
+  /** Lijkt op deze oefening en komt daarom niet in dezelfde training, zolang er genoeg keuze is. */
+  variantOf?: string;
 }
 
 export type ExerciseKind = 'kracht' | 'plyometrisch' | 'thuis';
 export const EXERCISES: Record<ExerciseKind, Exercise[]> = catalog;
 
 /** `variant` telt op wanneer de gebruiker om andere oefeningen vraagt. */
-export function chooseExercises<T extends { name: string }>(kind: string, pool: readonly T[], { week, day }: Slot, count = 3, variant = 0): T[] {
+export function chooseExercises<T extends { name: string; variantOf?: string }>(kind: string, pool: readonly T[], { week, day }: Slot, count = 3, variant = 0): T[] {
   const unique = pool.filter((x, i) => pool.findIndex((y) => y.name === x.name) === i);
   const seed = ((week + variant * 997) * 73856093) ^ (day * 19349663) ^ (kind.length * 83492791);
-  return shuffled(unique, seededRandom(seed)).slice(0, count);
+  const order = shuffled(unique, seededRandom(seed)), seen = new Set<string>(), first: T[] = [], later: T[] = [];
+  for (const x of order) {
+    const kindOf = x.variantOf ?? x.name;
+    (seen.has(kindOf) ? later : first).push(x);
+    seen.add(kindOf);
+  }
+  return [...first, ...later].slice(0, count);
 }
 
 const AREAS: Record<string, string> = { 'leg-core': 'benen', core: 'core', 'chest-arm': 'bovenlichaam', plyometrisch: 'springkracht', thuis: 'benen' };

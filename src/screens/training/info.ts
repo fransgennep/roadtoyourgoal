@@ -6,14 +6,16 @@ import { getProfile, type PlannedTraining } from '../../data/read';
 import { categoryInfo } from '../../domain/categories';
 import { effortText, formatPaceRange, isSprint } from '../../domain/pace';
 import { formatTime, parseTime } from '../../domain/time';
+import { workoutGuide } from '../../domain/workouts';
 
 /** Waarom deze training, hoe voer je hem uit en waar komt het tempo vandaan. */
 export function openInfo({ store }: Session, t: PlannedTraining) {
   const line = (label: string, text: string) => h('p', {}, h('strong', {}, `${label}: `), text);
   const { label } = categoryInfo(t.category);
   const text = t.category === 'rust' ? null : info[t.category];
+  const guide = t.quality && workoutGuide(t.quality.title);
   openDialog(label,
-    ...(text ? [line('Doel', text.goal), line('Uitvoering', text.how), line('Hoeveel', text.amount)] : []),
+    ...(text ? [line('Doel', text.goal), ...(guide ? [line('Uitvoering', `Loop 10 tot 15 minuten rustig in en uit. ${guide.how}`)] : [line('Uitvoering', text.how), line('Hoeveel', text.amount)])] : []),
     ...(t.quality ? paceLines(store, t.quality).map(([name, value]) => line(name, value)) : []));
 }
 

@@ -2,7 +2,7 @@ import { parseStructure } from './garmin/blocks';
 import { easyPace, expectedPace, raceTime, trainingLevel } from './pace';
 import { testTitle } from './test-run';
 import type { Profile, QualityType } from './types';
-import { RACE_PROGRAMS, type RaceDistance } from './workouts';
+import { RACE_PROGRAMS, workoutGuide, type RaceDistance } from './workouts';
 
 /**
  * Hoeveel je loopt bij een tijdsdoel: weekomvang, lange duurloop en de zwaarte van interval en tempo.
@@ -84,12 +84,12 @@ export function raceWeek(p: Profile, week: number): WeekLoad {
 
 const half = (km: number) => Math.round(km * 2) / 2;
 
-/** Snelle delen, ongeveer 25 minuten in- en uitlopen, en twee minuten dribbelen tussen de herhalingen. */
+/** Snelle delen, ongeveer 25 minuten in- en uitlopen, en dribbelen tussen de herhalingen (standaard twee minuten). */
 export function qualityKm(p: Profile, week: number, type: QualityType, title: string): number {
   const plan = parseStructure(title), easy = easyPace(trainingLevel(p, week).used).middle;
   if (!plan) return 8;
   const fast = plan.repeats * (plan.metres ? plan.metres / 1000 : plan.seconds! / (expectedPace(p, week, type, title) ?? easy));
-  return fast + ((25 + (plan.repeats - 1) * 2) * 60) / (easy * 1.05);
+  return fast + ((25 + (plan.repeats - 1) * (workoutGuide(title)?.recovery ?? 2)) * 60) / (easy * 1.05);
 }
 
 const REP_METRES = [3000, 2000, 1500, 1200, 1000, 800, 600, 400], REP_MINUTES = [12, 10, 8, 6, 5, 4, 3, 2, 1.5];

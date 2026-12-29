@@ -538,5 +538,89 @@
   "minutes": 45,
   "recovery": 0,
   "for_alternatives": true
+ },
+ {
+  "title": "Noorse 4 × 4 min",
+  "type": "interval",
+  "zone": "I",
+  "id": "noors-4x4",
+  "repeats": 4,
+  "minutes": 4,
+  "recovery": 3,
+  "for_alternatives": true,
+  "how": "Loop 4 keer 4 minuten stevig en dribbel er 3 minuten rustig tussen. Je hartslag loopt in de eerste 1 à 2 minuten op, dus ga niet te hard van start. Na de vierde keer moet je er nog net één kunnen.",
+  "heart": [0.85, 0.95]
+ },
+ {
+  "title": "30/30: 20 × 30 sec",
+  "type": "interval",
+  "zone": "I",
+  "id": "interval-30-30",
+  "repeats": 20,
+  "minutes": 0.5,
+  "recovery": 0.5,
+  "for_alternatives": true,
+  "how": "Wissel 30 seconden vlot af met 30 seconden dribbelen. Dit is geen sprint: door de korte pauzes blijft je hartslag vanzelf hoog. Neem na 10 herhalingen 3 minuten rust als je tempo wegzakt.",
+  "fraction": 1.0
+ },
+ {
+  "title": "10 × 200 m",
+  "type": "interval",
+  "zone": "R",
+  "id": "interval-10x200",
+  "repeats": 10,
+  "minutes": 1,
+  "recovery": 2,
+  "for_alternatives": true,
+  "how": "Loop snel en ontspannen, met een hoge pasfrequentie. Dribbel of wandel ongeveer 2 minuten, zodat elke herhaling even soepel gaat."
+ },
+ {
+  "title": "Korte rust 12 × 400 m",
+  "type": "interval",
+  "zone": "I",
+  "id": "interval-korte-rust",
+  "repeats": 12,
+  "minutes": 2,
+  "recovery": 1,
+  "for_alternatives": true,
+  "how": "Rustiger dan gewone 400 meters, maar met maar 1 minuut dribbelen. Zo leer je een stevig tempo vasthouden als je benen al wat moe zijn.",
+  "fraction": 0.94
+ },
+ {
+  "title": "Heuvelsprints 8 × 10 sec",
+  "type": "interval",
+  "zone": "R",
+  "id": "interval-heuvelsprints",
+  "repeats": 8,
+  "minutes": 0.17,
+  "recovery": 2,
+  "for_alternatives": true,
+  "how": "Zoek een korte, steile heuvel en sprint 10 seconden omhoog. Wandel terug en neem minstens 2 minuten rust. Doe dit alleen goed opgewarmd, na minstens 15 minuten inlopen."
+ },
+ {
+  "title": "Noorse drempel 10 × 3 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "noors-drempel-3",
+  "repeats": 10,
+  "minutes": 3,
+  "recovery": 1,
+  "for_alternatives": true,
+  "how": "Loop 10 keer 3 minuten beheerst, met steeds 1 minuut dribbelen. Blijf net onder je omslagpunt: het moet steeds voelen alsof je nog harder kunt. Juist door in te houden herstel je snel.",
+  "fraction": 0.87,
+  "heart": [0.8, 0.87]
+ },
+ {
+  "title": "Noorse drempel 5 × 6 min",
+  "type": "tempo",
+  "zone": "T",
+  "id": "noors-drempel-6",
+  "repeats": 5,
+  "minutes": 6,
+  "recovery": 1,
+  "for_alternatives": true,
+  "how": "Loop 5 keer 6 minuten beheerst, met steeds 1 minuut dribbelen. Iets rustiger dan de blokken van 3 minuten. Kun je geen korte zinnen meer zeggen, dan ga je te hard.",
+  "fraction": 0.86,
+  "heart": [0.8, 0.87]
  }
 ]

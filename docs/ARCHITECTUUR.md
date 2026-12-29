@@ -25,6 +25,7 @@ tests/       Tests, met uitkomsten van de oude app in fixtures/
 | Ik wil… | Bestand |
 | --- | --- |
 | een oefening toevoegen | `content/exercises.json` |
+| een looptraining met eigen uitvoering, pauze of hartslag toevoegen | `content/running-workouts.json` (`how`, `recovery`, `heart`, `fraction`) |
 | een intervaltraining of doeltijd wijzigen | `domain/workouts.ts` |
 | de tempoberekening aanpassen | `domain/pace.ts` |
 | de opbouw van het schema aanpassen | `domain/plan.ts` |
