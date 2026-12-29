@@ -1,5 +1,5 @@
 // Bewaart het spel op de telefoon, zodat het ook zonder internet opent.
-const CACHE = 'halve-minuut-6abb91ebdf', FILES = ['./', './bricolage.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './qr.svg'];
+const CACHE = 'halve-minuut-6301c0d8d1', FILES = ['./', './bricolage.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './qr.svg'];
 const urls = FILES.map((file) => new URL(file, self.registration.scope).href);
 self.addEventListener('install', (event) => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);

@@ -31,8 +31,15 @@ p { margin: 0; }
 #setup { gap: 22px; justify-content: center; }
 .numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .numbers button { aspect-ratio: 1; border-radius: 18px; background: var(--night-2); font-size: 2rem; font-weight: 800; }
-.numbers button:nth-child(odd) { box-shadow: inset 0 -6px var(--blue); }
-.numbers button:nth-child(even) { box-shadow: inset 0 -6px var(--yellow); }
+.numbers button:active { background: var(--paper); color: var(--ink); }
+.game { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.game > span { white-space: nowrap; display: flex; align-items: center; gap: 6px; font-weight: 700; }
+.game button { width: 48px; padding: 0; font-size: 1.4rem; }
+.game button:disabled { opacity: .35; }
+.hold { position: relative; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.hold::before { content: ''; position: absolute; inset: 0; background: #ff5a48; transform: scaleX(0); transform-origin: left; transition: transform .15s; }
+.hold.busy::before { transform: scaleX(1); transition: transform 2s linear; }
+.hold span { position: relative; }
 
 /* Kleur kiezen */
 #home { gap: 12px; }
@@ -81,7 +88,8 @@ dialog ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
   <div class="stack"><h1>Halve Minuut</h1><p>Vijf woorden, dertig seconden. Omschrijf ze zonder het woord zelf te zeggen.</p></div>
   <div class="stack"><h2>Welk nummer ben jij?</h2><p class="soft">Spreek af dat iedereen een ander nummer kiest. Dan krijgt niemand hetzelfde kaartje, ook zonder internet.</p>
     <div class="numbers" id="numbers"></div>
-    <button class="quiet" id="solo">We spelen met één telefoon</button></div>
+    <button class="quiet" id="solo">We spelen met één telefoon</button>
+    <div class="game"><p class="soft">Iedereen op hetzelfde spel</p><span><button class="quiet" id="gameDown" aria-label="Vorig spel">−</button><b id="gameNumber"></b><button class="quiet" id="gameUp" aria-label="Volgend spel">+</button></span></div></div>
 </main>
 
 <main id="home" hidden>
@@ -246,7 +254,7 @@ function finish(timeUp) {
 
 /* ---- Schermen ---- */
 function home() {
-  if (state.player === null) return show('setup');
+  if (state.player === null) { drawGame(); return show('setup'); }
   $('who').textContent = `${state.player ? `Speler ${state.player}` : 'Eén telefoon'}${state.game > 1 ? ` · spel ${state.game}` : ''}`;
   for (const button of document.querySelectorAll('.pile')) {
     const color = button.dataset.color, n = left(color);
@@ -272,16 +280,40 @@ function menu() {
     item('Test het geluid', async () => { cancelTone(); await wakeAudio(); planTone(0); navigator.vibrate?.(300); }),
     item('Spelregels', rulesDialog),
     item('Nieuw spel: opnieuw schudden', () => shuffleDialog(false)),
-    item('Ander spelersnummer', () => openDialog('Ander nummer kiezen?', el('p', { textContent: 'Kies alleen een nummer dat nog niemand gebruikt. Anders krijgen jullie dezelfde kaartjes.' }),
-      el('button', { className: 'main-button', textContent: 'Nummer kiezen', onclick: () => { state = { ...fresh(), game: state.game }; save(); $('dialog').close(); home(); } }), closeButton('Terug'))),
+    item('Nieuwe groep of ander nummer', resetDialog),
     closeButton());
 }
+/** Twee seconden vasthouden, zodat niemand per ongeluk of voor de grap het spel van een ander reset. */
+function holdButton(text, action) {
+  const button = el('button', { className: 'main-button hold' }, el('span', { textContent: text }));
+  let timer = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; button.classList.remove('busy'); };
+  const start = () => { if (timer) return; button.classList.add('busy'); timer = setTimeout(() => { stop(); navigator.vibrate?.(60); action(); }, 2000); };
+  button.onpointerdown = start;
+  button.onpointerup = button.onpointerleave = button.onpointercancel = button.onblur = stop;
+  button.onkeydown = (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); start(); } };
+  button.onkeyup = stop;
+  button.oncontextmenu = (event) => event.preventDefault();
+  return button;
+}
+function resetDialog() {
+  openDialog('Terug naar het begin?',
+    el('p', { textContent: 'Je kiest opnieuw een nummer en deze telefoon vergeet welke kaartjes al zijn geweest. Handig voor een nieuwe groep.' }),
+    el('p', { textContent: 'Midden in een spel? Kies dan alleen een nummer dat nog niemand heeft gebruikt.' }),
+    holdButton('Houd 2 seconden ingedrukt', () => { state = fresh(); save(); $('dialog').close(); home(); }),
+    closeButton('Terug'));
+}
+function drawGame() {
+  $('gameNumber').textContent = `Spel ${state.game}`;
+  $('gameDown').disabled = state.game <= 1;
+}
+const setGame = (step) => { state.game = Math.max(1, state.game + step); save(); drawGame(); };
 function shuffleDialog(empty) {
   const next = state.game + 1;
   openDialog(empty ? 'Al jouw kaartjes zijn geweest' : 'Nieuw spel beginnen?',
     el('p', { textContent: `Je gaat naar spel ${next}. Alle kaartjes worden opnieuw geschud en kunnen dus terugkomen.` }),
     ...(state.player ? [el('p', { textContent: `Doe dit samen: iedereen moet op spel ${next} staan, anders kunnen er dubbele kaartjes komen.` })] : []),
-    el('button', { className: 'main-button', textContent: `Naar spel ${next}`, onclick: () => { state = { ...state, game: next, used: { blue: 0, yellow: 0 }, turn: null }; save(); $('dialog').close(); home(); } }),
+    holdButton(`Houd vast voor spel ${next}`, () => { state = { ...state, game: next, used: { blue: 0, yellow: 0 }, turn: null }; save(); $('dialog').close(); home(); }),
     closeButton(empty ? 'Nog niet' : 'Terug'));
 }
 function rulesDialog() {
@@ -316,12 +348,16 @@ for (let n = 1; n <= PLAYERS; n++) $('numbers').append(el('button', { textConten
 const choose = (n) => { state.player = n; save(); void wakeAudio(); home(); };
 $('solo').onclick = () => choose(0);
 $('menu').onclick = menu;
+$('gameDown').onclick = () => setGame(-1);
+$('gameUp').onclick = () => setGame(1);
 for (const button of document.querySelectorAll('.pile')) button.onclick = () => void open(button.dataset.color);
 $('stop').onclick = () => { cancelTone(); state.turn.marks = [0, 1, 2, 3, 4]; for (const word of document.querySelectorAll('.word')) word.setAttribute('aria-pressed', true); finish(false); };
 $('back').onclick = () => { cancelTone(); state.turn = null; save(); void lock?.release().catch(() => {}); lock = null; home(); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.turn && !state.turn.over) { void keepAwake(); tick(); } });
 drawInstall();
 if (state.turn) drawTurn(); else home();
+// Staat er een nieuwe versie klaar, laad die dan meteen, maar nooit tijdens een beurt.
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!state.turn) location.reload(); }, { once: true });
 navigator.serviceWorker?.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
 </script>
 </body>
