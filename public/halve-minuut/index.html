@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17132e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Halve Minuut</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<style>
+@font-face { font-family: Bricolage; src: url(./bricolage.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
+:root { --night: #17132e; --night-2: #2a2450; --paper: #fffdf6; --ink: #17132e; --blue: #2f6bff; --blue-deep: #1443bd; --yellow: #ffc928; --yellow-deep: #b87a00; --soft: #c9c3e6; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--night); color: var(--paper); font: 500 1.05rem/1.4 Bricolage, system-ui, sans-serif; overscroll-behavior: none; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 4px solid #fff; outline-offset: -6px; }
+main { min-height: 100dvh; max-width: 560px; margin: auto; display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+h1, h2 { margin: 0; line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
+h1 { font-size: clamp(2.6rem, 13vw, 4rem); font-weight: 800; }
+p { margin: 0; }
+.soft { color: var(--soft); }
+.main-button { min-height: 58px; padding: 12px 22px; border-radius: 16px; background: var(--paper); color: var(--ink); font-weight: 700; font-size: 1.15rem; }
+.quiet { min-height: 48px; padding: 10px 16px; border-radius: 14px; background: var(--night-2); font-weight: 600; }
+.stack { display: grid; gap: 12px; }
+
+/* Start */
+#setup { gap: 22px; justify-content: center; }
+.numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.numbers button { aspect-ratio: 1; border-radius: 18px; background: var(--night-2); font-size: 2rem; font-weight: 800; }
+.numbers button:nth-child(odd) { box-shadow: inset 0 -6px var(--blue); }
+.numbers button:nth-child(even) { box-shadow: inset 0 -6px var(--yellow); }
+
+/* Kleur kiezen */
+#home { gap: 12px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+.pile { position: relative; flex: 1; min-height: 180px; border-radius: 28px; display: grid; place-content: center; justify-items: center; gap: 4px; font-weight: 800; transition: transform .12s; overflow: hidden; }
+.pile:active { transform: scale(.98); }
+.pile b { font-size: clamp(3.4rem, 19vw, 5.6rem); line-height: 1; letter-spacing: -.04em; }
+.pile small { font-size: 1rem; font-weight: 600; }
+.pile:disabled { opacity: .35; }
+.blue { background: var(--blue); color: #fff; }
+.yellow { background: var(--yellow); color: var(--ink); }
+
+/* Kaartje */
+#turn { gap: 12px; }
+#turn.blue-turn { --side: var(--blue); --side-deep: var(--blue-deep); }
+#turn.yellow-turn { --side: var(--yellow); --side-deep: var(--yellow-deep); }
+.clock { display: flex; align-items: center; justify-content: center; gap: 18px; height: 118px; }
+.clock svg { height: 112px; width: auto; }
+.clock strong { font-size: 5.4rem; font-weight: 800; line-height: 1; min-width: 2ch; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.last .clock strong { color: #ff7a6b; }
+.card { flex: 1; border-radius: 28px; background: var(--side); padding: 12px; display: grid; grid-auto-rows: 1fr; gap: 8px; animation: open .28s ease-out; }
+@keyframes open { from { transform: rotateX(70deg) scale(.94); opacity: .2; } }
+.word { width: 100%; min-height: 58px; border-radius: 18px; padding: 8px 16px; background: var(--paper); color: var(--ink); font-size: clamp(1.35rem, 6.6vw, 2rem); font-weight: 700; line-height: 1.1; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.word::after { content: ''; flex: none; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--side-deep); }
+.word[aria-pressed=true] { background: color-mix(in srgb, var(--paper) 55%, var(--side)); text-decoration: line-through; text-decoration-thickness: 3px; }
+.word[aria-pressed=true]::after { border-color: var(--ink); background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 13l5 5 9-12' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/18px no-repeat; }
+.over .clock { background: #ff5a48; color: #fff; border-radius: 24px; animation: alarm .5s 3; }
+.over .clock strong { color: #fff; font-size: 3.6rem; letter-spacing: -.02em; }
+@keyframes alarm { 50% { transform: scale(1.05); } }
+
+dialog { width: min(480px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); overflow: auto; border: 0; border-radius: 26px; padding: 22px; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: #0b0820cc; }
+dialog h2 { font-size: 1.7rem; margin-bottom: 12px; }
+dialog p + p { margin-top: 8px; }
+dialog .quiet { background: #ebe7da; }
+dialog .main-button { background: var(--ink); color: var(--paper); }
+dialog ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.qr { width: min(240px, 70vw); margin: auto; display: block; }
+.link { font-size: .95rem; font-weight: 700; text-align: center; }
+@media (max-height: 640px) { .clock { height: 84px; } .clock svg { height: 80px; } .clock strong { font-size: 4rem; } .word { min-height: 48px; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="setup" hidden>
+  <div class="stack"><h1>Halve Minuut</h1><p>Vijf woorden, dertig seconden. Omschrijf ze zonder het woord zelf te zeggen.</p></div>
+  <div class="stack"><h2>Welk nummer ben jij?</h2><p class="soft">Spreek af dat iedereen een ander nummer kiest. Dan krijgt niemand hetzelfde kaartje, ook zonder internet.</p>
+    <div class="numbers" id="numbers"></div>
+    <button class="quiet" id="solo">We spelen met één telefoon</button></div>
+</main>
+
+<main id="home" hidden>
+  <div class="bar"><p id="who"></p><button class="quiet" id="menu">Menu</button></div>
+  <button class="pile blue" data-color="blue"><b>Blauw</b><small></small></button>
+  <button class="pile yellow" data-color="yellow"><b>Geel</b><small></small></button>
+</main>
+
+<main id="turn" hidden>
+  <div class="clock"><svg id="glass" viewBox="0 0 80 112" aria-hidden="true">
+    <defs><clipPath id="top"><path d="M16 14H64V24C64 40 44 46 42 55H38C36 46 16 40 16 24Z"/></clipPath><clipPath id="bottom"><path d="M38 57H42C44 66 64 72 64 88V98H16V88C16 72 36 66 38 57Z"/></clipPath></defs>
+    <path d="M16 14H64V24C64 40 44 46 43 56C44 66 64 72 64 88V98H16V88C16 72 36 66 37 56C36 46 16 40 16 24Z" fill="#ffffff22"/>
+    <g fill="#ffdf7e"><rect id="sandTop" x="14" y="14" width="52" height="42" clip-path="url(#top)"/><rect id="sandBottom" x="14" y="98" width="52" height="42" clip-path="url(#bottom)"/><rect id="stream" x="39" y="54" width="2" height="44"/></g>
+    <path d="M16 14V24C16 40 36 46 37 56C36 66 16 72 16 88V98M64 14V24C64 40 44 46 43 56C44 66 64 72 64 88V98" fill="none" stroke="#fffdf6" stroke-width="3.5"/>
+    <path d="M9 9H71M9 103H71" stroke="#fffdf6" stroke-width="9" stroke-linecap="round"/></svg>
+    <strong id="seconds" role="timer">30</strong></div>
+  <div class="card" id="words"></div>
+  <button class="quiet" id="stop">Alles geraden</button>
+  <button class="main-button" id="back" hidden>Volgende beurt</button>
+</main>
+
+<dialog id="dialog"></dialog>
+<script>
+'use strict';
+const CARDS = [
+["Vrijdag de dertiende", "Michael Jackson", "BLØF", "Kenia", "Blokker"],
+["Medisch Centrum West", "Zweden", "Grasmaaier", "Moeder Teresa", "Kameleon"],
+["Permanent", "Jeu de boules", "Madurodam", "Even tot hier", "Lamine Yamal"],
+["Gen Z", "Jägermeister", "Pac-Man", "Great Barrier Reef", "Kees van der Spek"],
+["Dolomieten", "Rummikub", "Tandarts", "Tom Dumoulin", "Spider-Man"],
+["George Clooney", "Loodgieter", "Mont Blanc", "The Sims", "Van der Valk"],
+["Labubu", "Zeemeermin", "Brussel", "Mike Tyson", "Wednesday"],
+["Roger Federer", "Dubrovnik", "Zara", "Lentekriebels", "Call of Duty"],
+["Marathon", "Doe Maar", "Snoop Dogg", "Chinese Muur", "Barbecue"],
+["Leesbril", "Belastinginspecteur", "Tom Cruise", "Giethoorn", "Avatar"],
+["Stranger Things", "Draak", "Muhammad Ali", "Kroatië", "Uber"],
+["Albert Heijn", "Yvon Jaspers", "Zürich", "Meme", "De Da Vinci Code"],
+["Black Friday", "Ja Zuster, Nee Zuster", "Nieuw-Zeeland", "Stroopwafel", "Mark Rutte"],
+["Cats", "Eiffeltoren", "Marco van Basten", "PostNL", "Stikstof"],
+["Penoza", "Bob Marley", "Croissant", "Dode Zee", "Mars"],
+["Avocado toast", "Vondelpark", "Telekids", "Bowlen", "Joost Klein"],
+["Bluey", "Coolblue", "Colosseum", "Pippi Langkous", "Tweede Kamer"],
+["Elon Musk", "Super Mario", "Vaalserberg", "Spijkerbroek", "Silent disco"],
+["Concert at SEA", "Jack van Gelder", "Oudejaarsconference", "Smartwatch", "Ibiza"],
+["Ahoy", "Johnny Depp", "Kaassoufflé", "Gouden Eeuw", "GTA"],
+["Zwarte Cross", "Kim Kardashian", "Argentinië", "Rizz", "YouTube"],
+["Watersnoodramp", "Eva Jinek", "Primark", "The White Lotus", "Kreta"],
+["Paus Leo", "Big Ben", "Gelnagels", "Dancing with the Stars", "Swipen"],
+["New Kids", "Piramide van Gizeh", "Burn-out", "Strijkplank", "Margot Robbie"],
+["Jumbo", "Minigolf", "Grease", "Bordeaux", "Julius Caesar"],
+["Hongkong", "Ghosten", "Pretty Woman", "Miss Montreal", "Adidas"],
+["Praag", "Little Britain", "Maan", "Lasergame", "Airfryer"],
+["Warmtepomp", "Matterhorn", "Douwe Bob", "Dierenarts", "The Office"],
+["Rob Jetten", "Tamagotchi", "Loosdrechtse Plassen", "Kinderen voor Kinderen", "Bobsleeën"],
+["Jaws", "Oosterscheldekering", "Rapunzel", "Gender reveal", "Fish and chips"],
+["Koefnoen", "Hittegolf", "Meryl Streep", "Ardèche", "Hottub"],
+["'Allo 'Allo!", "Robin van Persie", "Buikspreker", "Matcha latte", "Texel"],
+["Kurkentrekker", "Valkenburg", "Sabrina Carpenter", "Turnen", "Love Actually"],
+["Tikkie", "Charles Leclerc", "Staatsloterij", "B&B Vol Liefde", "Knokke"],
+["The Avengers", "iPhone", "Kruiswoordpuzzel", "TivoliVredenburg", "Yves Berendse"],
+["Parkeerboete", "Mart Smeets", "IKEA", "BTS", "Barcelona"],
+["Vespa", "Lingo", "Albert Einstein", "Housewarming", "Lapland"],
+["Bonaire", "Pizza Hawaï", "Koningsdag", "U2", "Koning Willem-Alexander"],
+["Mullet", "Rome", "Zonsverduistering", "Frenkie de Jong", "Zwartboek"],
+["Bitterbal", "Karl Lagerfeld", "Twister", "First Dates", "Napels"],
+["Six seven", "Finding Nemo", "Johan Cruijff", "Miami", "Siervuurwerk"],
+["Rio de Janeiro", "De Schreeuw", "Kunstmatige intelligentie", "Bubble tea", "Ruud Gullit"],
+["Ajax", "Noordkaap", "Rammstein", "Temu", "Christoffel Columbus"],
+["Snollebollekes", "Kater", "Bladblazer", "Kopenhagen", "Top Gun"],
+["Koning Arthur", "Parijs", "Kaasfondue", "Coldplay", "Kabinetsformatie"],
+["Val van de Berlijnse Muur", "Airbnb", "André Hazes", "Swiebertje", "Groenland"],
+["Ronnie Flex", "Rode Plein", "Minecraft", "Haring", "Champions League"],
+["Marie Curie", "Spa-Francorchamps", "Dubai-chocolade", "Noorderlicht", "Toppers in Concert"],
+["Strafschop", "Cyprus", "V&D", "Tomorrowland", "Roxy Dekker"],
+["Trouwring", "Erica Terpstra", "Animal Crossing", "Loch Ness", "Kiespijn"],
+["Halina Reijn", "Tilburg", "The Crown", "Kerstboom", "Buitenspel"],
+["Verstoppertje", "Goede Tijden Slechte Tijden", "Hummus", "Chantal Janzen", "Sydney Opera House"],
+["Keeping Up Appearances", "Goochelaar", "Coco Chanel", "Johan Cruijff Arena", "Broodrooster"],
+["Harrie Lavreysen", "Suske en Wiske", "Nieuwjaarsduik", "Coca-Cola", "Disneyland"],
+["Timothée Chalamet", "Appelflap", "Babyshower", "Fabeltjeskrant", "Berlijn"],
+["Madonna", "Turks Fruit", "Shoarma", "Zwart gat", "Gerlos"],
+["Botox", "Groningen", "De Slimste Mens", "Harry Mulisch", "Aziatische hoornaar"],
+["Vrienden van Amstel Live", "Stonehenge", "Olivia Rodrigo", "Zaklamp", "Kerststress"],
+["Zandvoort", "Queen", "Anne Frank", "Mens erger je niet", "Fidget spinner"],
+["Noorwegen", "Bootcamp", "Links rechts", "Elvis Presley", "Walkman"],
+["Belastingaangifte", "Annie M.G. Schmidt", "Oliebol", "Spice Girls", "Efteling"],
+["Curling", "Infraroodsauna", "Tiësto", "Marrakech", "Gangnam Style"],
+["Darten", "Vaticaanstad", "Metallica", "Jochem Myjer", "Föhn"],
+["Durbuy", "K3", "Cleopatra", "Surpriseparty", "Waterkoker"],
+["Mountainbiken", "Drive to Survive", "ASML", "Herman van Veen", "Toscane"],
+["Piercing", "Comomeer", "Oprah Winfrey", "Formule 1", "The Lion King"],
+["Lip filler", "Tijgermug", "Grey's Anatomy", "Joop Zoetemelk", "Wenen"],
+["Vrijheidsbeeld", "Feyenoord", "Caravan", "Winter Vol Liefde", "Najib Amhali"],
+["Egypte", "Star Wars", "Boudewijn de Groot", "Wielrennen", "Snor"],
+["Aperol Spritz", "Barbie", "Finland", "Dracula", "Piloot"],
+["Noise-cancelling koptelefoon", "Nice", "Flodder", "Rijexamen", "Prinses Amalia"],
+["Charlie Chaplin", "Heel Holland Quizt", "Hockey", "Smashburger", "Gardameer"],
+["Capibara", "Gent", "Neil Armstrong", "Playmobil", "Soldaat van Oranje"],
+["Kilimanjaro", "Drake", "Wie is de Mol?", "Industriële Revolutie", "Paella"],
+["PSV", "Pinkpop", "Antarctica", "Red Bull", "Sherlock Holmes"],
+["Bermtoerisme", "Frankenstein", "Sushi", "Rijksmuseum", "Twilight"],
+["Guus Meeuwis", "Home Alone", "Influencer", "Sri Lanka", "Tiramisu"],
+["Backpacken", "Hutspot", "Rico Verhoeven", "Turkije", "Dirty Dancing"],
+["Meisje met de parel", "Rabobank", "Los Angeles", "Dick Advocaat", "Padel"],
+["Mona Lisa", "Boksen", "Paul van Vliet", "Laadpaal", "Texas"],
+["The Simpsons", "Side hustle", "Enzo Knol", "Koffiezetapparaat", "Tokio"],
+["Spotify", "Louis van Gaal", "Toy Story", "Sevilla", "Rotonde"],
+["Zendaya", "Aardbeving", "Onesie", "Mamma Mia!", "Bali"],
+["Madrid", "Prinsjesdag", "Dallas", "Nike", "Mathieu van der Poel"],
+["Veluwe", "Hagelslag", "Freek Vonk", "Game of Thrones", "Carbidschieten"],
+["De zeven zussen", "Korfbal", "Wembley", "Vincent van Gogh", "Faxapparaat"],
+["Bruiloft", "Minions", "Den Bosch", "E-reader", "Robert ten Brink"],
+["La Casa de Papel", "Champagnekurk", "Drop", "Corsica", "Raymond van Barneveld"],
+["Galapagoseilanden", "Rolling Stones", "Sproeten", "Paul de Leeuw", "Vuurwerkverbod"],
+["Hooikoorts", "Tarzan", "Tosti-ijzer", "IJsland", "The Last of Us"],
+["Hypotheek", "Mario Kart", "Doornroosje", "Camino de Santiago", "Douwe Egberts"],
+["Seoul", "Hoorapparaat", "Love Island", "Assepoester", "Monopoly"],
+["Yoga", "NS", "Nelson Mandela", "Faeröer", "Last Christmas"],
+["Karaoke", "Schotland", "AirPods", "Wendy van Dijk", "2 Unlimited"],
+["San Francisco", "Brabant", "Frikandellenbroodje", "Shakira", "Mammoet"],
+["Kimchi", "Shrek", "Datingapp", "Willy Wonka", "Lissabon"],
+["Costa Brava", "Scheerapparaat", "Pedro Pascal", "Wicked", "Accountant"],
+["Hanenkam", "Zorro", "Superman", "Ardennen", "Snowboarden"],
+["Indiana Jones", "Waterpas", "Madagaskar", "Ridder", "Les Misérables"],
+["De Luizenmoeder", "Vla", "Wim Hof", "Madeira", "Pubquiz"],
+["Elektrische tandenborstel", "Taj Mahal", "Studio Sport", "Axolotl", "Goldband"],
+["Undercover", "Eikenprocessierups", "Bermudadriehoek", "Netflix", "Flemming"],
+["Powerbank", "Skibidi", "Forrest Gump", "Antwerpen", "Sven Kramer"],
+["Ameland", "Vier Jaargetijden", "Danny Vera", "Paintball", "Dunschiller"],
+["KLM", "Fuji", "De Nachtwacht", "Hattrick", "Prins Constantijn"],
+["Podcast", "Ziggo Dome", "S10", "Phantom of the Opera", "Camper"],
+["Nijl", "Nintendo Switch", "Mindfulness", "Humberto Tan", "Emily in Paris"],
+["Hollywood", "WK voetbal", "QR-code", "Vengaboys", "Typhoon"],
+["Dua Lipa", "Thuisbezorgd", "Carnaval", "Brandweerman Sam", "Serengeti"],
+["Asterix en Obelix", "Kaapverdië", "Greta Thunberg", "Lidl", "Zombie"],
+["Per spoor", "Tina Turner", "Bami goreng", "Manneken Pis", "DNA"],
+["ABBA", "Bassie en Adriaan", "Vampier", "Stockholm", "Birkenstock"],
+["Dolly Parton", "Jiskefet", "Oostenrijk", "Quiet quitting", "Burger King"],
+["Erwtensoep", "Hamburg", "Sneeuwwitje", "Harry Potter", "No-show"],
+["Dinosaurus", "PlayStation", "Arjen Robben", "Kuip", "Het Achterhuis"],
+["Alpe d'Huez", "Marilyn Monroe", "Drone", "Midlifecrisis", "Mr. Bean"],
+["Cinque Terre", "Anky van Grunsven", "Stokstaartje", "Blackadder", "Fatbike"],
+["Fortnite", "VAR", "Sifan Hassan", "Louvre", "Kroket"],
+["Notre-Dame", "Shape of You", "Toon Hermans", "Crocs", "Franse Revolutie"],
+["Jutta Leerdam", "Sahara", "Volkswagen Kever", "Klimaatverandering", "Baywatch"],
+["Wibi Soerjadi", "Backgammon", "Action", "Tetris", "Paradiso"],
+["Max Verstappen", "Carré", "Titanic", "La Place", "Escaperoom"],
+["TikTok", "Jurassic Park", "Winterberg", "Nijntje", "Kitesurfen"],
+["Raket", "Picnic", "Top 2000", "Virgil van Dijk", "Lourdes"],
+["Taylor Swift", "Schaatsen", "Tattoo", "Liverpool", "Golden Earring"],
+["Vulkaanuitbarsting", "Marokko", "Vaatwasser", "Songfestival", "Lady Gaga"],
+["Rotterdam", "Monty Python", "Rollator", "Middeleeuwen", "Youp van 't Hek"],
+["Oasis", "Legoland", "Nikkie de Jager", "Heineken", "Ruimtestation"],
+["North Sea Jazz", "Winterdip", "Billie Eilish", "Thermomix", "Malediven"],
+["Beyoncé", "Zwarte Woud", "Vogelbekdier", "Domino's", "Frozen"],
+["Zonnepaneel", "Suriname", "Handbagage", "De Notenkraker", "Suzan & Freek"],
+["Ranomi Kromowidjojo", "Boedapest", "Cancelen", "X Factor", "Ferrari"],
+["The Matrix", "Starbucks", "Mallorca", "Serena Williams", "Flitspaal"],
+["Ilse DeLange", "Candy Crush", "New York Pizza", "Provence", "Hashtag"],
+["Tesla", "Linda de Mol", "Verloskundige", "De Verraders", "Milaan"],
+["David Attenborough", "Inflatie", "Brandenburger Tor", "Lang Leve de Liefde", "Gucci"],
+["Petra", "Roblox", "Boormachine", "Boomer", "Epke Zonderland"],
+["Blindedarm", "Thuisbatterij", "Kuifje", "Londen", "Rutger Bregman"],
+["Hartslag", "Batman", "Lelijke eend", "Luke Littler", "Schiphol"],
+["Maastricht", "Romeo en Julia", "Antoon", "Melkweg", "Vinted"],
+["Ireen Wüst", "De Avondshow", "Afsluitdijk", "Pilates", "Lego"],
+["Furby", "Toren van Pisa", "Boer zoekt Vrouw", "Peter Pan", "Coronapandemie"],
+["Dr. Martens", "Rhodos", "Jeugdjournaal", "Barack Obama", "Goede voornemens"],
+["Scheveningen", "Bol", "Pokémon", "Vrijgezellenfeest", "Wesley Sneijder"],
+["De Kerstman", "Deodorant", "Zonnebloemen", "Ninja", "Zanzibar"],
+["Kruiwagen", "Dit was het nieuws", "Horoscoop", "Mumbai", "Arjen Lubach"],
+["Get the Picture", "Jan Wolkers", "Nokia 3310", "Curaçao", "Eenhoorn"],
+["Usain Bolt", "Rad van Fortuin", "Dublin", "Jetlag", "Rolex"],
+["Guitar Hero", "Deurbelcamera", "Pieter van den Hoogenband", "Stand-upcomedian", "Buckingham Palace"],
+["Oslo", "Bohemian Rhapsody", "Raclette", "Pinokkio", "Polonaise"],
+["Backstreet Boys", "Salzburg", "Gourmetten", "Thuiswerken", "Dafne Schippers"],
+["De Dijk", "Brugge", "Olympische Winterspelen", "Ben & Jerry's", "Sinterklaas"],
+["Bridgerton", "Pablo Picasso", "Koude Oorlog", "Ladder", "Cappadocië"],
+["Kylian Mbappé", "McDonald's", "New York", "Slay", "De Donald Duck"],
+["Middernacht", "Kapsalon", "Cristiano Ronaldo", "Tower Bridge", "Het is een nacht"],
+["Vietnam", "Espresso Martini", "Rembrandt van Rijn", "Bloed, zweet en tranen", "Oranje Leeuwinnen"],
+["Skiën", "Heel Holland Bakt", "Overnight oats", "Bad Bunny", "Mexico-Stad"],
+["Macarena", "Willem van Oranje", "Verrekijker", "Hyrox", "Amazone"],
+["Dubai", "Fileleed", "Ryan Gosling", "De Bijenkorf", "Friends"],
+["Inside Out", "Adele", "Piraat", "Pompeï", "Hogedrukspuit"],
+["E.T.", "Schaken", "Kaapstad", "Typemachine", "Freddie Mercury"],
+["München", "Gooische Vrouwen", "Dry January", "Ramen", "Eminem"],
+["Boerenkool", "Luxemburg", "Queen Elizabeth", "Spoorloos", "Zwaartekracht"],
+["Kerstpakket", "Breaking Bad", "Keukenhof", "Carice van Houten", "Knikkers"],
+["Mozart", "Flikken Maastricht", "Tachtigjarige Oorlog", "Aruba", "Louis Vuitton"],
+["Martin Garrix", "Domino", "Peaky Blinders", "Tenerife", "Currywurst"],
+["Chateau Meiland", "Tsunami", "Wales", "Hans Klok", "Rubiks kubus"],
+["Euromast", "Porsche", "Angela Merkel", "Sudoku", "Dancing Queen"],
+["Vrije trap", "Machu Picchu", "Gerard Joling", "Marktplaats", "Pipo de Clown"],
+["Regenboog", "Manchester", "Dweil", "Married at First Sight", "Frans Bauer"],
+["Route du Soleil", "Leonardo da Vinci", "Guacamole", "Rode kaart", "Klokhuis"],
+["Jamie Oliver", "Skelet", "Vesuvius", "Temptation Island", "Slaapmasker"],
+["Athene", "Elfstedentocht", "Expeditie Robinson", "Brad Pitt", "Prosecco"],
+["Robin Hood", "Maanlanding", "Niagarawatervallen", "Tiny house", "Wordle"],
+["Volendam", "Roti", "Jip en Janneke", "Brexit", "Banksy"],
+["Videorecorder", "ChatGPT", "Froukje", "Adolescence", "Oostende"],
+["Ik Vertrek", "HEMA-worst", "Poker", "Zuid-Afrika", "Harry Styles"],
+["Tweede Wereldoorlog", "Kopen zonder kijken", "Karin Bloemen", "Gibraltar", "Booking.com"],
+["Robotstofzuiger", "Grand Canyon", "Gordon Ramsay", "Luiaard", "Atje voor de sfeer"],
+["Dolfijn", "Knoflookpers", "Sicilië", "Memphis Depay", "FIFA"],
+["Deepfake", "The Beatles", "Stephen Hawking", "ANWB", "Eindhoven"],
+["Sesamstraat", "Thomas Acda", "Selfiestick", "Keulen", "FOMO"],
+["Slimme meter", "Benidorm", "Leonardo DiCaprio", "Fawlty Towers", "Aftellen"],
+["Paraplu", "Miljoenenjacht", "Las Vegas", "Bitcoin", "Michael van Gerwen"],
+["Domtoren", "Lowlands", "Pinguïn", "Rihanna", "Trampoline"],
+["Magnetron", "Mount Everest", "Kolonisten van Catan", "Pictionary", "Lewis Hamilton"],
+["Kleurplaat", "Ed Sheeran", "Anfield", "Giraffe", "Succession"],
+["Statiegeld", "The Hunger Games", "Theo Maassen", "Noordpool", "KFC"],
+["Ellen ten Damme", "FEBO", "Lord of the Rings", "Istanbul", "Olifant"],
+["James Bond", "Thailand", "Hoelahoep", "Dune", "Pensioen"],
+["Stanley-beker", "Europapa", "Santorini", "Koningin Máxima", "Wolf"],
+["Karten", "Notting Hill", "Steve Jobs", "Uggs", "Ik hou van Holland"],
+["Bingo", "André Rieu", "Despacito", "Walibi", "Kinderwagen"],
+["Himalaya", "Isaac Newton", "Pakjesavond", "Squid Game", "Pornstar Martini"],
+["Tour de France", "Anouk", "Hacky sack", "Vlieland", "Het Zwanenmeer"],
+["Venetië", "Klaverjassen", "Ronald Koeman", "Poké bowl", "Opsporing Verzocht"],
+["Baantjer", "Code rood", "Femke Bol", "Biesbosch", "Elektrische bakfiets"],
+["Philips Stadion", "Oppenheimer", "Lionel Messi", "Flippo", "Catfish"],
+["All-inclusive", "Algarve", "Theedoek", "Van Kooten en De Bie", "Jan Smit"],
+["Alles is Liefde", "CrossFit", "Napoleon", "Singapore", "Skinny jeans"]
+];
+const LINK = 'https://fransgennep.github.io/roadtoyourgoal/halve-minuut/', PLAYERS = 8, TURN_MS = 30000, KEY = 'halve-minuut.v1';
+const $ = (id) => document.getElementById(id);
+const colors = { blue: 'blauw', yellow: 'geel' };
+
+/* ---- Stapels ----
+ * Iedere telefoon schudt met hetzelfde spelnummer, dus overal ligt dezelfde volgorde. Speler n krijgt kaart n, n+8, n+16…
+ * Zo kan niemand dezelfde kaart krijgen, zonder dat de telefoons met elkaar hoeven te praten. */
+function shuffled(ids, seed) {
+  let a = seed >>> 0;
+  const random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const list = [...ids];
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  return list;
+}
+function pile(color, player, game) {
+  const half = CARDS.map((_, i) => i).filter((i) => (i % 2 === 0) === (color === 'blue'));
+  const list = shuffled(half, game * 7919 + (color === 'blue' ? 1 : 2));
+  // Bij geel telt de verdeling andersom, zodat iedere speler evenveel kaartjes heeft.
+  return player === 0 ? list : list.filter((_, i) => (color === 'blue' ? i % PLAYERS : PLAYERS - 1 - (i % PLAYERS)) === player - 1);
+}
+
+const fresh = () => ({ player: null, game: 1, used: { blue: 0, yellow: 0 }, turn: null });
+let state = fresh();
+try { state = { ...state, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* Begin opnieuw. */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* Privévenster: alleen tijdens dit bezoek. */ } };
+const left = (color) => pile(color, state.player, state.game).length - state.used[color];
+
+/* ---- Geluid ---- */
+let audio = null, planned = [];
+function wakeAudio() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'; // iPhone: ook hoorbaar met de stilknop aan.
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== 'running') return audio.resume().catch(() => {});
+  } catch { /* Geen geluid op dit toestel. */ }
+  return Promise.resolve();
+}
+/** De toon wordt vooraf ingepland, zodat hij precies op tijd komt, ook als het scherm even hapert. */
+function planTone(delay) {
+  if (!audio || audio.state !== 'running') return;
+  const start = audio.currentTime + delay, limiter = audio.createDynamicsCompressor();
+  limiter.connect(audio.destination);
+  planned = [[0, 880, .22], [.27, 880, .22], [.54, 587, .9]].flatMap(([at, pitch, length]) => [1, 1.5, 2].map((factor, i) => {
+    const tone = audio.createOscillator(), volume = audio.createGain();
+    tone.type = i ? 'sine' : 'square';
+    tone.frequency.value = pitch * factor;
+    volume.gain.setValueAtTime(0, start + at);
+    volume.gain.linearRampToValueAtTime(i ? .35 : .4, start + at + .01);
+    volume.gain.setValueAtTime(i ? .35 : .4, start + at + length * .7);
+    volume.gain.linearRampToValueAtTime(0, start + at + length);
+    tone.connect(volume).connect(limiter);
+    tone.start(start + at);
+    tone.stop(start + at + length + .02);
+    return tone;
+  }));
+}
+const cancelTone = () => { for (const tone of planned) try { tone.stop(); } catch { /* Al klaar. */ } planned = []; };
+
+/* ---- Beurt ---- */
+let frame = 0, lock = null;
+const keepAwake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* Niet beschikbaar. */ } };
+function show(id) { for (const x of ['setup', 'home', 'turn']) $(x).hidden = x !== id; scrollTo(0, 0); }
+
+async function open(color) {
+  if (state.turn || !left(color)) return;
+  const card = pile(color, state.player, state.game)[state.used[color]];
+  state.turn = { color, card, end: Date.now() + TURN_MS, marks: [], over: false };
+  state.used[color]++; // Meteen gebruikt: ook na sluiten komt dit kaartje niet terug.
+  save();
+  drawTurn();
+  void keepAwake();
+  await wakeAudio();
+  if (state.turn && !state.turn.over) planTone(Math.max(0, (state.turn.end - Date.now()) / 1000));
+}
+
+function drawTurn() {
+  const { color, card, marks } = state.turn;
+  $('turn').className = `${color}-turn`;
+  $('words').replaceChildren(...CARDS[card].map((word, i) => {
+    const button = document.createElement('button');
+    button.className = 'word';
+    button.textContent = word;
+    button.setAttribute('aria-pressed', marks.includes(i));
+    button.onclick = () => {
+      if (!state.turn) return;
+      const m = state.turn.marks;
+      state.turn.marks = m.includes(i) ? m.filter((x) => x !== i) : [...m, i];
+      button.setAttribute('aria-pressed', state.turn.marks.includes(i));
+      if (state.turn.over) $('back').textContent = result();
+      save();
+    };
+    return button;
+  }));
+  $('stop').hidden = false;
+  $('back').hidden = true;
+  show('turn');
+  if (state.turn.over) finish(false); else tick();
+}
+const result = () => `${state.turn.marks.length} geraden · volgende beurt`;
+
+function tick() {
+  cancelAnimationFrame(frame);
+  if (!state.turn || state.turn.over) return;
+  const rest = state.turn.end - Date.now(), share = Math.min(1, Math.max(0, rest / TURN_MS));
+  // Klopt de klok van het toestel niet meer, laat een beurt dan nooit langer dan 30 seconden duren.
+  if (rest > TURN_MS + 1000) { state.turn.end = Date.now() + TURN_MS; save(); }
+  if (rest <= 0) return finish(true);
+  sand(share);
+  $('seconds').textContent = Math.ceil(rest / 1000);
+  $('turn').classList.toggle('last', rest <= 5000);
+  frame = requestAnimationFrame(tick);
+}
+function sand(share) {
+  $('sandTop').setAttribute('y', 56 - 40 * share);
+  $('sandBottom').setAttribute('y', 98 - 38 * (1 - share));
+  $('stream').style.display = share > 0 && share < 1 ? '' : 'none';
+}
+
+function finish(timeUp) {
+  cancelAnimationFrame(frame);
+  if (timeUp && Date.now() - state.turn.end < 3000) {
+    if (!planned.length || audio?.state !== 'running') { cancelTone(); void wakeAudio().then(() => planTone(0)); }
+    navigator.vibrate?.([250, 100, 250, 100, 700]);
+  }
+  const wasRunning = !state.turn.over;
+  if (timeUp || (wasRunning && Date.now() >= state.turn.end)) state.turn.timeUp = true;
+  state.turn.over = true;
+  save();
+  sand(state.turn.timeUp ? 0 : Math.max(0, (state.turn.end - Date.now()) / TURN_MS));
+  $('seconds').textContent = state.turn.timeUp ? 'Tijd!' : 'Klaar!';
+  $('turn').classList.remove('last');
+  $('turn').classList.toggle('over', !!state.turn.timeUp);
+  $('stop').hidden = true;
+  $('back').hidden = false;
+  $('back').textContent = result();
+}
+
+/* ---- Schermen ---- */
+function home() {
+  if (state.player === null) return show('setup');
+  $('who').textContent = `${state.player ? `Speler ${state.player}` : 'Eén telefoon'}${state.game > 1 ? ` · spel ${state.game}` : ''}`;
+  for (const button of document.querySelectorAll('.pile')) {
+    const color = button.dataset.color, n = left(color);
+    button.disabled = !n;
+    button.querySelector('small').textContent = n ? `nog ${n} ${n === 1 ? 'kaartje' : 'kaartjes'}` : 'deze stapel is op';
+  }
+  show('home');
+  if (!left('blue') && !left('yellow')) shuffleDialog(true);
+}
+
+const el = (tag, props = {}, ...children) => { const x = Object.assign(document.createElement(tag), props); x.append(...children); return x; };
+function openDialog(title, ...content) {
+  $('dialog').replaceChildren(el('div', { className: 'stack' }, el('h2', { textContent: title }), ...content));
+  if (!$('dialog').open) $('dialog').showModal();
+}
+const closeButton = (text = 'Sluiten') => el('button', { className: 'quiet', textContent: text, onclick: () => $('dialog').close() });
+
+function menu() {
+  const item = (text, action) => el('button', { className: 'quiet', textContent: text, onclick: action });
+  openDialog('Menu',
+    ...(canInstall() ? [el('button', { className: 'main-button', textContent: 'Zet op je telefoon', onclick: install })] : []),
+    item('Deel met de groep', shareDialog),
+    item('Test het geluid', async () => { cancelTone(); await wakeAudio(); planTone(0); navigator.vibrate?.(300); }),
+    item('Spelregels', rulesDialog),
+    item('Nieuw spel: opnieuw schudden', () => shuffleDialog(false)),
+    item('Ander spelersnummer', () => openDialog('Ander nummer kiezen?', el('p', { textContent: 'Kies alleen een nummer dat nog niemand gebruikt. Anders krijgen jullie dezelfde kaartjes.' }),
+      el('button', { className: 'main-button', textContent: 'Nummer kiezen', onclick: () => { state = { ...fresh(), game: state.game }; save(); $('dialog').close(); home(); } }), closeButton('Terug'))),
+    closeButton());
+}
+function shuffleDialog(empty) {
+  const next = state.game + 1;
+  openDialog(empty ? 'Al jouw kaartjes zijn geweest' : 'Nieuw spel beginnen?',
+    el('p', { textContent: `Je gaat naar spel ${next}. Alle kaartjes worden opnieuw geschud en kunnen dus terugkomen.` }),
+    ...(state.player ? [el('p', { textContent: `Doe dit samen: iedereen moet op spel ${next} staan, anders kunnen er dubbele kaartjes komen.` })] : []),
+    el('button', { className: 'main-button', textContent: `Naar spel ${next}`, onclick: () => { state = { ...state, game: next, used: { blue: 0, yellow: 0 }, turn: null }; save(); $('dialog').close(); home(); } }),
+    closeButton(empty ? 'Nog niet' : 'Terug'));
+}
+function rulesDialog() {
+  const rules = ['Speel in teams. Eén speler kiest een kleur, het eigen team raadt.', 'De tijd loopt zodra het kaartje opent: 30 seconden.', 'Omschrijf de vijf woorden. Zeg het woord zelf niet, ook geen deel ervan of een vertaling.', 'Geraden? Tik het woord aan. Ieder geraden woord is een punt.', 'Hoor je de toon, dan is de beurt voorbij. Houd de score zelf bij.'];
+  openDialog('Spelregels', el('ul', {}, ...rules.map((x) => el('li', { textContent: x }))), closeButton());
+}
+function shareDialog() {
+  const image = el('img', { className: 'qr', src: './qr.svg', alt: 'QR-code naar het spel' });
+  openDialog('Deel met de groep', el('p', { textContent: 'Laat de anderen deze code scannen. Ze hebben daar één keer internet voor nodig.' }), image, el('p', { className: 'link' }, ...LINK.replace('https://', '').split(/(?<=\/)/).flatMap((part) => [part, el('wbr')])),
+    ...(navigator.share ? [el('button', { className: 'main-button', textContent: 'Stuur de link', onclick: () => navigator.share({ title: 'Halve Minuut', url: LINK }).catch(() => {}) })] : []), closeButton());
+}
+
+/* ---- Installeren ---- */
+let offered = null;
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const canInstall = () => !installed() && (!!offered || matchMedia('(pointer: coarse)').matches);
+addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); offered = event; drawInstall(); });
+addEventListener('appinstalled', () => { offered = null; drawInstall(); });
+async function install() {
+  if (offered) { const prompt = offered; offered = null; $('dialog').close(); await prompt.prompt(); return drawInstall(); }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const steps = ios ? ['Tik op het deelknopje: een vierkantje met een pijl omhoog. Zie je dat niet, tik dan eerst op de drie puntjes.', 'Kies "Zet op beginscherm" en tik op "Voeg toe".', 'Open het spel één keer via het nieuwe icoon terwijl je nog internet hebt.']
+    : ['Tik op het menu van je browser, meestal drie puntjes.', 'Kies "App installeren" of "Toevoegen aan startscherm".', 'Open het spel daarna via het nieuwe icoon.'];
+  openDialog('Zet op je telefoon', el('ul', {}, ...steps.map((x) => el('li', { textContent: x }))), closeButton());
+}
+function drawInstall() {
+  document.querySelector('#installRow')?.remove();
+  if (canInstall()) $('setup').append(el('button', { id: 'installRow', className: 'main-button', textContent: 'Zet op je telefoon', onclick: install }));
+}
+
+for (let n = 1; n <= PLAYERS; n++) $('numbers').append(el('button', { textContent: n, ariaLabel: `Speler ${n}`, onclick: () => choose(n) }));
+const choose = (n) => { state.player = n; save(); void wakeAudio(); home(); };
+$('solo').onclick = () => choose(0);
+$('menu').onclick = menu;
+for (const button of document.querySelectorAll('.pile')) button.onclick = () => void open(button.dataset.color);
+$('stop').onclick = () => { cancelTone(); state.turn.marks = [0, 1, 2, 3, 4]; for (const word of document.querySelectorAll('.word')) word.setAttribute('aria-pressed', true); finish(false); };
+$('back').onclick = () => { cancelTone(); state.turn = null; save(); void lock?.release().catch(() => {}); lock = null; home(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state.turn && !state.turn.over) { void keepAwake(); tick(); } });
+drawInstall();
+if (state.turn) drawTurn(); else home();
+navigator.serviceWorker?.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+Amsterdam Arena|Eiffeltoren|Texel|Marktplaats|New York|Efteling|Great Barrier Reef|Rotterdam|IJsland|Madurodam
+Schiphol|Vrijheidsbeeld|Curaçao|Ibiza|Giethoorn|Route du Soleil|Valkenburg|Dubai|Noordpool|Zuid-Afrika
+Colosseum|Afsluitdijk|Barcelona|Keukenhof|Himalaya|Domtoren|Los Angeles|Lapland|Marrakech|Vaalserberg
+Berlijn|Groningen|Grand Canyon|Zandvoort|Suriname|Gardameer|Machu Picchu|Eindhoven|Lissabon|Chinese Muur
+Rode Plein|Scheveningen|Bali|Euromast|Venetië|Antarctica|Ameland|Las Vegas|Santorini|Mount Everest
+Big Ben|Biesbosch|Tokio|Walibi|Luxemburg|Kopenhagen|Veluwe|Amazone|Den Bosch|Kreta
+Mont Blanc|Istanbul|Volendam|Hollywood|Texas|Maastricht|Sydney Opera House|Toren van Pisa|Brandenburger Tor|Disneyland Parijs
+Oosterscheldekering|Sahara|Zürich|Vlieland|Buckingham Palace|Kaapstad|Bermudadriehoek|Tilburg|Dolomieten|Kaag
+Rijksmuseum|Paradiso|Ziggo Dome|Kuip|Philips Stadion|Anfield|Wembley|Ahoy|TivoliVredenburg|Carré
+Brussel|Antwerpen|Gent|Knokke|Ardennen|Spa-Francorchamps|Manneken Pis|Durbuy|Brugge|Oostende
+Parijs|Louvre|Notre-Dame|Nice|Ardèche|Provence|Alpe d'Huez|Bordeaux|Corsica|Lourdes
+Londen|Schotland|Loch Ness|Stonehenge|Dublin|Liverpool|Manchester|Wales|Tower Bridge|Notting Hill
+Mallorca|Benidorm|Sevilla|Tenerife|Costa Brava|Madrid|Camino de Santiago|Gibraltar|Algarve|Madeira
+Rome|Vaticaanstad|Pompeï|Sicilië|Toscane|Milaan|Vesuvius|Napels|Comomeer|Cinque Terre
+Winterberg|Oostenrijk|Gerlos|Zwarte Woud|München|Keulen|Hamburg|Wenen|Salzburg|Matterhorn
+Zweden|Noorwegen|Finland|Legoland|Stockholm|Oslo|Noordkaap|Faeröer|Groenland|Praag
+Boedapest|Kroatië|Dubrovnik|Athene|Rhodos|Cyprus|Turkije|Cappadocië|Petra|Dode Zee
+Egypte|Piramide van Gizeh|Nijl|Kenia|Kilimanjaro|Zanzibar|Kaapverdië|Marokko|Serengeti|Madagaskar
+Thailand|Vietnam|Singapore|Seoul|Taj Mahal|Mumbai|Sri Lanka|Hongkong|Fuji|Malediven
+Aruba|Bonaire|Mexico-Stad|Rio de Janeiro|Argentinië|Galapagoseilanden|Miami|San Francisco|Niagarawatervallen|Nieuw-Zeeland

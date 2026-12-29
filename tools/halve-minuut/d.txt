@@ -1,0 +1,20 @@
+Airfryer|Kroket|Stroopwafel|IKEA|Tesla|Dubai-chocolade|Tikkie|Hema-worst|Crocs|Frikandellenbroodje
+Thermomix|Matcha latte|Oliebol|Appelflap|Champagne|Siervuurwerk|Kerstboom|Rummikub|Fatbike|Elektrische bakfiets
+Labubu|Stanley Cup|Birkenstock|Red Bull|Coca-Cola|Heineken|Aperol Spritz|Pornstar Martini|Hugo|Jägermeister
+Hagelslag|Vla|Boerenkool|Hutspot|Erwtensoep|Bitterbal|Kapsalon|Kaassoufflé|Haring|Drop
+Sushi|Poké bowl|Avocado toast|Smashburger|Ramen|Tiramisu|Paella|Shoarma|Pizza Hawaï|Roti
+Bami goreng|Kimchi|Overnight oats|Hummus|Bubble tea|Croissant|Guacamole|Currywurst|Fish and chips|Kaasfondue
+Gourmetten|Raclette|Barbecue|Magnetron|Vaatwasser|Robotstofzuiger|Warmtepomp|Zonnepaneel|Thuisbatterij|Slimme meter
+iPhone|PlayStation|Nintendo Switch|Walkman|Nokia 3310|Faxapparaat|Typemachine|Videorecorder|Tamagotchi|Furby
+Lego|Playmobil|Barbiepop|Hacky sack|Flippo|Knikkers|Rubiks kubus|Fidget spinner|Trampoline|Hoelahoep
+Albert Heijn|Jumbo|Lidl|Action|Primark|Zara|Bol|Vinted|Temu|Coolblue
+Picnic|Thuisbezorgd|Uber|Airbnb|Booking.com|Marktplaats-koopje|Spotify|Netflix|YouTube|TikTok
+Philips|ASML|KLM|NS|ANWB|PostNL|Rabobank|Blokker|V&D|De Bijenkorf
+McDonald's|Burger King|Starbucks|FEBO|La Place|Van der Valk|New York Pizza|KFC|Domino's|Ben & Jerry's
+Nike|Adidas|Gucci|Rolex|Louis Vuitton|Uggs|Dr. Martens|Spijkerbroek|Skinny jeans|Onesie
+Tattoo|Piercing|Lip filler|Botox|Mullet|Snor|Hanenkam|Permanent|Gelnagels|Sproeten
+Ferrari|Porsche|Volkswagen Kever|Lelijke eend|Vespa|Caravan|Camper|Tiny house|Hottub|Infraroodsauna
+Stofzuiger|Strijkplank|Broodrooster|Kurkentrekker|Dunschiller|Waterkoker|Garlic press|Tosti-ijzer|Koffiezetapparaat|Theedoek
+Paraplu|Zaklamp|Verrekijker|Kruiwagen|Hogedrukspuit|Grasmaaier|Bladblazer|Boormachine|Waterpas|Ladder
+Trouwring|Kinderwagen|Rollator|Hoorapparaat|Leesbril|Slaapmasker|Elektrische tandenborstel|Föhn|Deodorant|Scheerapparaat
+Smartwatch|AirPods|Drone|Powerbank|Selfiestick|QR-code|Deurbelcamera|E-reader|Laadpaal|Noise-cancelling koptelefoon
