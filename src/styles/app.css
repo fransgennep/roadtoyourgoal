@@ -1,3 +1,9 @@
+@font-face { font-family: Overpass; src: url('@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap;
+  /* Zelfde regelhoogte, maar met de letters in het midden. */
+  ascent-override: 98%; descent-override: 29%;
+  /* Zonder het middenpunt: dat staat in dit lettertype scheef. */
+  unicode-range: U+0-B6, U+B8-FFFF; }
+
 :root {
   --ink: #17324a;
   --muted: #5a7486;
@@ -9,9 +15,10 @@
   --green-bright: #0eac79;
   --green-soft: #eaf7f0;
   --orange: #bd760e;
+  --amber: #ffc24b;
   --red: #b93434;
   --radius: 11px;
-  font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 15px/1.45 Overpass, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
 }
 
@@ -74,36 +81,70 @@ dialog .login h1, dialog .login > .eyebrow { display: none; }
 .week-nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: center; }
 .week-nav p { font-size: 0.92rem; }
 
-/* Tijdlijn van de week */
-.timeline { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 10px; }
-.day { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; }
-.day::before { content: ''; position: absolute; left: 19px; top: 0; bottom: -10px; width: 2px; background: var(--line); }
-.day:first-child::before { top: 50%; }
-.day:last-child::before { bottom: 50%; }
-.day-mark { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--line); border-radius: 50%; background: var(--surface); font-size: 0.86rem; font-weight: 700; }
-.day-mark .line-icon { stroke-width: 3; }
-.is-done .day-mark { background: var(--green); border-color: var(--green); color: #fff; }
-.is-missed .day-mark { border-color: var(--red); color: var(--red); }
-.is-skipped .day-mark { color: var(--muted); }
-.day-card { position: relative; display: grid; gap: 2px; align-content: center; min-height: 64px; padding: 9px 16px; border: 2px solid transparent; border-radius: 18px; background: var(--surface); }
-.day-row { position: relative; }
-.day-items { display: grid; gap: 8px; min-width: 0; }
-.item { display: grid; }
-.item strong { font-size: 1.05rem; overflow-wrap: anywhere; }
-.item small { font-size: 0.92rem; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-/* De datum staat naast de eerste titel; de tekst eronder houdt de volle breedte. */
-.day:not(.is-today) .item:first-child strong { padding-right: 86px; }
-.day-date { position: absolute; top: 3px; right: 0; font-size: 0.8rem; color: var(--muted); }
-.day-note { font-size: 0.86rem; font-weight: 700; color: var(--muted); }
-.is-missed .day-note { color: var(--red); }
-.is-empty .day-card { background: none; border: 2px solid var(--line-soft); }
-.is-empty .item strong { color: var(--muted); font-weight: 600; }
-.is-today .day-mark { border-color: var(--green); }
-.is-today .day-card { gap: 2px; padding: 13px 16px; border-color: var(--green); background: var(--surface); }
-.is-today .item strong { font-size: 1.25rem; color: var(--ink); }
-.day-today { font-size: 0.86rem; font-weight: 700; color: #06604b; }
-.day-action { margin-top: 10px; padding: 11px; border-radius: var(--radius); background: var(--green-soft); color: #06604b; font-weight: 700; text-align: center; }
-.day-open { position: absolute; inset: 0; min-height: 0; padding: 0; background: none; border-radius: 16px; }
+.week-nav h2 { font-size: 1.2rem; }
+
+/* De week als route: heuvels met een knop per dag */
+.route { position: relative; margin: 0 -16px -20px; padding-bottom: 34px; overflow: hidden; border-radius: 0 0 26px 26px; background: linear-gradient(transparent 140px, #1e4059 140px); }
+.route svg { display: block; width: 100%; height: 150px; }
+.hill { fill: #1e4059; }
+.hill-done { fill: #0b6b58; }
+.path-ahead, .path-done { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.path-ahead { stroke: #7f9bae; stroke-width: 3; stroke-dasharray: 1 8; }
+.path-done { stroke: #3dd6a3; stroke-width: 4; }
+.route-days { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.route-day { position: relative; min-width: 0; padding: 0; border: 0; border-radius: 12px; background: none; color: #d3dfe7; }
+.route-day span { position: absolute; left: 0; right: 0; bottom: 9px; margin: auto; width: 32px; border-radius: 9px; font-size: 0.92rem; font-weight: 600; line-height: 24px; }
+.route-day i { position: absolute; left: 50%; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; transform: translate(-50%, -50%); }
+.route-day .line-icon { width: 15px; height: 15px; stroke-width: 3.4; color: #0a2a3c; }
+.route-day.is-done i { background: #3dd6a3; }
+.route-day.is-missed i { background: #ff9d94; }
+.route-day.is-skipped i { background: #9fb4c2; }
+.route-day.is-planned i { width: 17px; height: 17px; border: 3px solid #bfd0dc; background: #14304a; }
+.route-day.is-rest i, .route-day.is-none i { width: 8px; height: 8px; background: #7f9bae; }
+.route-day.is-next i { width: 20px; height: 20px; border: 0; background: var(--amber); box-shadow: 0 0 0 7px #ffc24b47; }
+.route-day.is-next span { color: var(--amber); font-weight: 800; }
+.route-day.is-today span { background: #35566f; color: #fff; }
+
+/* Eerstvolgende training */
+.next { display: grid; padding: 22px 6px 0; }
+.next-day { margin: 0; font-weight: 700; color: #06604b; }
+.next-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 138px); gap: 4px 12px; align-items: end; }
+.next h2 { font-size: 1.55rem; line-height: 1.2; font-weight: 800; overflow-wrap: anywhere; }
+.next-main p { margin: 5px 0 0; font-size: 1.05rem; line-height: 1.35; }
+.next-main p strong { display: block; }
+.next .is-flat { grid-template-columns: minmax(0, 1fr); }
+.next button { margin-top: 16px; min-height: 50px; border-radius: 14px; font-size: 1.08rem; }
+.next-note { margin: 4px 0 0; color: var(--muted); }
+
+/* Tekening bij een training */
+.next-main:not(.is-flat) > div:first-child { align-self: start; }
+.shape { display: flex; align-items: flex-end; justify-content: flex-end; gap: 4px; height: 76px; }
+.shape b { flex: 0 1 17px; min-width: 2px; border-radius: 4px; background: var(--amber); text-align: center; font-size: 0.84rem; line-height: 20px; }
+.shape.is-dense { gap: 2px; }
+.shape.is-wide b { flex: 1 1 0; border-radius: 7px; }
+.shape-svg { display: block; width: 100%; height: auto; }
+.shape-line { display: block; width: 100%; height: 50px; margin-top: 10px; }
+.shape-marks { position: relative; height: 22px; font-size: 0.86rem; font-weight: 600; color: #3c5b6e; }
+.shape-marks span { position: absolute; top: 2px; transform: translateX(-50%); }
+.shape-marks span:last-child { right: 0; transform: none; }
+
+/* De rest van de week */
+.week-list { list-style: none; margin: 10px 6px 0; padding: 0; }
+.week-heading { margin: 22px 6px 6px; font-size: 1rem; color: #06604b; }
+.week-heading + .week-list { margin-top: 0; }
+.week-list li + li, .week-heading + .week-list li { border-top: 1px solid #d5e1e8; }
+.week-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 62px; padding: 8px 0; border: 0; border-radius: 0; background: none; color: var(--ink); text-align: left; font-weight: 400; }
+.week-row > b { font-weight: 700; }
+.week-row strong { font-size: 1.07rem; overflow-wrap: anywhere; }
+.week-row small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 0.93rem; }
+.week-row small.is-missed { color: var(--red); font-weight: 700; }
+.week-row time { font-size: 0.93rem; color: var(--muted); }
+.week-row.is-rest { min-height: 50px; color: var(--muted); }
+.week-row.is-earlier { min-height: 50px; }
+.state { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--green); color: #fff; }
+.state.is-missed { background: var(--red); }
+.state.is-skipped { background: #6b8494; }
+.state .line-icon { width: 15px; height: 15px; stroke-width: 3.2; }
 
 /* Training */
 h3 { font-size: 1.05rem; margin: 0; }
@@ -220,8 +261,8 @@ details.card form { margin-top: 12px; }
 details .day-choice { grid-template-columns: 1fr 110px; }
 
 /* Mijn oefeningen */
-.category-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-.category-tabs button { display: grid; justify-items: center; gap: 1px; padding: 8px 2px; background: var(--surface-soft); color: var(--ink); border-color: var(--line-soft); font-size: 0.72rem; overflow-wrap: anywhere; }
+.category-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.category-tabs button { display: grid; justify-items: center; gap: 1px; padding: 8px 0; background: var(--surface-soft); color: var(--ink); border-color: var(--line-soft); font-size: 0.69rem; overflow-wrap: anywhere; hyphens: auto; }
 .category-tabs button span:first-child { font-size: 1.2rem; }
 .category-tabs small { font-size: 0.68rem; font-weight: 400; }
 .category-tabs .active { background: var(--green-soft); border-color: var(--green-bright); }

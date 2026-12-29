@@ -20,7 +20,7 @@ import { openProfile } from '../screens/profile';
 import { rewardsScreen } from '../screens/rewards';
 import { trainingScreen } from '../screens/training/training';
 import { lineIcon } from './svg';
-import { weekNav, weekScreen } from '../screens/week';
+import { weekScreen, weekTop } from '../screens/week';
 import '../styles/app.css';
 import { GARMIN_ACCOUNTS, SUPABASE_KEY, SUPABASE_URL } from './config';
 import { errorText, openDialog, toast } from './dialog';
@@ -123,7 +123,8 @@ async function start(user: User, reachable = true) {
       week = slot.week;
       sub(trainingScreen(session, slot, today(), render));
     } else {
-      show(header(session, profile, signOut, removeAccount, planned ? weekNav(session, week, today(), (next) => { week = next; render(); }) : false), ...content(session, profile, week, (day) => { location.hash = `dag-${week}-${day}`; }));
+      const openDay = (day: number) => { location.hash = `dag-${week}-${day}`; };
+      show(header(session, profile, signOut, removeAccount, planned && weekTop(session, week, today(), (next) => { week = next; render(); }, openDay)), ...content(session, profile, week, openDay));
     }
   };
   const unsubscribe = store.subscribe(render);

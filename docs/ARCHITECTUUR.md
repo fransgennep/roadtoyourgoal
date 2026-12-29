@@ -32,6 +32,7 @@ tests/       Tests, met uitkomsten van de oude app in fixtures/
 | de beoordeling van een Garmin-training aanpassen | `domain/garmin/review.ts` |
 | het herkennen van snelle delen aanpassen | `domain/garmin/blocks.ts` |
 | de doelcheck aanpassen | `domain/goal.ts` |
+| de heuvels of tekeningen op het weekscherm aanpassen | `domain/workout-shape.ts` (zwaarte en vorm) en `screens/workout-shape.ts` (tekenen) |
 | punten of levels aanpassen | `domain/rewards.ts` |
 | iets nieuws bewaren | `data/keys.ts`, `data/read.ts` en `data/actions.ts` |
 
