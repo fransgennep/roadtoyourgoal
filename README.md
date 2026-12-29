@@ -1,6 +1,6 @@
-# RoadToYourGoal v2
+# RoadToYourGoal
 
-Schone herbouw van de app. De huidige app staat nog in `feature-dashboard-rewards` en blijft daar ongewijzigd.
+Alles staat in `main`. Elke wijziging daar wordt gecontroleerd en, als alles slaagt, automatisch gepubliceerd op https://fransgennep.github.io/roadtoyourgoal/ (`.github/workflows/publiceren.yml`). De gebouwde site staat niet in de repository.
 
 ## Aan de slag
 
