@@ -7,8 +7,11 @@ export type ZoneBounds = readonly { low: number; high: number }[];
 export const zonesFromMax = (maxHr: number): ZoneBounds =>
   [0.5, 0.6, 0.7, 0.8, 0.9].map((from) => ({ low: Math.round(from * maxHr), high: Math.round((from + 0.1) * maxHr) }));
 
-/** Rustige duurloop: 65 tot 80% van het maximum. Dat hoort bij het rustige tempo uit het schema (naar Daniels). */
-export const easyHeartRate = (maxHr: number) => ({ low: Math.round(maxHr * 0.65), high: Math.ceil(maxHr * 0.8) - 1 });
+/**
+ * Rustige duurloop: mik op 65 tot 75% van het maximum en blijf onder 80%, het punt waar je ademhaling
+ * bij de meeste getrainde lopers zwaarder wordt. De beoordeling achteraf gebruikt dezelfde 80%.
+ */
+export const easyHeartRate = (maxHr: number) => ({ low: Math.round(maxHr * 0.65), high: Math.round(maxHr * 0.75), limit: Math.round(maxHr * 0.8) });
 
 /** Hoogste hartslag die in totaal minstens vijf seconden is gehaald. Een losse meetpiek valt zo weg. */
 function heldMax(samples: Sample[]): number | null {

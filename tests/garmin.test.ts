@@ -141,11 +141,18 @@ describe('beoordeling tempoloop', () => {
 });
 
 describe('beoordeling duurloop', () => {
-  const easy = (samples: Sample[], km = 10) => reviewEasy({ plannedKm: 10, km, samples, maxHr: MAX });
+  const easy = (samples: Sample[], km = 10) => reviewEasy({ plannedKm: 10, km, pace: null, expected: null, samples, maxHr: MAX });
   it('rustig', () => expect(easy(run([[3300, 330, 138]])).verdict).toBe('good'));
-  it('te hard', () => expect(easy(run([[3300, 290, 166]])).title).toBe('Te snel voor een rustige loop'));
+  it('zwaar is alleen te snel als ook het tempo te hoog was', () => {
+    const hard = (pace: number | null) => reviewEasy({ plannedKm: 10, km: 10, pace, expected: { fast: 319, slow: 348 }, samples: run([[3300, 290, 166]]), maxHr: MAX });
+    expect(hard(290).title).toBe('Te snel voor een rustige loop');
+    expect(hard(379).title).toBe('Zwaarder dan een rustige loop');
+    expect(hard(379).advice.join()).toContain('heuvels');
+    expect(hard(330).advice.join()).toContain('niet te hoog');
+    expect(easy(run([[3300, 290, 166]])).title).toBe('Zwaarder dan een rustige loop');
+  });
   it('hartslag loopt op', () => expect(easy(run([[2000, 330, 132], [2000, 330, 150]])).advice.join()).toContain('Start rustiger'));
-  it('zonder maximale hartslag', () => expect(reviewEasy({ plannedKm: 10, km: 10, samples: run([[3300, 330, 138]]), maxHr: null }).advice[0]).toContain('maximale hartslag'));
+  it('zonder maximale hartslag', () => expect(reviewEasy({ plannedKm: 10, km: 10, pace: null, expected: null, samples: run([[3300, 330, 138]]), maxHr: null }).advice[0]).toContain('maximale hartslag'));
 });
 
 describe('antwoord van Garmin lezen', () => {
@@ -181,5 +188,5 @@ describe('maximale hartslag', () => {
     expect(higherMax(173, 160, at(160, 60))).toBeNull();
     expect(higherMax(173, 250, [])).toBeNull();
   });
-  it('rustige duurloop blijft onder 80%, net als in de beoordeling', () => expect(easyHeartRate(173)).toEqual({ low: 112, high: 138 }));
+  it('rustige duurloop blijft onder 80%, net als in de beoordeling', () => expect(easyHeartRate(173)).toEqual({ low: 112, high: 130, limit: 138 }));
 });

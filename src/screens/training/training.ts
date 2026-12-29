@@ -91,10 +91,13 @@ function easyGuide(session: Session, profile: Profile, week: number, done: boole
   const max = session.heartRate?.max, heart = max ? easyHeartRate(max) : null;
   const pace = profile.goalType === 'time' && formatPaceRange(easyRange(trainingLevel(profile, week).used));
   return [
-    h('p', {}, heart ? `❤️ Hartslag: ${heart.low}–${heart.high}` : '💬 Zo rustig dat je nog hele zinnen kunt praten'),
+    h('p', {}, heart ? `❤️ Hartslag: ${heart.low}–${heart.high}, blijf onder ${heart.limit}` : '💬 Zo rustig dat je nog hele zinnen kunt praten'),
     !!pace && h('p', {}, `Verwacht tempo: ${pace}, langzamer mag altijd`),
-    !done && h('small', {}, heart ? `Op basis van je maximum van ${max}. Kom je erboven, loop dan langzamer. De eerste 10 minuten zegt je hartslag nog weinig. Twijfel je aan de meting? Je moet nog hele zinnen kunnen praten.`
-      : 'Lukt praten niet meer? Loop dan langzamer of wandel even.'),
+    !done && h('small', {}, heart ? 'Op een heuvel even hoger is niet erg. Kun je geen hele zinnen meer praten? Loop dan langzamer.' : 'Lukt praten niet meer? Loop dan langzamer of wandel even.'),
+    !!heart && !done && h('details', {}, h('summary', {}, 'Waarom is dit hoger dan zone 2 op mijn horloge?'),
+      h('p', {}, `Veel horloges rekenen zone 2 als 60 tot 70% van je maximum. Bij jouw maximum van ${max} is dat ${Math.round(max! * 0.6)}–${Math.round(max! * 0.7)}. Dat is een voorzichtige grens.`),
+      h('p', {}, `Het gaat erom dat je onder het punt blijft waar je adem zwaarder wordt. Bij de meeste getrainde lopers ligt dat rond 80% van het maximum. Daarom mik je op 65 tot 75% en is ${heart.limit} de bovengrens. In zone 2 blijven is ook goed.`),
+      h('p', {}, 'De eerste 10 minuten zegt je hartslag nog weinig: die moet op gang komen.')),
     !heart && !done && !!session.heartRate && h('button', { type: 'button', className: 'plain', onclick: () => openProfile(session) }, '❤️ Maximale hartslag invullen'),
   ];
 }

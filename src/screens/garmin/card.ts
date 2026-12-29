@@ -6,7 +6,8 @@ import { reviewEasy, reviewQuality, type Review, type Verdict } from '../../doma
 import { timeInZones, type Split } from '../../domain/garmin/series';
 import { zonesFromMax } from '../../domain/heart-rate';
 import { formatTime } from '../../domain/time';
-import type { PlannedTraining } from '../../data/read';
+import { getProfile, type PlannedTraining } from '../../data/read';
+import { easyRange, trainingLevel, type PaceRange } from '../../domain/pace';
 import { RATINGS } from '../ratings';
 import { activityCharts } from './charts';
 import { routeMap } from './map';
@@ -16,20 +17,26 @@ import { openPicker } from './picker';
 const VERDICTS: Record<Verdict, string> = { good: '🟢', mixed: '🟠', bad: '🔴', unknown: '⚪' };
 const ZONE_NAMES = ['Herstel', 'Rustig', 'Stevig', 'Drempel', 'Maximaal'];
 
+/** Het tempo dat ook bij de duurloop zelf staat. */
+function expectedEasy(session: Session, t: PlannedTraining): PaceRange | null {
+  const profile = getProfile(session.store.document);
+  return profile?.goalType === 'time' && t.category === 'duurloop' ? easyRange(trainingLevel(profile, t.slot.week).used) : null;
+}
+
 /** Beoordeling van de gekoppelde activiteit, passend bij wat er gepland stond. */
 export function reviewFor(session: Session, activity: GarminActivity, t: PlannedTraining | null): Review | null {
-  const maxHr = session.heartRate?.max ?? null, { samples, laps, km } = activity;
+  const maxHr = session.heartRate?.max ?? null, { samples, laps, km, seconds } = activity;
   if (t?.quality && !samples.length) return null;
   if (t?.quality) return reviewQuality({ type: t.quality.type, title: t.quality.title, target: t.quality.target, samples, laps, maxHr });
   if (t && t.category !== 'duurloop') return null;
   const planned = t?.label.match(/^(\d+(?:[.,]\d+)?) km/)?.[1];
-  return reviewEasy({ plannedKm: planned ? Number(planned.replace(',', '.')) : null, km, samples, maxHr });
+  return reviewEasy({ plannedKm: planned ? Number(planned.replace(',', '.')) : null, km, pace: km > 0 && seconds > 0 ? seconds / km : null, expected: t ? expectedEasy(session, t) : null, samples, maxHr });
 }
 
 /** Garmin bij een dag. De kaart blijft bestaan als het scherm opnieuw tekent, zodat er niets verspringt. */
 export function garminCard(session: Session, date: string, t: PlannedTraining | null, onChange: () => void): Node {
   const garmin = session.garmin!;
-  const key = [date, t?.category, t?.label, t?.quality?.target?.fast, session.heartRate?.max].join('|');
+  const key = [date, t?.category, t?.label, t?.quality?.target?.fast, t && expectedEasy(session, t)?.fast, session.heartRate?.max].join('|');
   const existing = garmin.cards.get(key);
   if (existing) return existing;
   const card = h('section', { className: 'card garmin' });

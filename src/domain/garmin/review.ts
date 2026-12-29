@@ -1,4 +1,4 @@
-import { isSprint, type PaceRange } from '../pace';
+import { formatPaceRange, isSprint, type PaceRange } from '../pace';
 import { formatTime } from '../time';
 import type { QualityType, Rating } from '../types';
 import { findBlocks, parseStructure, type Block } from './blocks';
@@ -127,11 +127,25 @@ export function reviewQuality(input: {
   };
 }
 
-export function reviewEasy(input: { plannedKm: number | null; km: number; samples: Sample[]; maxHr: number | null }): Review {
-  const { plannedKm, km, samples, maxHr } = input;
+export interface EasyInput {
+  plannedKm: number | null;
+  km: number;
+  /** Gemiddeld tempo in seconden per km. */
+  pace: number | null;
+  /** Verwacht rustig tempo; alleen bij een tijdsdoel. */
+  expected: PaceRange | null;
+  samples: Sample[];
+  maxHr: number | null;
+}
+
+export function reviewEasy({ plannedKm, km, pace, expected, samples, maxHr }: EasyInput): Review {
   const findings: string[] = [], advice: string[] = [];
   const short = plannedKm !== null && km < plannedKm * 0.92, long = plannedKm !== null && km > plannedKm * 1.15;
   if (plannedKm) findings.push(`${km.toFixed(1).replace('.', ',')} km gelopen, gepland was ${plannedKm.toLocaleString('nl-NL')} km.`);
+
+  // Te snel is iets anders dan zwaar: heuvels, zand of warmte kosten hartslag bij een laag tempo.
+  const speed = !pace || !expected ? null : pace < expected.fast - 3 ? 'fast' : pace > expected.slow + 3 ? 'slow' : 'normal';
+  if (speed) findings.push(`Je tempo was ${formatTime(Math.round(pace!))}/km, verwacht was ${formatPaceRange(expected!)}.`);
 
   const hr = average(samples, (s) => s.hr), load = hr && maxHr ? hr / maxHr : null;
   const above = maxHr ? average(samples, (s) => (s.hr === null ? null : Number(s.hr >= maxHr * 0.8))) : null;
@@ -151,7 +165,10 @@ export function reviewEasy(input: { plannedKm: number | null; km: number; sample
   if (drift !== null) findings.push(drift > 0.05 ? `In de tweede helft kostte hetzelfde tempo ${percent(drift)} meer hartslag.` : 'Je hartslag bleef stabiel ten opzichte van je tempo.');
 
   const hard = (load !== null && load > 0.8) || (above !== null && above > 0.35);
-  if (hard) advice.push('Dit was zwaarder dan een rustige duurloop hoort te zijn. Loop de volgende keer zo langzaam dat je hele zinnen kunt praten. Zo blijf je fris voor je interval- en tempotraining.');
+  if (hard && speed && speed !== 'fast') {
+    advice.push(`Je tempo was ${speed === 'slow' ? 'rustig genoeg' : 'niet te hoog'}, maar je hartslag was hoog. Dat kan komen door heuvels, bospaden, zand, wind, warmte of vermoeidheid. Let op zo’n dag op je ademhaling en niet op je tempo.`);
+    advice.push('Heb je bewust stukken hard gelopen, bijvoorbeeld bergop? Dan telt dit als een zware training. Neem daarna een rustige dag.');
+  } else if (hard) advice.push(`${speed ? 'Je liep sneller dan nodig is en je hartslag was hoog.' : 'Dit was zwaarder dan een rustige duurloop hoort te zijn.'} Loop de volgende keer zo langzaam dat je hele zinnen kunt praten. Zo blijf je fris voor je interval- en tempotraining.`);
   if (drift !== null && drift > 0.08) advice.push('Je liep hem zwaarder uit dan je begon. Start rustiger en neem op langere duurlopen drinken mee, zeker bij warm weer.');
   if (short) advice.push('Je liep korter dan gepland. Dat is geen probleem als je moe was; haal de kilometers niet in op een andere dag.');
   if (long) advice.push('Je liep flink verder dan gepland. Bouw rustig op, zodat je lichaam kan wennen.');
@@ -160,6 +177,6 @@ export function reviewEasy(input: { plannedKm: number | null; km: number; sample
   const verdict: Verdict = hard || short || long || (drift ?? 0) > 0.08 ? 'mixed' : load === null ? 'unknown' : 'good';
   return {
     verdict, findings, advice, blocks: [], target: null, rating: null, fastPace: null,
-    title: hard ? 'Te snel voor een rustige loop' : short ? 'Korter dan gepland' : long ? 'Verder dan gepland' : verdict === 'good' ? 'Mooi rustig gelopen' : verdict === 'unknown' ? 'Afstand gehaald' : 'Prima loop, met een zwaar slot',
+    title: hard ? (speed === 'fast' ? 'Te snel voor een rustige loop' : 'Zwaarder dan een rustige loop') : short ? 'Korter dan gepland' : long ? 'Verder dan gepland' : verdict === 'good' ? 'Mooi rustig gelopen' : verdict === 'unknown' ? 'Afstand gehaald' : 'Prima loop, met een zwaar slot',
   };
 }
