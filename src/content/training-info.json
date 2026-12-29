@@ -1,0 +1,10 @@
+{
+  "duurloop": { "goal": "Je uithoudingsvermogen vergroten met een lage belasting.", "how": "Loop op een tempo waarbij je nog gewoon kunt praten.", "amount": "Houd de geplande afstand aan. Inkorten mag als je vermoeid bent." },
+  "wandelen": { "goal": "Lichte beweging en actief herstel.", "how": "Wandel ontspannen, op praattempo.", "amount": "Volg de geplande duur of afstand." },
+  "fietsen": { "goal": "Je duurconditie ondersteunen met minder belasting dan hardlopen.", "how": "Houd een rustige, gelijkmatige inspanning aan.", "amount": "Volg de geplande duur of afstand." },
+  "kracht": { "goal": "Spierkracht, stabiliteit en belastbaarheid voor het hardlopen.", "how": "Voer herhalingen gecontroleerd uit. Stop of verlaag het gewicht bij pijn.", "amount": "Volg de oefeningen, sets en herhalingen bij deze training." },
+  "plyometrisch": { "goal": "Snelle krachtontwikkeling, coördinatie en controle bij het landen.", "how": "Kies kwaliteit boven snelheid en neem genoeg rust tussen de sprongen.", "amount": "Houd de aantallen aan en doe geen extra sprongen als je vermoeid bent." },
+  "thuisvideo": { "goal": "Kracht, mobiliteit en rompstabiliteit.", "how": "Beweeg gecontroleerd en pas de moeilijkheid aan je niveau aan.", "amount": "Volg de video, inclusief pauzes." },
+  "interval": { "goal": "Sneller worden en je maximale zuurstofopname vergroten.", "how": "Loop 10 tot 15 minuten rustig in en uit. Dribbel ongeveer 2 minuten tussen de snelle delen.", "amount": "Houd alle herhalingen even snel. Begin liever iets te rustig." },
+  "tempoloop": { "goal": "Een stevig tempo langer volhouden.", "how": "Loop 10 tot 15 minuten rustig in en uit. Het tempo voelt comfortabel zwaar.", "amount": "Dribbel ongeveer 2 minuten tussen de blokken." }
+}

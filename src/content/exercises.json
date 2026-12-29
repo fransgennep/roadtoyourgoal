@@ -1,0 +1,367 @@
+{
+  "kracht": [
+    {
+      "name": "Squat",
+      "dose": "3 × 6–8",
+      "group": "leg-core",
+      "image": "exercise-squat",
+      "description": "Zak gecontroleerd met de heupen naar achteren en kom beheerst omhoog.",
+      "focus": "Benen, bilspieren en rompstabiliteit",
+      "tips": [
+        "Houd je rug neutraal",
+        "Knieën volgen je tenen",
+        "Stop voordat je techniek afneemt"
+      ]
+    },
+    {
+      "name": "Bulgarian split squat",
+      "dose": "3 × 8 per been",
+      "group": "leg-core",
+      "image": "exercise-reverse-lunge",
+      "description": "Plaats één voet achter je op een lage bank en zak recht omlaag.",
+      "focus": "Eenzijdige beenkracht",
+      "tips": [
+        "Begin zonder extra gewicht",
+        "Houd de voorste knie stabiel",
+        "Kies een comfortabele paslengte"
+      ]
+    },
+    {
+      "name": "Hip thrust",
+      "dose": "3 × 8–10",
+      "group": "leg-core",
+      "image": "exercise-glute-bridge",
+      "description": "Duw je heupen omhoog tot romp en bovenbenen één lijn vormen.",
+      "focus": "Bilspieren en heupstrekking",
+      "tips": [
+        "Span bovenaan aan",
+        "Overstrek je rug niet",
+        "Houd je kin licht ingetrokken"
+      ]
+    },
+    {
+      "name": "Standing calf raise",
+      "dose": "3 × 12–15",
+      "group": "leg-core",
+      "image": "home-calfraise",
+      "description": "Kom langzaam op je voorvoeten en laat gecontroleerd zakken.",
+      "focus": "Kuitkracht en belastbaarheid",
+      "tips": [
+        "Niet veren",
+        "Volledige beweging",
+        "Gebruik steun indien nodig"
+      ]
+    },
+    {
+      "name": "Reverse lunge",
+      "dose": "3 × 8 per been",
+      "group": "leg-core",
+      "image": "exercise-reverse-lunge",
+      "description": "Stap achteruit en zak tot beide knieën comfortabel gebogen zijn.",
+      "focus": "Benen, heupen en balans",
+      "tips": [
+        "Houd je romp rechtop",
+        "Duw via de voorste voet",
+        "Beweeg gecontroleerd"
+      ]
+    },
+    {
+      "name": "Single-leg RDL",
+      "dose": "3 × 8 per been",
+      "group": "leg-core",
+      "image": "exercise-single-leg-rdl",
+      "description": "Kantel vanuit de heup terwijl het vrije been naar achteren beweegt.",
+      "focus": "Hamstrings, bilspieren en core",
+      "tips": [
+        "Houd je heupen recht",
+        "Rug blijft neutraal",
+        "Beweeg langzaam"
+      ]
+    },
+    {
+      "name": "Push-up",
+      "dose": "3 × 8–15",
+      "group": "chest-arm",
+      "image": "strength-push-up",
+      "description": "Zak als één rechte plank tot je borst bijna de vloer raakt en duw terug.",
+      "focus": "Borst, triceps en core",
+      "tips": [
+        "Span je romp aan",
+        "Ellebogen licht schuin",
+        "Houd nek neutraal"
+      ]
+    },
+    {
+      "name": "Dumbbell chest press",
+      "dose": "3 × 8–12",
+      "group": "chest-arm",
+      "image": "strength-chest-press",
+      "description": "Druk de dumbbells vanaf borsthoogte recht omhoog en laat gecontroleerd zakken.",
+      "focus": "Borst en triceps",
+      "tips": [
+        "Voeten stevig op de vloer",
+        "Polsen recht",
+        "Schouders laag houden"
+      ]
+    },
+    {
+      "name": "Seated shoulder press",
+      "dose": "3 × 8–12",
+      "group": "chest-arm",
+      "image": "strength-shoulder-press",
+      "description": "Druk de dumbbells vanuit schouderhoogte omhoog zonder je rug te overstrekken.",
+      "focus": "Schouders en triceps",
+      "tips": [
+        "Romp aangespannen",
+        "Niet tegen elkaar slaan",
+        "Controleer de daling"
+      ]
+    },
+    {
+      "name": "Dumbbell biceps curl",
+      "dose": "3 × 10–12",
+      "group": "chest-arm",
+      "image": "strength-biceps-curl",
+      "description": "Buig de ellebogen en breng de dumbbells omhoog zonder met je romp te zwaaien.",
+      "focus": "Biceps en onderarmen",
+      "tips": [
+        "Ellebogen langs je lichaam",
+        "Polsen neutraal",
+        "Langzaam laten zakken"
+      ]
+    },
+    {
+      "name": "Bench triceps dip",
+      "dose": "3 × 8–12",
+      "group": "chest-arm",
+      "image": "strength-triceps-dip",
+      "description": "Zak langs de bank door je ellebogen te buigen en duw gecontroleerd omhoog.",
+      "focus": "Triceps",
+      "tips": [
+        "Schouders laag",
+        "Blijf dicht bij de bank",
+        "Kies een comfortabele diepte"
+      ]
+    },
+    {
+      "name": "One-arm dumbbell row",
+      "dose": "3 × 8–12 per arm",
+      "group": "chest-arm",
+      "image": "strength-one-arm-row",
+      "description": "Trek de dumbbell richting je heup terwijl je rug neutraal blijft.",
+      "focus": "Bovenrug, schouders en armen",
+      "tips": [
+        "Elleboog langs je romp",
+        "Draai je romp niet",
+        "Laat gecontroleerd zakken"
+      ]
+    },
+    {
+      "name": "Forearm plank",
+      "dose": "3 × 30–45 sec",
+      "group": "core",
+      "image": "core-forearm-plank",
+      "description": "Steun op onderarmen en tenen en houd je lichaam in één rechte lijn.",
+      "focus": "Rompstabiliteit en houding",
+      "tips": [
+        "Ellebogen onder schouders",
+        "Span buik en billen aan",
+        "Laat je onderrug niet doorzakken"
+      ]
+    },
+    {
+      "name": "Dead bug",
+      "dose": "3 × 8 per zijde",
+      "group": "core",
+      "image": "core-dead-bug",
+      "description": "Strek afwisselend een arm en het tegenovergestelde been terwijl je onderrug contact houdt met de vloer.",
+      "focus": "Diepe buikspieren en rompcontrole",
+      "tips": [
+        "Beweeg langzaam",
+        "Adem uit bij het strekken",
+        "Stop voordat je rug loskomt"
+      ]
+    },
+    {
+      "name": "Side plank",
+      "dose": "3 × 25–40 sec per zijde",
+      "group": "core",
+      "image": "core-side-plank",
+      "description": "Steun op één onderarm en houd je lichaam van hoofd tot voeten in een rechte lijn.",
+      "focus": "Schuine buikspieren en heupstabiliteit",
+      "tips": [
+        "Elleboog onder schouder",
+        "Houd heupen hoog",
+        "Maak het makkelijker vanaf de knieën"
+      ]
+    },
+    {
+      "name": "Bird dog",
+      "dose": "3 × 8 per zijde",
+      "group": "core",
+      "image": "core-bird-dog",
+      "description": "Strek vanuit handen en knieën één arm en het tegenovergestelde been zonder je romp te draaien.",
+      "focus": "Rug, core en coördinatie",
+      "tips": [
+        "Heupen blijven recht",
+        "Kijk naar de vloer",
+        "Houd bovenaan kort vast"
+      ]
+    },
+    {
+      "name": "Glute bridge march",
+      "dose": "3 × 10 totaal",
+      "group": "core",
+      "image": "core-bridge-march",
+      "description": "Houd je heupen in brugpositie en til afwisselend één knie op.",
+      "focus": "Core, bilspieren en bekkenstabiliteit",
+      "tips": [
+        "Bekken blijft horizontaal",
+        "Span je billen aan",
+        "Maak kleine gecontroleerde passen"
+      ]
+    }
+  ],
+  "plyometrisch": [
+    {
+      "name": "Side skaters",
+      "dose": "3 × 20 totaal",
+      "group": "plyometrisch",
+      "image": "plyo-side-skaters",
+      "description": "Spring zijwaarts van been naar been en land telkens gecontroleerd."
+    },
+    {
+      "name": "Side-to-side hops",
+      "dose": "3 × 20 totaal",
+      "group": "plyometrisch",
+      "image": "plyo-side-to-side",
+      "description": "Spring met beide voeten kort en snel zijwaarts over een denkbeeldige lijn."
+    },
+    {
+      "name": "Lunge jumps",
+      "dose": "3 × 8 per been",
+      "group": "plyometrisch",
+      "image": "plyo-lunge-jumps",
+      "description": "Wissel in de lucht van lungepositie en land zacht met gebogen knieën."
+    },
+    {
+      "name": "Pogo jumps",
+      "dose": "3 × 20",
+      "group": "plyometrisch",
+      "image": "plyo-pogo",
+      "description": "Maak korte veerkrachtige sprongen vanuit enkels en voorvoeten met vrijwel gestrekte knieën."
+    },
+    {
+      "name": "2/20 side hops",
+      "dose": "2 × 20 seconden",
+      "group": "plyometrisch",
+      "image": "plyo-2-20-side",
+      "description": "Maak gedurende 20 seconden snelle korte laterale sprongen en herstel daarna."
+    },
+    {
+      "name": "Single-leg lateral bounds",
+      "dose": "3 × 8 per kant",
+      "group": "plyometrisch",
+      "image": "plyo-lateral-bound",
+      "description": "Spring zijwaarts op één been, stabiliseer kort en spring gecontroleerd terug."
+    },
+    {
+      "name": "Squat jumps",
+      "dose": "3 × 8–10",
+      "group": "plyometrisch",
+      "image": "plyo-squat-jump",
+      "description": "Zak in een squat, spring explosief omhoog en land gecontroleerd."
+    },
+    {
+      "name": "Low hurdle hops",
+      "dose": "4 × 5 sprongen",
+      "group": "plyometrisch",
+      "image": "plyo-hurdle-hops",
+      "description": "Spring kort en ritmisch over lage obstakels met minimale grondcontacttijd."
+    },
+    {
+      "name": "Countermovement jumps",
+      "dose": "3 × 5",
+      "group": "plyometrisch",
+      "image": "plyo-squat-jump",
+      "description": "Zak vanuit stand snel kort in, spring direct zo hoog mogelijk en sta tussen de sprongen even stil.",
+      "variantOf": "Squat jumps"
+    },
+    {
+      "name": "Pause squat jumps",
+      "dose": "3 × 6",
+      "group": "plyometrisch",
+      "image": "plyo-squat-jump",
+      "description": "Zak in een squat, houd 2 seconden stil en spring dan zonder extra vering explosief omhoog.",
+      "variantOf": "Squat jumps"
+    },
+    {
+      "name": "Split squat jumps",
+      "dose": "3 × 6 per been",
+      "group": "plyometrisch",
+      "image": "plyo-lunge-jumps",
+      "description": "Spring vanuit een lunge omhoog en land met dezelfde voet voor. Wissel pas na de hele set van been.",
+      "variantOf": "Lunge jumps"
+    },
+    {
+      "name": "Forward pogo jumps",
+      "dose": "3 × 15 meter",
+      "group": "plyometrisch",
+      "image": "plyo-pogo",
+      "description": "Veer met beide voeten tegelijk in kleine sprongen vooruit, met stijve enkels en kort grondcontact.",
+      "variantOf": "Pogo jumps"
+    },
+    {
+      "name": "Skater stick landings",
+      "dose": "3 × 6 per kant",
+      "group": "plyometrisch",
+      "image": "plyo-side-skaters",
+      "description": "Spring zijwaarts naar één been en houd de landing 2 seconden stil voordat je terugspringt.",
+      "variantOf": "Side skaters"
+    },
+    {
+      "name": "High knees",
+      "dose": "3 × 20 seconden",
+      "group": "plyometrisch",
+      "image": "home-dribble",
+      "description": "Trek je knieën snel om en om op tot heuphoogte en land licht op je voorvoeten."
+    }
+  ],
+  "thuis": [
+    {
+      "name": "Dribbelen op de plaats",
+      "dose": "3 × 60 seconden",
+      "group": "thuis",
+      "image": "home-dribble",
+      "description": "Loop licht op de plaats, houd de passen kort en beweeg de armen ontspannen mee."
+    },
+    {
+      "name": "Squat zonder gewicht",
+      "dose": "3 × 12–15",
+      "group": "thuis",
+      "image": "home-squat",
+      "description": "Zak gecontroleerd met de heupen naar achteren en houd knieën in de richting van de tenen."
+    },
+    {
+      "name": "Lunges zonder gewicht",
+      "dose": "3 × 8–10 per been",
+      "group": "thuis",
+      "image": "home-lunge",
+      "description": "Stap ruim naar voren, zak beheerst en duw via de voorste voet terug omhoog."
+    },
+    {
+      "name": "Wall sit",
+      "dose": "3 × 30–45 seconden",
+      "group": "thuis",
+      "image": "home-wallsit",
+      "description": "Leun met de rug tegen de muur en houd knieën en heupen ongeveer in een rechte hoek."
+    },
+    {
+      "name": "Standing calf raises",
+      "dose": "3 × 15–20",
+      "group": "thuis",
+      "image": "home-calfraise",
+      "description": "Kom langzaam op de voorvoeten, houd bovenaan kort vast en zak gecontroleerd."
+    }
+  ]
+}
