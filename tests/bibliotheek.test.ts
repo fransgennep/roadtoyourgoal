@@ -52,6 +52,10 @@ it('vat oefeningen kort samen voor het weekoverzicht', () => {
   expect(of('Eigen oefening')).toBe('1 oefening');
 });
 
+it('elke sprongoefening heeft een eigen tekening', () => {
+  const images = CATALOG.plyometrisch.map((x) => x.image);
+  expect(new Set(images).size).toBe(images.length);
+});
 it('elke oefening heeft een bestaande foto of tekening', () => {
   for (const x of Object.values(CATALOG).flat()) expect(exerciseImage(x.image), x.name).not.toBe('');
 });
