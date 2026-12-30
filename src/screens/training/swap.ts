@@ -7,7 +7,7 @@ import { chooseQualityAlternative, setExerciseVariant, swapTraining } from '../.
 import { getVariant, hasExercises, trainingChoices } from '../../data/library';
 import type { PlannedTraining } from '../../data/read';
 import { CATEGORIES, categoryInfo, type Category } from '../../domain/categories';
-import { workoutGuide } from '../../domain/workouts';
+import { qualityTypeOf, workoutGuide } from '../../domain/workouts';
 
 const now = () => new Date().toISOString();
 
@@ -33,10 +33,11 @@ export function openSwap({ store, library }: Session, t: PlannedTraining) {
       variant > 0 && h('button', { type: 'button', className: 'plain', onclick: set(0, `De eerste keuze ${what} staat terug.`) }, `Eerste keuze ${what}`)));
   }
   if (t.quality) {
+    const quality = t.quality.type;
     // Trainingen met een eigen uitvoering, zoals de Noorse 4 × 4, horen bij één soort en komen uit de bibliotheek.
     const special = trainingChoices(store.document, library, category).flatMap((title) => (title === t.label ? [] : workoutGuide(title) ?? []));
     const chosen = () => special.find((x) => x.title === select.value);
-    const select = h('select', { name: 'alternative' }, ...options([...special.map((x) => [x.title, x.title] as const), ...qualityAlternatives.map((a, i) => [String(i), a.name] as const)]));
+    const select = h('select', { name: 'alternative' }, ...options([...special.map((x) => [x.title, x.title] as const), ...qualityAlternatives.flatMap((a, i) => (qualityTypeOf(a.name) === quality ? [[String(i), a.name] as const] : []))]));
     const detail = h('p', {});
     const show = () => { detail.textContent = chosen()?.how ?? qualityAlternatives[Number(select.value)]!.detail; };
     select.onchange = show;

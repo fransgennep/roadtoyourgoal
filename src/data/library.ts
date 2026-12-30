@@ -6,7 +6,7 @@ import { ALL_ACTIVITIES, DEFAULT_ACTIVITIES, type ActivityOptions } from '../dom
 import type { Slot } from '../domain/types';
 import { isObject, readKey, type UserDocument } from './document';
 import { testDistance } from '../domain/test-run';
-import { RACE_PROGRAMS, isRaceDistance, normalTitle, recoveryText, workoutGuide } from '../domain/workouts';
+import { RACE_PROGRAMS, isRaceDistance, normalTitle, qualityTypeOf, recoveryText, workoutGuide } from '../domain/workouts';
 import { keys } from './keys';
 import { getProfile, storedCategories, storedWeek } from './read';
 import { plannedTitle } from '../domain/load';
@@ -151,7 +151,9 @@ export function runItems(doc: UserDocument, type: RunType): RunItem[] {
 /** Trainingen die de gebruiker bij een soort kan kiezen, voor vervangen en extra trainingen. */
 export function trainingChoices(doc: UserDocument, library: Library, category: Category): string[] {
   const type = RUN_TYPE[category];
-  if (type) return runItems(doc, type).filter((x) => x.enabled).map((x) => x.title);
+  // Het programma heeft ook langere intervallen op wedstrijdtempo. Die staan in het schema, maar zijn hier geen keuze.
+  const fits = (x: RunItem) => x.own || type === 'duurloop' || (qualityTypeOf(x.title) ?? type) === type;
+  if (type) return runItems(doc, type).filter((x) => x.enabled && fits(x)).map((x) => x.title);
   if (category === 'wandelen' || category === 'fietsen') return activityOptions(library)[category];
   if (category === 'thuisvideo') return chosenVideos(doc, library).map((v) => v.title);
   return [categoryInfo(category).label];

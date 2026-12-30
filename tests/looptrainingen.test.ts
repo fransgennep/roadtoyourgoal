@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import content from '../src/content/running-workouts.json';
-import { swapTraining } from '../src/data/actions';
+import alternatives from '../src/content/quality-alternatives.json';
+import { addRun, generatePlan, saveProfile, swapTraining } from '../src/data/actions';
 import { emptyDocument } from '../src/data/document';
 import { EMPTY_LIBRARY, libraryItems, trainingChoices } from '../src/data/library';
 import { parseStructure } from '../src/domain/garmin/blocks';
@@ -9,7 +10,7 @@ import type { Sample } from '../src/domain/garmin/series';
 import { qualityKm } from '../src/domain/load';
 import { effortText, qualityWorkout } from '../src/domain/pace';
 import type { Profile, QualityType } from '../src/domain/types';
-import { workoutGuide } from '../src/domain/workouts';
+import { qualityTypeOf, workoutGuide } from '../src/domain/workouts';
 
 const runner: Profile = {
   raceTitle: '', pr10k: '42:00', startDate: '2026-11-30', goalType: 'time', distanceKm: 10, targetTime: '40:00', terrain: 'road',
@@ -76,3 +77,22 @@ it('een hartslag die hoog blijft is geen fout bij een pauze van 30 seconden, wel
   expect(review('6 × 2 min', 6, 120, 120)).toContain('zakte weinig');
 });
 const EMPTY = {} as Sample;
+
+describe('interval of tempoloop', () => {
+  it('de grens ligt bij 5 minuten of 1,2 km', () => {
+    for (const x of ['4 × 4 min', '10 × 2 minuten fartlek', '5 x 1,2 km', '12 × 400 meter', 'Piramide 1-2-3-4-3-2-1', 'Heuvelsprints 8 × 10 sec']) expect(qualityTypeOf(x), x).toBe('interval');
+    for (const x of ['4 × 5 min', '4 × 6 minuten', '3 × 2 kilometer', '4 x 1,5 km', '20 minuten tempoloop', '5 km tempo', 'Noorse drempel 10 × 3 min']) expect(qualityTypeOf(x), x).toBe('tempo');
+  });
+  it('elke training en elk alternatief hoort bij precies één soort', () => {
+    for (const x of content) if (x.type !== 'duurloop') expect(qualityTypeOf(x.title), x.title).toBe(x.type);
+    for (const x of alternatives) expect(qualityTypeOf(x.name), x.name).not.toBeNull();
+  });
+  it('bij kiezen staat geen training onder de verkeerde soort, wel wat je zelf hebt toegevoegd', () => {
+    let doc = generatePlan(saveProfile(emptyDocument(), runner), 'all', runner.startDate, '2026-11-30T10:00:00.000Z');
+    doc = addRun(doc, 'eigen-1', 'interval', '3 × 7 min');
+    const interval = trainingChoices(doc, EMPTY_LIBRARY, 'interval'), tempo = trainingChoices(doc, EMPTY_LIBRARY, 'tempoloop');
+    expect(interval.filter((x) => qualityTypeOf(x) !== 'interval')).toEqual(['3 × 7 min']);
+    expect(tempo.filter((x) => qualityTypeOf(x) !== 'tempo')).toEqual([]);
+    expect(tempo.length).toBeGreaterThan(15);
+  });
+});

@@ -1,4 +1,5 @@
 import runningWorkouts from '../content/running-workouts.json';
+import { parseStructure } from './garmin/blocks';
 import type { Profile, QualityType } from './types';
 
 export type RaceDistance = 5 | 10 | 21.1 | 42.2;
@@ -84,3 +85,17 @@ const GUIDES = new Map(runningWorkouts.flatMap((x) => ('how' in x && x.how ? [[n
 
 export const workoutGuide = (title: string): WorkoutGuide | undefined => GUIDES.get(normalTitle(title));
 export const recoveryText = (minutes: number) => (minutes < 1 ? `${Math.round(minutes * 60)} sec` : `${minutes} min`);
+
+/**
+ * Snelle delen korter dan 5 minuten horen bij interval, vanaf 5 minuten bij de tempoloop. Bij een afstand ligt de grens
+ * boven 1,2 km, zodat een training voor iedereen dezelfde soort is. Een drempeltraining blijft een tempoloop: daar houd
+ * je bewust in, ook als de delen kort zijn. `null` als de opbouw onbekend is.
+ */
+export function qualityTypeOf(title: string): QualityType | null {
+  if (/drempel|tempo/i.test(title)) return 'tempo';
+  const steps = title.match(/\d+(?:-\d+){2,}/)?.[0].split('-').map(Number);
+  if (steps) return Math.max(...steps) < 5 ? 'interval' : 'tempo';
+  const plan = parseStructure(title);
+  if (!plan) return null;
+  return (plan.seconds !== null ? plan.seconds < 300 : plan.metres! <= 1200) ? 'interval' : 'tempo';
+}

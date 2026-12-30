@@ -311,8 +311,8 @@
  },
  {
   "title": "6 × 4 min heuvelop",
-  "type": "tempo",
-  "zone": "T",
+  "type": "interval",
+  "zone": "I",
   "id": "legacy-31",
   "repeats": 6,
   "minutes": 4,
@@ -431,8 +431,8 @@
  },
  {
   "title": "4 × 4 min",
-  "type": "tempo",
-  "zone": "T",
+  "type": "interval",
+  "zone": "I",
   "id": "legacy-43",
   "repeats": 4,
   "minutes": 4,
@@ -451,8 +451,8 @@
  },
  {
   "title": "5 × 4 min",
-  "type": "tempo",
-  "zone": "T",
+  "type": "interval",
+  "zone": "I",
   "id": "legacy-45",
   "repeats": 5,
   "minutes": 4,
