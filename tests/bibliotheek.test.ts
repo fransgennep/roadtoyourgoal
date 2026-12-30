@@ -52,7 +52,7 @@ it('vat oefeningen kort samen voor het weekoverzicht', () => {
   expect(of('Eigen oefening')).toBe('1 oefening');
 });
 
-it('elke oefening heeft een bestaande foto', () => {
+it('elke oefening heeft een bestaande foto of tekening', () => {
   for (const x of Object.values(CATALOG).flat()) expect(exerciseImage(x.image), x.name).not.toBe('');
 });
 

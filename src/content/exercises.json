@@ -325,6 +325,56 @@
       "group": "plyometrisch",
       "image": "home-dribble",
       "description": "Trek je knieën snel om en om op tot heuphoogte en land licht op je voorvoeten."
+    },
+    {
+      "name": "Bounding",
+      "dose": "3 × 20 meter",
+      "group": "plyometrisch",
+      "image": "run-bounding",
+      "description": "Loop met grote, verende sprongen van been naar been en blijf bij elke pas even hangen.",
+      "tips": [
+        "Zet krachtig af en trek je voorste knie op tot heuphoogte",
+        "Land onder je lichaam, niet ver ervoor",
+        "Neem 2 minuten rust tussen de series"
+      ]
+    },
+    {
+      "name": "Fast feet on stairs",
+      "dose": "4 × 10 seconden",
+      "group": "plyometrisch",
+      "image": "run-stairs",
+      "description": "Loop met kleine, snelle passen een trap op en raak elke trede met één voet.",
+      "tips": [
+        "Snelheid van je voeten telt, niet hoe hoog je komt",
+        "Kies een droge trap met een leuning",
+        "Wandel rustig terug naar beneden als rust"
+      ]
+    },
+    {
+      "name": "Jump every third stride",
+      "dose": "3 × 30 meter",
+      "group": "plyometrisch",
+      "image": "run-third-stride",
+      "description": "Loop rustig en maak van elke derde pas een grote sprong. Zo spring je om en om met links en rechts.",
+      "tips": [
+        "Tel mee: één, twee, sprong",
+        "Land zacht en loop direct door",
+        "Begin laag en maak de sprongen pas hoger als het ritme klopt"
+      ],
+      "variantOf": "Bounding"
+    },
+    {
+      "name": "Single-leg bounding",
+      "dose": "2 × 6 per been",
+      "group": "plyometrisch",
+      "image": "run-single-leg-bound",
+      "description": "Spring op één been vooruit en land steeds op hetzelfde been. Wissel na de serie.",
+      "tips": [
+        "Houd je heupen recht bij elke landing",
+        "Zwaar voor kuit en achillespees: doe dit pas als gewone bounding goed gaat",
+        "Stop als je landing wiebelt of pijn doet"
+      ],
+      "variantOf": "Bounding"
     }
   ],
   "thuis": [
