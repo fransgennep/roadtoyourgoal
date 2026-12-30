@@ -151,7 +151,7 @@ export function runItems(doc: UserDocument, type: RunType): RunItem[] {
 /** Trainingen die de gebruiker bij een soort kan kiezen, voor vervangen en extra trainingen. */
 export function trainingChoices(doc: UserDocument, library: Library, category: Category): string[] {
   const type = RUN_TYPE[category];
-  // Het programma heeft ook langere intervallen op wedstrijdtempo. Die staan in het schema, maar zijn hier geen keuze.
+  // In een ouder schema kunnen nog langere intervallen staan. Die zijn hier geen keuze meer.
   const fits = (x: RunItem) => x.own || type === 'duurloop' || (qualityTypeOf(x.title) ?? type) === type;
   if (type) return runItems(doc, type).filter((x) => x.enabled && fits(x)).map((x) => x.title);
   if (category === 'wandelen' || category === 'fietsen') return activityOptions(library)[category];

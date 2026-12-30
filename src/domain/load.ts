@@ -2,7 +2,7 @@ import { parseStructure } from './garmin/blocks';
 import { easyPace, expectedPace, raceTime, trainingLevel } from './pace';
 import { testTitle } from './test-run';
 import type { Profile, QualityType } from './types';
-import { RACE_PROGRAMS, workoutGuide, type RaceDistance } from './workouts';
+import { RACE_PROGRAMS, TEMPO_FROM_MINUTES, workoutGuide, type RaceDistance } from './workouts';
 
 /**
  * Hoeveel je loopt bij een tijdsdoel: weekomvang, lange duurloop en de zwaarte van interval en tempo.
@@ -92,7 +92,7 @@ export function qualityKm(p: Profile, week: number, type: QualityType, title: st
   return fast + ((25 + (plan.repeats - 1) * (workoutGuide(title)?.recovery ?? 2)) * 60) / (easy * 1.05);
 }
 
-const REP_METRES = [3000, 2000, 1500, 1200, 1000, 800, 600, 400], REP_MINUTES = [12, 10, 8, 6, 5, 4, 3, 2, 1.5];
+const REP_METRES = [1200, 1000, 800, 600, 400], REP_MINUTES = [4, 3, 2, 1.5];
 
 /**
  * De vorm (kort of lang) komt uit het programma, het aantal herhalingen uit de belastbaarheid.
@@ -107,10 +107,10 @@ function intervalTitle(p: Profile, week: number, minutes: number): string {
   const sizes = byTime ? REP_MINUTES : REP_METRES;
   const lasts = (size: number) => (byTime ? size : (size / 1000) * paceOf(size) / 60);
   const nearest = sizes.reduce((best, x) => (Math.abs(x - wanted) < Math.abs(best - wanted) ? x : best));
-  // Te lange herhalingen voor deze loper: kies een kortere, zodat er minstens drie (of twee lange) passen.
-  const fits = (size: number) => (lasts(size) >= 6 ? 2 : 3) * lasts(size) <= minutes * 1.25;
+  // Te lange herhalingen voor deze loper: kies een kortere, zodat het een interval blijft en er minstens drie passen.
+  const fits = (size: number) => lasts(size) < TEMPO_FROM_MINUTES && 3 * lasts(size) <= minutes * 1.25;
   const size = sizes.find((x) => x <= nearest && fits(x)) ?? sizes.at(-1)!;
-  const repeats = clamp(Math.round(minutes / lasts(size)), lasts(size) >= 6 ? 2 : 3, 12);
+  const repeats = clamp(Math.round(minutes / lasts(size)), 3, 12);
   if (byTime) return `${repeats} x ${size < 2 ? `${size * 60} sec` : `${size} min`}`;
   return `${repeats} x ${size >= 1000 ? `${comma(size / 1000)} km` : `${size} m`}`;
 }

@@ -31,13 +31,14 @@ describe('uitgezette trainingen verdwijnen uit het schema', () => {
     expect(titles(apply(actions.setRunEnabled(off, idOf(doc, '3 × 1 km'), true)), 'interval')).toEqual(titles(doc, 'interval'));
   });
   it('trainingen uit het programma staan ook in de lijst', () => {
-    const doc = plan(), off = apply(actions.setRunEnabled(doc, idOf(doc, '2 x 1,5 km'), false));
-    expect(titles(off, 'interval')).not.toContain('2 x 1,5 km');
+    const doc = plan(), item = runItems(doc, 'interval').find((x) => x.id.startsWith('program-'))!;
+    expect(titles(doc, 'interval')).toContain(item.title);
+    expect(titles(apply(actions.setRunEnabled(doc, item.id, false)), 'interval')).not.toContain(item.title);
   });
   it('laat eigen keuzes en afgeronde trainingen met rust', () => {
     let doc = actions.swapTraining(plan(), { week: 7, day: 3 }, { type: 'fietsen', label: '45 min rustig fietsen' }, NOW);
     doc = actions.finishTraining(doc, { week: 3, day: 3 }, 'interval', { km: 9 }, NOW);
-    const off = ['3 × 1 km', '2 x 1,5 km'].reduce((d, title) => actions.setRunEnabled(d, idOf(doc, title), false), doc);
+    const off = actions.setRunEnabled(doc, idOf(doc, '3 × 1 km'), false);
     const result = apply(off);
     expect(getWeek(result, 7, TODAY)[3]!.trainings[0]!.label).toBe('45 min rustig fietsen');
     expect(getWeek(result, 3, TODAY)[3]!.trainings[0]!.label).toBe('3 x 1 km');

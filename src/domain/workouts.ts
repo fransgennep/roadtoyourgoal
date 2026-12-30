@@ -22,19 +22,19 @@ export const RACE_PROGRAMS: Record<RaceDistance, RaceProgram> = {
   10: {
     weeks: 10,
     targetTimes: ['30:00', '32:30', '35:00', '37:30', '40:00', '42:30', '45:00', '47:30', '50:00', '52:30', '55:00', '57:30', '60:00', '65:00', '70:00', '75:00', '80:00'],
-    interval: ['5 x 1 km', '10 x 2 min', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '3 x 2 km', '5 x 1 km', '4 x 1,5 km', '3 x 2 km', '4 x 800 m'],
+    interval: ['5 x 1 km', '10 x 2 min', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '7 x 800 m', '5 x 1 km', '6 x 1 km', '5 x 1,2 km', '4 x 800 m'],
     tempo: ['20 min tempo', '25 min tempo', '3 x 8 min', '25 min tempo', '2 x 15 min', '30 min tempo', '3 x 10 min', '5 km tempo', '20 min tempo', '12 min licht tempo'],
   },
   21.1: {
     weeks: 12,
     targetTimes: ['1:10:00', '1:15:00', '1:20:00', '1:25:00', '1:30:00', '1:35:00', '1:40:00', '1:45:00', '1:50:00', '1:55:00', '2:00:00', '2:10:00', '2:20:00', '2:30:00', '2:45:00', '3:00:00'],
-    interval: ['6 x 800 m', '5 x 1 km', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '4 x 1,5 km', '3 x 2 km', '5 x 1 km', '4 x 2 km', '3 x 3 km', '4 x 1 km', '3 x 800 m'],
+    interval: ['6 x 800 m', '5 x 1 km', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '6 x 1 km', '5 x 1,2 km', '7 x 800 m', '6 x 1,2 km', '8 x 1 km', '4 x 1 km', '3 x 800 m'],
     tempo: ['3 x 8 min', '25 min tempo', '3 x 10 min', '30 min tempo', '2 x 15 min', '3 x 12 min', '35 min tempo', '2 x 20 min', '8 km HM-tempo', '10 km HM-tempo', '25 min tempo', '12 min licht tempo'],
   },
   42.2: {
     weeks: 12,
     targetTimes: ['2:20:00', '2:30:00', '2:45:00', '3:00:00', '3:15:00', '3:30:00', '3:45:00', '4:00:00', '4:15:00', '4:30:00', '4:45:00', '5:00:00', '5:15:00', '5:30:00', '5:45:00', '6:00:00'],
-    interval: ['6 x 800 m', '5 x 1 km', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '4 x 1,5 km', '3 x 2 km', '5 x 1 km', '4 x 2 km', '3 x 3 km', '4 x 1 km', '3 x 800 m'],
+    interval: ['6 x 800 m', '5 x 1 km', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '6 x 1 km', '5 x 1,2 km', '7 x 800 m', '6 x 1,2 km', '8 x 1 km', '4 x 1 km', '3 x 800 m'],
     tempo: ['3 x 10 min', '30 min tempo', '2 x 20 min', '40 min progressief', '3 x 15 min', '10 km M-tempo', '2 x 6 km M-tempo', '12 km M-tempo', '14 km M-tempo', '16 km M-tempo', '8 km M-tempo', '15 min licht tempo'],
   },
 };
@@ -86,6 +86,9 @@ const GUIDES = new Map(runningWorkouts.flatMap((x) => ('how' in x && x.how ? [[n
 export const workoutGuide = (title: string): WorkoutGuide | undefined => GUIDES.get(normalTitle(title));
 export const recoveryText = (minutes: number) => (minutes < 1 ? `${Math.round(minutes * 60)} sec` : `${minutes} min`);
 
+/** Vanaf deze duur is een snel deel een tempoloop en geen interval meer. */
+export const TEMPO_FROM_MINUTES = 5;
+
 /**
  * Snelle delen korter dan 5 minuten horen bij interval, vanaf 5 minuten bij de tempoloop. Bij een afstand ligt de grens
  * boven 1,2 km, zodat een training voor iedereen dezelfde soort is. Een drempeltraining blijft een tempoloop: daar houd
@@ -94,8 +97,8 @@ export const recoveryText = (minutes: number) => (minutes < 1 ? `${Math.round(mi
 export function qualityTypeOf(title: string): QualityType | null {
   if (/drempel|tempo/i.test(title)) return 'tempo';
   const steps = title.match(/\d+(?:-\d+){2,}/)?.[0].split('-').map(Number);
-  if (steps) return Math.max(...steps) < 5 ? 'interval' : 'tempo';
+  if (steps) return Math.max(...steps) < TEMPO_FROM_MINUTES ? 'interval' : 'tempo';
   const plan = parseStructure(title);
   if (!plan) return null;
-  return (plan.seconds !== null ? plan.seconds < 300 : plan.metres! <= 1200) ? 'interval' : 'tempo';
+  return (plan.seconds !== null ? plan.seconds < TEMPO_FROM_MINUTES * 60 : plan.metres! <= 1200) ? 'interval' : 'tempo';
 }

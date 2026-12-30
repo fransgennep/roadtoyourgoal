@@ -80,3 +80,16 @@ it('korte omschrijving voor het weekoverzicht', () => {
   const beginner: Profile = { ...profileFor(5, '30:00', 0, 0), goalType: 'finish', schedule: Array.from({ length: 7 }, () => 'duurloop') };
   for (let week = 1; week <= 14; week++) expect(shortLabel(generateWeek({ ...beginner, weeks: 14 }, week, '2026-12-01T10:00:00.000Z')[0]![0]!)).not.toMatch(/Run-walk|[()]/);
 });
+
+it('een geplande interval heeft nooit snelle delen van 5 minuten of langer', () => {
+  for (const km of [5, 10, 21.1, 42.2] as RaceDistance[]) for (const time of RACE_PROGRAMS[km].targetTimes) for (const current of [12, 35, 60]) {
+    const p = profileFor(km, time, current, 10);
+    for (let week = 1; week <= p.weeks; week++) {
+      const { interval } = raceWeek(p, week), plan = parseStructure(interval)!;
+      if (/testloop/.test(interval)) continue;
+      const seconds = plan.seconds ?? (plan.metres! / 1000) * expectedPace(p, week, 'interval', interval)!;
+      expect(seconds, `${km} km in ${time}, week ${week}: ${interval}`).toBeLessThan(300);
+      expect(plan.repeats).toBeGreaterThanOrEqual(3);
+    }
+  }
+});
