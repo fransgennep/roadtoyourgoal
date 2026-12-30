@@ -27,6 +27,7 @@ tests/       Tests, met uitkomsten van de oude app in fixtures/
 | een oefening toevoegen | `content/exercises.json` |
 | een looptraining met eigen uitvoering, pauze of hartslag toevoegen | `content/running-workouts.json` (`how`, `recovery`, `heart`, `fraction`) |
 | een intervaltraining of doeltijd wijzigen | `domain/workouts.ts` |
+| het aantal weken, de wedstrijddatum of de wedstrijdweek aanpassen | `domain/profile.ts` (`weeksFor`), `domain/workouts.ts` (`programTitle`) en `domain/plan.ts` (`weekCategories`) |
 | de tempoberekening aanpassen | `domain/pace.ts` |
 | de opbouw van het schema aanpassen | `domain/plan.ts` |
 | de beoordeling van een Garmin-training aanpassen | `domain/garmin/review.ts` |

@@ -1,6 +1,7 @@
 import type { Category } from './categories';
 import { parseStructure } from './garmin/blocks';
 import { easyPace, expectedPace, trainingLevel, type QualityWorkout } from './pace';
+import { isRaceLabel } from './plan';
 import type { Profile } from './types';
 
 /** Wat nodig is om een training te tekenen en te wegen. */
@@ -72,6 +73,7 @@ export function effort(profile: Profile, week: number, t: ShapedTraining): numbe
     const minutes = steps ? steps.reduce((a, b) => a + b, 0) : plan ? (plan.repeats * (plan.seconds ?? (plan.metres! / 1000) * pace)) / 60 : 20;
     return type === 'interval' ? between(0.78 + minutes / 150, 0.8, 1) : between(0.66 + minutes / 170, 0.7, 0.95);
   }
+  if (isRaceLabel(t.label)) return 1;
   const fixed = FIXED[t.category];
   if (fixed) return fixed;
   const length = lengthOf(t.label);

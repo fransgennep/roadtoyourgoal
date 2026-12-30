@@ -7,7 +7,7 @@ import { saveHeartRate, validateHeartRate } from '../data/heart-rate-settings';
 import { getProfile, planIsOutdated } from '../data/read';
 import { DAY_NAMES, today } from '../domain/calendar';
 import { CATEGORIES, type Category } from '../domain/categories';
-import { hasRunning } from '../domain/profile';
+import { MAX_WEEKS, MIN_WEEKS, hasRunning, weeksFor } from '../domain/profile';
 import type { GoalType, Profile } from '../domain/types';
 import { RACE_PROGRAMS, isRaceDistance } from '../domain/workouts';
 import { openGenerate } from './plan';
@@ -27,8 +27,9 @@ export function openProfile(session: Session) {
 
   const title = h('input', { type: 'text', name: 'raceTitle', maxLength: 80, value: p.raceTitle });
   const start = h('input', { type: 'date', name: 'startDate', value: p.startDate });
+  const race = h('input', { type: 'date', name: 'raceDate', value: p.raceDate ?? '' });
   const goal = h('select', { name: 'goalType' }, ...options([['fitness', 'Fitter worden'], ['finish', 'Hardloopafstand'], ['time', 'Sneller worden']], p.goalType));
-  const weeks = number('weeks', p.weeks, '6', '30');
+  const weeks = number('weeks', p.weeks, String(MIN_WEEKS), String(MAX_WEEKS));
   const distances = Object.keys(RACE_PROGRAMS).map(Number).sort((a, b) => a - b);
   // Een afwijkende afstand uit een ouder profiel blijft beschikbaar.
   if (!distances.includes(p.distanceKm)) distances.push(p.distanceKm);
@@ -44,25 +45,30 @@ export function openProfile(session: Session) {
 
   const distanceField = field('Doelafstand', distance);
   const targetField = field('Tijdsdoel', target);
-  const weeksHelp = h('small', {}, 'Dit tijdsdoel heeft een vast aantal weken.');
+  const weeksHelp = h('small', {});
+  const raceField = field('Datum van je wedstrijd of evenement (optioneel)', race, 'Je schema loopt dan tot die dag en bouwt de laatste twee weken af.');
   const running = card('Hardloopgegevens', 'Zo sluiten afstand, belasting en tempo aan op je huidige niveau.',
     field('Recente of geschatte 10 km-tijd', tenK, 'Voor je tempo’s bij interval- en tempotrainingen.'),
     field('Huidige loopomvang (km per week)', currentKm, 'Voorkomt dat je te snel opbouwt.'),
     field('Langste recente duurloop (km)', longestKm, 'Vertrekpunt voor je lange duurlopen. Ren je voor het eerst? Vul 0 in.'));
 
-  const read = (): Profile => ({
+  const read = (): Profile => {
+    const next: Profile = {
     ...p,
     raceTitle: title.value.trim() || 'RoadToYourGoal',
     startDate: start.value,
     goalType: goal.value as GoalType,
     distanceKm: Number(distance.value),
     targetTime: goal.value === 'time' ? target.value : '',
+    raceDate: goal.value === 'fitness' ? '' : race.value,
     weeks: Math.round(Number(weeks.value)),
     pr10k: tenK.value.trim(),
     currentKm: Number(currentKm.value) || 0,
     longestKm: Number(longestKm.value) || 0,
     schedule: days.map((d) => d.value as Category),
-  });
+    };
+    return { ...next, weeks: weeksFor(next) };
+  };
 
   /** Toont alleen de velden die bij het gekozen doel horen. */
   const refresh = () => {
@@ -72,9 +78,14 @@ export function openProfile(session: Session) {
     const program = isTime && isRaceDistance(km) ? RACE_PROGRAMS[km] : null;
     const chosen = target.value || p.targetTime;
     target.replaceChildren(...options([['', 'Kies een doeltijd'], ...(program?.targetTimes ?? []).map((t): [string, string] => [t, t])], chosen));
-    weeks.readOnly = !!program;
-    weeksHelp.hidden = !program;
-    if (program) weeks.value = String(program.weeks);
+    raceField.hidden = goal.value === 'fitness';
+    const byDate = goal.value !== 'fitness' && !!race.value, count = weeksFor(read());
+    // Wie de datum weer leegmaakt, kiest opnieuw zelf een aantal weken.
+    if (weeks.readOnly && !program && !byDate) weeks.value = String(Math.max(MIN_WEEKS, Math.min(MAX_WEEKS, count)));
+    weeks.readOnly = !!program || byDate;
+    weeksHelp.hidden = !weeks.readOnly;
+    weeksHelp.textContent = byDate ? 'Volgt uit je startdatum en de datum van je wedstrijd.' : 'Zonder wedstrijddatum heeft dit tijdsdoel een vast aantal weken.';
+    if (weeks.readOnly) weeks.value = String(count);
     running.hidden = !hasRunning(read());
   };
 
@@ -83,7 +94,7 @@ export function openProfile(session: Session) {
   const weeksField = field('Aantal weken', weeks);
   weeksField.append(weeksHelp);
   const form = h('form', { noValidate: true, className: 'profile' },
-    card('Doelgegevens', '', field('Naam van je doel', title), field('Startdatum', start, 'Bepaalt wanneer week 1 begint.'), field('Trainingsdoel', goal), distanceField, targetField, weeksField),
+    card('Doelgegevens', '', field('Naam van je doel', title), field('Startdatum', start, 'Bepaalt wanneer week 1 begint.'), field('Trainingsdoel', goal), distanceField, targetField, raceField, weeksField),
     card('Weekplanning', 'Kies per dag welke training je wilt doen.', ...days.map((select, i) => h('label', { className: 'day-choice' }, DAY_NAMES[i]!, select))),
     running,
     card('❤️ Hartslaginstellingen', heart ? `Voor je rustige duurlopen en hartslagzones.${session.garmin ? ' Meet Garmin een hogere hartslag, dan wordt je maximum bijgewerkt.' : ''}` : 'Je hartslaggegevens konden niet worden geladen. De rest van je profiel kun je wel opslaan.', field('Maximale hartslag', maxHr), field('Rusthartslag (optioneel)', restHr)),

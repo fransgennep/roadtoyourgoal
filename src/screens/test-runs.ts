@@ -14,7 +14,7 @@ import type { Profile } from '../domain/types';
 import { formatDate } from './format';
 
 const STANDING: Record<Standing, [icon: string, title: string]> = {
-  ahead: ['🚀', 'Je loopt voor op je schema'], on: ['✅', 'Je ligt op schema'], behind: ['🟠', 'Je loopt achter op je schema'], unclear: ['🤷', 'Hier valt nog niets uit op te maken'],
+  ahead: ['🚀', 'Je gaat sneller vooruit dan verwacht'], on: ['✅', 'Je gaat zo snel vooruit als verwacht'], behind: ['🟠', 'Je gaat langzamer vooruit dan verwacht'], unclear: ['🤷', 'Hier valt nog niets uit op te maken'],
 };
 export const distanceName = (km: number) => `${km.toLocaleString('nl-NL')} km`;
 const placeName = ({ place, incline }: Pick<TestRun, 'place' | 'incline'>) => (place === 'road' ? 'buiten' : `loopband ${incline.toLocaleString('nl-NL')}%`);
@@ -43,7 +43,7 @@ export function testCard(session: Session, profile: Profile, week: number, today
     nextTest(session, profile, week, km),
     h('button', { type: 'button', className: 'plain', onclick: () => openTest(session, today, { km }) }, '＋ Testloop invoeren'),
     h('h3', {}, 'Welke tijd is goed?'), h('p', { className: 'muted' }, 'Vandaag, buiten op een vlakke weg en voluit gelopen.'),
-    h('table', { className: 'targets' }, h('thead', {}, h('tr', {}, ...['Afstand', 'Op schema', 'Klaar voor je doel'].map((x) => h('th', {}, x)))),
+    h('table', { className: 'targets' }, h('thead', {}, h('tr', {}, ...['Afstand', 'Verwacht op dit moment', `Nodig voor ${profile.targetTime}`].map((x) => h('th', {}, x)))),
       h('tbody', {}, ...TEST_DISTANCES.filter((x) => x <= profile.distanceKm || x === km).map((x) => h('tr', {}, h('td', {}, distanceName(x)), h('td', {}, time(used, x)), h('td', {}, time(goal, x)))))),
     !!tests.length && h('h3', {}, 'Mijn testlopen'),
     ...[...tests].reverse().map((run) => {
@@ -111,7 +111,7 @@ export function openTest(session: Session, today: string, { run: given, km = 5, 
     const { schedule, goal } = expectation(profile, now), pace = now.seconds / now.km;
     if (!(pace >= 140 && pace <= 900)) {
       outcome.className = 'check';
-      outcome.replaceChildren(h('strong', {}, `Op schema: ongeveer ${formatTime(schedule)}`), h('p', {}, `Klaar voor je doel: ongeveer ${formatTime(goal)}. Vul je tijd in om te zien hoe je ervoor staat.`));
+      outcome.replaceChildren(h('strong', {}, `Verwacht op dit moment: ongeveer ${formatTime(schedule)}`), h('p', {}, `Nodig voor je doel: ongeveer ${formatTime(goal)}. Vul je tijd in om te zien hoe je ervoor staat.`));
       return;
     }
     const { state, icon, title, text, race } = verdict(profile, now);
@@ -170,6 +170,6 @@ export function progressChart(profile: Profile, week: number): Node {
     host.replaceChildren(svg as unknown as Node);
   });
   const key = (className: string, text: string) => h('span', {}, h('i', { className }), text);
-  return h('div', {}, readout, host, h('p', { className: 'axis-note' }, `Verwachte tijd op ${distanceName(km)}, per week. Hoger is sneller.`),
+  return h('div', {}, readout, host, h('p', { className: 'axis-note' }, `Verwachte tijd op ${distanceName(km)}, per week. Hoger is sneller.${profile.raceDate ? ` In week ${profile.weeks} is je wedstrijd.` : ''}`),
     h('div', { className: 'chart-legend' }, key('own', 'jouw verwachting'), changed && key('schema', 'zonder testlopen'), key('goal-key', 'je doel'), !!dots.length && key('planned', 'testloop, met marge')));
 }

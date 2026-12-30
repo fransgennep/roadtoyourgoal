@@ -7,6 +7,7 @@ import { timeInZones, type Split } from '../../domain/garmin/series';
 import { zonesFromMax } from '../../domain/heart-rate';
 import { formatTime } from '../../domain/time';
 import { getProfile, type PlannedTraining } from '../../data/read';
+import { isRaceLabel } from '../../domain/plan';
 import { easyRange, trainingLevel, type PaceRange } from '../../domain/pace';
 import { RATINGS } from '../ratings';
 import { activityCharts } from './charts';
@@ -28,7 +29,8 @@ export function reviewFor(session: Session, activity: GarminActivity, t: Planned
   const maxHr = session.heartRate?.max ?? null, { samples, laps, km, seconds } = activity;
   if (t?.quality && !samples.length) return null;
   if (t?.quality) return reviewQuality({ type: t.quality.type, title: t.quality.title, target: t.quality.target, samples, laps, maxHr });
-  if (t && t.category !== 'duurloop') return null;
+  // Een wedstrijd is geen rustige duurloop: daar valt niets aan te beoordelen.
+  if (t && (t.category !== 'duurloop' || isRaceLabel(t.label))) return null;
   const planned = t?.label.match(/^(\d+(?:[.,]\d+)?) km/)?.[1];
   return reviewEasy({ plannedKm: planned ? Number(planned.replace(',', '.')) : null, km, pace: km > 0 && seconds > 0 ? seconds / km : null, expected: t ? expectedEasy(session, t) : null, samples, maxHr });
 }

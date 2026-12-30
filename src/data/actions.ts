@@ -1,7 +1,7 @@
 import { parseDistance } from '../domain/adventures';
 import { currentWeek, isDate, slotDate } from '../domain/calendar';
 import type { Category } from '../domain/categories';
-import { generateWeek, type ActivityOptions } from '../domain/plan';
+import { generateWeek, weekCategories, type ActivityOptions } from '../domain/plan';
 import { validateProfile } from '../domain/profile';
 import type { RewardSettings } from '../domain/rewards';
 import { parseTime } from '../domain/time';
@@ -278,7 +278,7 @@ export function generatePlan(doc: UserDocument, mode: GenerateMode, today: strin
   for (let week = 1; week <= profile.weeks; week++) {
     const keep = week < from;
     frozenWeeks[week] = keep ? storedWeek(doc, week) : generateWeek(profile, week, now, activities);
-    categories[week] = keep ? storedCategories(doc, profile, week) : profile.schedule;
+    categories[week] = keep ? storedCategories(doc, profile, week) : weekCategories(profile, week);
   }
   const trainingPlan = {
     ...doc.trainingPlan, frozenWeeks, weekCategories: { generatedAt: now, weeks: categories }, generatedAt: now, generationMode: mode,

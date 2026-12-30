@@ -6,6 +6,7 @@ import { categoryInfo } from '../domain/categories';
 import { reviewGoal, type GoalCheck } from '../domain/goal';
 import { LEVEL_PER_WEEK, easyRange, formatPaceRange, qualityWorkout, raceTime, trainingLevel, type QualityWorkout } from '../domain/pace';
 import { formatTime, parseTime } from '../domain/time';
+import { formatDate } from './format';
 import type { Feedback, Profile } from '../domain/types';
 import { correctionChart, paceLineChart } from './pace-chart';
 import { openGenerate } from './plan';
@@ -26,9 +27,10 @@ export function courseScreen(session: Session, today: string): Node {
   return h('div', {},
     h('section', { className: 'card goal' }, h('h2', {}, '🧭 Mijn koers'),
       h('nav', { className: 'jump', ariaLabel: 'Op deze pagina' }, jump('Testloop', 'koers-testloop'), jump('Tempo', 'koers-tempo'), jump('Schema', 'koers-schema')),
-      h('div', { className: 'tiles' }, tile(minutes(raceTime(used, profile.distanceKm)), `${km} nu, geschat`), !!review.level && tile(minutes(review.level.end), 'eind van je schema'), tile(minutes(parseTime(profile.targetTime)), 'je doel')),
+      h('div', { className: 'tiles' }, tile(minutes(raceTime(used, profile.distanceKm)), `${km} nu, geschat`), !!review.level && tile(minutes(review.level.end), profile.raceDate ? `verwacht op ${formatDate(profile.raceDate)}` : 'verwacht aan het eind'), tile(minutes(parseTime(profile.targetTime)), 'je doel')),
       current === null ? checkBox(review.checks.find((c) => c.about === 'level')!)
-        : h('p', {}, left <= 0 ? 'Op basis van je gegevens kun je je doel nu al lopen. Misschien mag het wat scherper.' : `Bij rustige vooruitgang ben je ongeveer ${left} ${left === 1 ? 'week' : 'weken'} van je doel. Een testloop laat zien of het sneller gaat.`),
+        : h('p', {}, outlook(profile, week, left, raceTime(used, profile.distanceKm), review.level!.end)),
+      current !== null && left > profile.weeks - week && !profile.raceDate && h('button', { type: 'button', className: 'plain', onclick: () => openProfile(session) }, '🏁 Wedstrijddatum invullen'),
       progressChart(profile, week),
       oldPlan && h('div', { className: 'check is-warn' }, h('strong', {}, '! Je schema is nog van de oude soort'), h('p', {}, 'Het houdt geen rekening met jouw omvang en tempo. Vernieuw je schema vanaf deze week; je voortgang blijft bewaard.'),
         h('button', { type: 'button', onclick: () => openGenerate(session) }, 'Schema vernieuwen'))),
@@ -42,6 +44,21 @@ export function courseScreen(session: Session, today: string): Node {
       paceSteps(profile, week, feedback, planned)),
     planCard(session, profile, week, today),
   );
+}
+
+/** Hoe ver is het doel nog, en haal je het binnen dit schema? Eén verwachting, in gewone woorden. */
+export function outlook(profile: Profile, week: number, left: number, now: number, end: number): string {
+  const goal = parseTime(profile.targetTime), gap = (seconds: number) => (seconds >= 60 ? minutes(seconds) : `${Math.round(seconds)} seconden`);
+  if (left <= 0) return 'Op basis van je gegevens kun je je doel nu al lopen. Misschien mag het wat scherper.';
+  const start = `Voor ${profile.targetTime} moet er nog ${gap(now - goal)} af.`, short = end - goal;
+  if (profile.raceDate) {
+    const day = formatDate(profile.raceDate);
+    if (short < 1) return `${start} Bij de vooruitgang die de app verwacht, ben je op ${day} klaar voor je doel.`;
+    return `${start} Bij de vooruitgang die de app verwacht, loop je op ${day} ongeveer ${minutes(end)}. ${short / goal < 0.01 ? `Dat is nog ${gap(short)} boven je doel. Op een goede dag is dat haalbaar.` : `Dat is nog ${gap(short)} boven je doel. Een tussendoel is verstandig, tenzij een testloop laat zien dat het sneller gaat.`}`;
+  }
+  const weeks = `ongeveer ${left} ${left === 1 ? 'week' : 'weken'}`, rest = profile.weeks - week;
+  return left <= rest ? `${start} Bij de vooruitgang die de app verwacht, duurt dat nog ${weeks}. Dat past binnen je schema.`
+    : `${start} Bij de vooruitgang die de app verwacht, duurt dat nog ${weeks}, terwijl je schema over ${rest} ${rest === 1 ? 'week' : 'weken'} stopt. Is je wedstrijd later? Vul de datum in, dan loopt je schema door tot die dag.`;
 }
 
 /** Voor wie wil uitlopen of fitter worden: alleen de controle van het schema. */

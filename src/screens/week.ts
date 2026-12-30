@@ -9,7 +9,7 @@ import { categoryInfo } from '../domain/categories';
 import { exerciseSummary } from '../domain/exercises';
 import { easyHeartRate } from '../domain/heart-rate';
 import { formatPaceRange } from '../domain/pace';
-import { shortLabel } from '../domain/plan';
+import { isRaceLabel, shortLabel } from '../domain/plan';
 import { workoutShape } from '../domain/workout-shape';
 import { formatDate } from './format';
 import { drawShape } from './workout-shape';
@@ -102,6 +102,10 @@ function row(session: Session, item: WeekItem, today: string, isEarlier: boolean
 
 /** Titel en omschrijving van een training. `target` is wat je aanhoudt: tempo of hartslag. */
 function describe(session: Session, { training: t, extra }: WeekItem): { title: string; detail: string; target: string; moved: string } {
+  if (t && isRaceLabel(t.label)) {
+    const profile = getProfile(session.store.document)!;
+    return { title: 'Wedstrijd', detail: t.label.replace(/^.*?: /, ''), target: profile.goalType === 'time' ? `doel ${profile.targetTime}` : '', moved: '' };
+  }
   if (!t) return { title: extra!.name, detail: extra!.note, target: '', moved: '' };
   const title = categoryInfo(t.category).label, detail = trainingDetail(session, t);
   const heart = t.category === 'duurloop' && session.heartRate?.max ? easyHeartRate(session.heartRate.max) : null;

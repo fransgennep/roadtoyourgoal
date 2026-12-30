@@ -74,8 +74,8 @@ export function reviewGoal(profile: Profile, plans: WeekPlan[], week = 1, runKm:
       checks.push(gap <= 0
         ? { about: 'level', state: 'good', title: 'Je doel ligt binnen bereik', text: `Op basis van je 10 km-tijd kun je ${profile.targetTime} nu al lopen. Misschien mag je doel wat scherper.` }
         : left / level.goal < 0.01
-          ? { about: 'level', state: 'good', title: 'Je doel is dichtbij', text: `Het schema rekent aan het eind op een niveau van ongeveer ${formatTime(level.end)}. Op een goede dag is je doel haalbaar.` }
-          : { about: 'level', state: 'warn', title: 'Je doel is ambitieus voor één schema', text: `Je niveau is nu ongeveer ${formatTime(level.now)}. Bij normale vooruitgang kom je aan het eind uit op ongeveer ${formatTime(level.end)}, niet op ${profile.targetTime}. Een tussendoel of een extra trainingsblok is verstandig.` });
+          ? { about: 'level', state: 'good', title: 'Je doel is dichtbij', text: `Het schema rekent ${profile.raceDate ? 'op je wedstrijddag' : 'aan het eind'} op een niveau van ongeveer ${formatTime(level.end)}. Op een goede dag is je doel haalbaar.` }
+          : { about: 'level', state: 'warn', title: 'Je doel is ambitieus voor één schema', text: `Je niveau is nu ongeveer ${formatTime(level.now)}. Bij normale vooruitgang kom je ${profile.raceDate ? 'op je wedstrijddag' : 'aan het eind'} uit op ongeveer ${formatTime(level.end)}, niet op ${profile.targetTime}. Een tussendoel of een extra trainingsblok is verstandig.` });
     }
     if (interval && tempo) checks.push({ state: 'good', title: 'Goede mix van snelle trainingen', text: 'Je hebt elke week een intervaltraining en een tempoloop.' });
     else checks.push({ state: 'warn', title: interval ? 'Je mist een tempoloop' : tempo ? 'Je mist een intervaltraining' : 'Je mist snelle trainingen',

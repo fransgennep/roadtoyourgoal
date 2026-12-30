@@ -8,6 +8,7 @@ import { EMPTY_LIBRARY, loadLibrary } from '../data/library';
 import { getCurrentWeek, getProfile, getRewardSettings, getTally, hasPlan, planIsOutdated } from '../data/read';
 import { Store, withTimeout } from '../data/store';
 import { today } from '../domain/calendar';
+import { formatDate } from '../screens/format';
 import { levelFor } from '../domain/rewards';
 import type { Profile, Slot } from '../domain/types';
 import { courseScreen, planCheckScreen } from '../screens/course';
@@ -216,7 +217,7 @@ function goalText(p: Profile | null): [title: string, detail: string] {
   const km = `${p.distanceKm.toLocaleString('nl-NL')} km`;
   const named = p.raceTitle.toLowerCase() !== 'roadtoyourgoal';
   if (p.goalType === 'fitness') return [named ? p.raceTitle : 'Fitter worden', 'Werken aan je algemene fitheid'];
-  return [named ? p.raceTitle : km, p.goalType === 'time' ? `${km} in ${p.targetTime}` : km];
+  return [named ? p.raceTitle : km, `${km}${p.goalType === 'time' ? ` in ${p.targetTime}` : ''}${p.raceDate ? ` · ${formatDate(p.raceDate)}` : ''}`];
 }
 
 function content(session: Session, profile: Profile | null, week: number, onDay: (day: number) => void): Node[] {

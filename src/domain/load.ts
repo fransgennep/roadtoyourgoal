@@ -2,7 +2,7 @@ import { parseStructure } from './garmin/blocks';
 import { easyPace, expectedPace, raceTime, trainingLevel } from './pace';
 import { testTitle } from './test-run';
 import type { Profile, QualityType } from './types';
-import { RACE_PROGRAMS, TEMPO_FROM_MINUTES, workoutGuide, type RaceDistance } from './workouts';
+import { TEMPO_FROM_MINUTES, programTitle, workoutGuide, type RaceDistance } from './workouts';
 
 /**
  * Hoeveel je loopt bij een tijdsdoel: weekomvang, lange duurloop en de zwaarte van interval en tempo.
@@ -22,8 +22,8 @@ const RUNNING = ['duurloop', 'interval', 'tempoloop'];
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x));
 const comma = (n: number) => String(n).replace('.', ',');
 
-/** Weken met een testloop: in een rustigere week, en nog één keer vóór het afbouwen. */
-export const testWeeks = (last: number) => (last > 8 ? [4, 8] : [4]);
+/** Weken met een testloop: elke vierde week, tot het afbouwen begint. */
+export const testWeeks = (last: number) => Array.from({ length: Math.floor((last - 2) / 4) }, (_, i) => (i + 1) * 4);
 
 /** Kort genoeg om van te herstellen, lang genoeg om iets te zeggen over het doel. */
 export function testKm(p: Profile): number {
@@ -42,7 +42,7 @@ export interface WeekLoad {
 }
 
 export function raceWeek(p: Profile, week: number): WeekLoad {
-  const distance = p.distanceKm as RaceDistance, guide = GUIDE[distance], last = RACE_PROGRAMS[distance].weeks;
+  const distance = p.distanceKm as RaceDistance, guide = GUIDE[distance], last = p.weeks;
   const easy = easyPace(trainingLevel(p, week).used).middle, easyStart = easyPace(trainingLevel(p, 1).used).middle;
   const count = (c: string) => p.schedule.filter((x) => x === c).length;
   const runs = p.schedule.filter((c) => RUNNING.includes(c)).length;
@@ -100,7 +100,7 @@ const REP_METRES = [1200, 1000, 800, 600, 400], REP_MINUTES = [4, 3, 2, 1.5];
  * dat het een andere training wordt.
  */
 function intervalTitle(p: Profile, week: number, minutes: number): string {
-  const form = parseStructure(RACE_PROGRAMS[p.distanceKm as RaceDistance].interval[week - 1]!)!;
+  const form = parseStructure(programTitle(p.distanceKm as RaceDistance, 'interval', week, p.weeks)!)!;
   const paceOf = (metres: number) => expectedPace(p, week, 'interval', `5 x ${metres} m`)!;
   const byTime = form.seconds !== null || expectedPace(p, 1, 'interval', '5 x 1 km')! > 300;
   const wanted = form.seconds !== null ? form.seconds / 60 : byTime ? (form.metres! / 1000) * 4.2 : form.metres!;
@@ -116,7 +116,7 @@ function intervalTitle(p: Profile, week: number, minutes: number): string {
 }
 
 function tempoTitle(p: Profile, week: number, minutes: number, weekKm: number): string {
-  const title = RACE_PROGRAMS[p.distanceKm as RaceDistance].tempo[week - 1]!, form = parseStructure(title)!;
+  const title = programTitle(p.distanceKm as RaceDistance, 'tempo', week, p.weeks)!, form = parseStructure(title)!;
   const race = title.match(/\b(HM|M)-tempo/)?.[1];
   if (race) {
     // Wedstrijdtempo is rustiger dan een gewone tempoloop en mag dus langer duren.

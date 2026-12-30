@@ -4,7 +4,7 @@ import { formatTime, parseTime } from './time';
 import { weekOf } from './calendar';
 import type { Feedback, Profile, QualityType } from './types';
 import { paceAt, raceTime, vdot } from './vdot';
-import { RACE_PROGRAMS, generalWorkout, isRaceDistance, workoutGuide } from './workouts';
+import { RACE_PROGRAMS, generalWorkout, isRaceDistance, programTitle, workoutGuide } from './workouts';
 
 export { raceTime, vdot };
 
@@ -125,8 +125,7 @@ export function expectedPace(profile: Profile, week: number, type: QualityType, 
 export function schemaPace(profile: Profile, week: number, type: QualityType, title: string): PaceRange | null {
   const { distanceKm, targetTime } = profile;
   if (profile.goalType !== 'time' || !isRaceDistance(distanceKm)) return null;
-  const program = RACE_PROGRAMS[distanceKm];
-  if (!program.targetTimes.includes(targetTime) || week < 1 || week > program.weeks) return null;
+  if (!RACE_PROGRAMS[distanceKm].targetTimes.includes(targetTime) || week < 1 || week > profile.weeks) return null;
 
   const centre = expectedPace(profile, week, type, title);
   return centre === null ? null : { fast: Math.round(centre - 3), slow: Math.round(centre + 3) };
@@ -203,8 +202,8 @@ export function repetitionTime({ title, target }: Pick<QualityWorkout, 'title' |
 export function qualityWorkout(
   profile: Profile, week: number, type: QualityType, feedback: readonly Feedback[], chosenTitle?: string,
 ): QualityWorkout {
-  const program = profile.goalType === 'time' && isRaceDistance(profile.distanceKm) ? RACE_PROGRAMS[profile.distanceKm] : null;
-  const title = chosenTitle ?? program?.[type][week - 1] ?? generalWorkout(profile, week);
+  const planned = profile.goalType === 'time' && isRaceDistance(profile.distanceKm) ? programTitle(profile.distanceKm, type, week, profile.weeks) : undefined;
+  const title = chosenTitle ?? planned ?? generalWorkout(profile, week);
   const schema = schemaPace(profile, week, type, title);
   // Een testloop meet wat je kunt; beoordelingen van trainingen horen daar niet bij.
   const correction = testDistance(title) ? { seconds: 0, count: 0 } : feedbackCorrection(feedback, type);

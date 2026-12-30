@@ -4,6 +4,7 @@ import { h } from '../../app/dom';
 import type { Session } from '../../app/session';
 import { getProfile, type PlannedTraining } from '../../data/read';
 import { categoryInfo } from '../../domain/categories';
+import { isRaceLabel } from '../../domain/plan';
 import { effortText, formatPaceRange, isSprint } from '../../domain/pace';
 import { formatTime, parseTime } from '../../domain/time';
 import { workoutGuide } from '../../domain/workouts';
@@ -11,6 +12,10 @@ import { workoutGuide } from '../../domain/workouts';
 /** Waarom deze training, hoe voer je hem uit en waar komt het tempo vandaan. */
 export function openInfo({ store }: Session, t: PlannedTraining) {
   const line = (label: string, text: string) => h('p', {}, h('strong', {}, `${label}: `), text);
+  if (isRaceLabel(t.label)) {
+    openDialog('Wedstrijd', line('Doel', 'Laten zien wat je hebt opgebouwd.'), line('Uitvoering', 'Loop 10 tot 15 minuten rustig in. Loop het eerste kwart gelijkmatig en versnel pas als het nog goed voelt.'));
+    return;
+  }
   const { label } = categoryInfo(t.category);
   const text = t.category === 'rust' ? null : info[t.category];
   const guide = t.quality && workoutGuide(t.quality.title);

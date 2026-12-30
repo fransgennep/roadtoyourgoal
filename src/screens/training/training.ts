@@ -9,6 +9,8 @@ import { categoryInfo } from '../../domain/categories';
 import type { Exercise } from '../../domain/exercises';
 import { easyHeartRate } from '../../domain/heart-rate';
 import { easyRange, effortText, formatPaceRange, repetitionTime, trainingLevel } from '../../domain/pace';
+import { isRaceLabel } from '../../domain/plan';
+import { formatTime, parseTime } from '../../domain/time';
 import type { Profile, Slot } from '../../domain/types';
 import { workoutGuide } from '../../domain/workouts';
 import { exerciseImage } from '../exercise-image';
@@ -44,7 +46,7 @@ export function trainingScreen(session: Session, slot: Slot, today: string, redr
 function training(session: Session, t: PlannedTraining, today: string, date: string): Node {
   const { store, library } = session;
   const { icon, label, distance } = categoryInfo(t.category);
-  const done = t.status === 'done', skipped = t.status === 'skipped';
+  const race = isRaceLabel(t.label), done = t.status === 'done', skipped = t.status === 'skipped';
   const video = t.category === 'thuisvideo' ? videoFor(store.document, library, t.slot) : null;
   const exercises = exercisesFor(store.document, library, t.category, t.slot);
   const detail = t.quality ? t.quality.title : hasExercises(t.category) || t.category === 'thuisvideo' ? '' : t.label;
@@ -61,14 +63,16 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
 
   return h('article', { className: 'training' },
     h('div', { className: `training-box${done ? ' is-done' : ''}` },
-      h('h3', {}, `${icon} ${label}`),
-      !!detail && h('p', {}, detail),
+      h('h3', {}, race ? '🏁 Wedstrijd' : `${icon} ${label}`),
+      !!detail && h('p', {}, race ? detail.replace(/^.*?: /, '') : detail),
+      race && profile?.goalType === 'time' && h('p', {}, `Je doel: ${profile.targetTime}, ofwel ${formatTime(parseTime(profile.targetTime) / profile.distanceKm)}/km`),
+      race && !done && h('small', {}, 'Loop 10 tot 15 minuten rustig in en begin beheerst. De eerste kilometers mogen makkelijk voelen.'),
       !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
       !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Tijd per herhaling: ${repetitionTime(t.quality)!.replace(' per ', ' over ')}`),
       !!guide?.heart && !!maxHr && h('p', {}, `❤️ Hartslag in de snelle delen: ${guide.heart.map((x) => Math.round(x * maxHr)).join('–')}`),
       !!guide && !done && h('small', {}, guide.how),
       !!t.quality?.target && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'koers-tempo'; } }, '📈 Bekijk mijn tempo'),
-      ...(profile && t.category === 'duurloop' ? easyGuide(session, profile, t.slot.week, done) : []),
+      ...(profile && t.category === 'duurloop' && !race ? easyGuide(session, profile, t.slot.week, done) : []),
       !!t.replaces && h('small', {}, `Vervangt: ${t.replaces}`),
       t.shownOn !== t.slot.day && h('small', {}, `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`),
       skipped && h('p', { className: 'muted' }, 'Je hebt deze training overgeslagen.'),

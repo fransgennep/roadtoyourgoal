@@ -1,5 +1,5 @@
 import type { Category } from './categories';
-import { weekday } from './calendar';
+import { weekOf, weekday } from './calendar';
 import { raceWeek } from './load';
 import { seedFrom, seededRandom, shuffled } from './random';
 import type { Profile, WeekPlan } from './types';
@@ -77,6 +77,21 @@ function variedActivity(options: readonly string[], seedText: string, turn: numb
   return (turn < first.length ? first[turn] : second[(turn - first.length) % second.length])!;
 }
 
+const RACE = 'Wedstrijd: ';
+/** Staat er op deze dag een wedstrijd in het schema? */
+export const isRaceLabel = (label: string) => label.startsWith(RACE);
+
+/**
+ * De trainingssoorten van een week. In de wedstrijdweek komt de wedstrijd op zijn eigen dag, is de dag ervoor rust
+ * en komt er in de twee dagen ervoor geen kracht, sprong- of snelle training meer. Na de wedstrijd stopt het schema.
+ */
+export function weekCategories(p: Profile, week: number): Category[] {
+  if (!p.raceDate || week !== weekOf(p.startDate, p.raceDate)) return p.schedule;
+  const race = weekday(p.raceDate);
+  return p.schedule.map((category, day) =>
+    day === race ? 'duurloop' : day > race || day === race - 1 ? 'rust' : day === race - 2 && !['wandelen', 'fietsen', 'duurloop'].includes(category) ? 'rust' : category);
+}
+
 export function generateWeek(p: Profile, week: number, generatedAt: string, activities: ActivityOptions = DEFAULT_ACTIVITIES): WeekPlan {
   const startDay = week === 1 ? weekday(p.startDate) : 0;
   // Bij een tijdsdoel staat de training zelf in het schema; het tempo volgt bij het tonen, zodat evaluaties meetellen.
@@ -101,5 +116,7 @@ export function generateWeek(p: Profile, week: number, generatedAt: string, acti
           : `${race ? (day === longRunDay ? race.longKm : race.easyKm) : enduranceKm(p, week, day === longRunDay)} km ${p.terrain === 'trail' ? 'trail ' : ''}rustig`;
     }
   };
-  return p.schedule.map((category, day) => (day < startDay ? [] : [label(category, day)]));
+  const raceDay = p.raceDate && week === weekOf(p.startDate, p.raceDate) ? weekday(p.raceDate) : -1;
+  return weekCategories(p, week).map((category, day) =>
+    (day < startDay ? [] : [day === raceDay ? `${RACE}${p.distanceKm.toLocaleString('nl-NL')} km` : label(category, day)]));
 }

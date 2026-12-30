@@ -17,6 +17,8 @@ export interface Profile {
   targetTime: string;
   terrain: 'road' | 'trail';
   weeks: number;
+  /** Dag van de wedstrijd of het evenement (jjjj-mm-dd), leeg als die er niet is. Bepaalt dan het aantal weken. */
+  raceDate?: string;
   currentKm: number;
   longestKm: number;
   /** Zeven dagen, maandag eerst. */

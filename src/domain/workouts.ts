@@ -22,7 +22,7 @@ export const RACE_PROGRAMS: Record<RaceDistance, RaceProgram> = {
   10: {
     weeks: 10,
     targetTimes: ['30:00', '32:30', '35:00', '37:30', '40:00', '42:30', '45:00', '47:30', '50:00', '52:30', '55:00', '57:30', '60:00', '65:00', '70:00', '75:00', '80:00'],
-    interval: ['5 x 1 km', '10 x 2 min', '6 x 1 km', '4 x 1,2 km', '5 x 1,2 km', '7 x 800 m', '5 x 1 km', '6 x 1 km', '5 x 1,2 km', '4 x 800 m'],
+    interval: ['5 x 1 km', '10 x 2 min', '6 x 1 km', '10 x 2 min', '5 x 1,2 km', '7 x 800 m', '5 x 1 km', '9 x 600 m', '5 x 1,2 km', '4 x 800 m'],
     tempo: ['20 min tempo', '25 min tempo', '3 x 8 min', '25 min tempo', '2 x 15 min', '30 min tempo', '3 x 10 min', '5 km tempo', '20 min tempo', '12 min licht tempo'],
   },
   21.1: {
@@ -101,4 +101,17 @@ export function qualityTypeOf(title: string): QualityType | null {
   const plan = parseStructure(title);
   if (!plan) return null;
   return (plan.seconds !== null ? plan.seconds < TEMPO_FROM_MINUTES * 60 : plan.metres! <= 1200) ? 'interval' : 'tempo';
+}
+
+/**
+ * De training uit het programma voor een week. Loopt het schema tot een wedstrijddatum, dan kan het langer of korter zijn
+ * dan het programma. De laatste twee weken zijn altijd het afbouwen. Bij een langer schema komen de vormen vanaf week 3 terug;
+ * hoe zwaar ze zijn, volgt uit het niveau en de omvang van dat moment. Een korter schema slaat het begin over.
+ */
+export function programTitle(distance: RaceDistance, type: QualityType, week: number, weeks: number): string | undefined {
+  const program = RACE_PROGRAMS[distance], titles = program[type], total = program.weeks, build = total - 2;
+  if (week > weeks || week < 1) return undefined;
+  if (week > weeks - 2) return titles[total - 1 - (weeks - week)];
+  if (weeks < total) return titles[week - 1 + (total - weeks)];
+  return titles[week <= build ? week - 1 : 2 + ((week - build - 1) % (build - 2))];
 }

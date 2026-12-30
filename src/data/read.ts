@@ -273,8 +273,8 @@ export function planIsOutdated(doc: UserDocument): boolean {
 }
 
 /** De profielgegevens die bepalen hoe het schema eruitziet. */
-export const planInput = ({ startDate, goalType, weeks, schedule, distanceKm, targetTime, currentKm, longestKm }: Profile): Record<string, unknown> =>
-  ({ startDate, goalType, weeks, schedule: schedule.map((c) => [c]), distanceKm, targetTime, currentKm, longestKm });
+export const planInput = ({ startDate, raceDate = '', goalType, weeks, schedule, distanceKm, targetTime, currentKm, longestKm }: Profile): Record<string, unknown> =>
+  ({ startDate, raceDate, goalType, weeks, schedule: schedule.map((c) => [c]), distanceKm, targetTime, currentKm, longestKm });
 
 /** Korte samenvatting van de coach: hoe ging het, en wat is de volgende training? */
 export function getCoachFacts(doc: UserDocument, today: string) {
