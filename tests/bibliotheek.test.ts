@@ -52,11 +52,10 @@ it('vat oefeningen kort samen voor het weekoverzicht', () => {
   expect(of('Eigen oefening')).toBe('1 oefening');
 });
 
-it('elke sprongoefening heeft een eigen tekening', () => {
-  const images = CATALOG.plyometrisch.map((x) => x.image);
-  expect(new Set(images).size).toBe(images.length);
+it('elke oefening in een training heeft een eigen tekening', () => {
+  for (const list of [CATALOG.plyometrisch, CATALOG.kracht]) expect(new Set(list.map((x) => x.image)).size).toBe(list.length);
 });
-it('elke oefening heeft een bestaande foto of tekening', () => {
+it('elke oefening heeft een bestaande tekening', () => {
   for (const x of Object.values(CATALOG).flat()) expect(exerciseImage(x.image), x.name).not.toBe('');
 });
 
