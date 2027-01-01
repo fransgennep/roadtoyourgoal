@@ -6,6 +6,8 @@ import { finishExtra, finishTraining, type TrainingResult } from '../../data/act
 import { allFeedback, distanceNeed, getResult, type ExtraTraining, type PlannedTraining, type Result } from '../../data/read';
 import type { UserDocument } from '../../data/document';
 import { categoryInfo } from '../../domain/categories';
+import { isRunningActivity } from '../../data/garmin';
+import { isRun } from '../../domain/kcal';
 import { today } from '../../domain/calendar';
 import { testDistance } from '../../domain/test-run';
 import { openTest } from '../test-runs';
@@ -41,10 +43,10 @@ interface Finishing extends ReviewedTraining {
 /** Afronden en beoordelen in één keer. */
 function openForm(session: Session, t: Finishing) {
   const { store } = session, { result, date } = t;
-  // Gekoppelde Garmin-gegevens staan alvast ingevuld; aanpassen kan altijd.
+  // Gekoppelde Garmin-gegevens staan alvast ingevuld; aanpassen kan altijd. Een loop hoort niet bij een wandeling op dezelfde dag.
   const activity = session.garmin?.activities.get(date) ?? null;
   const review = activity && t.quality ? reviewFor(session, activity, t) : null;
-  const km = distanceInput(result.km ?? (activity ? Math.round(activity.km * 100) / 100 : null));
+  const km = distanceInput(result.km ?? (activity && isRunningActivity(activity) === isRun(t.category) ? Math.round(activity.km * 100) / 100 : null));
   const pace = h('input', { type: 'text', name: 'pace', autocomplete: 'off', placeholder: 'Bijv. 3:50', value: result.actualPace || (review?.fastPace ? formatTime(review.fastPace) : '') });
   const decimal = (value: string) => Number(value.trim().replace(',', '.')), shown = (value: number | null) => (value === null ? '' : String(value).replace('.', ','));
   const place = h('select', { name: 'place' }, ...options([['road', 'Buiten of op de baan'], ['treadmill', 'Loopband']], result.treadmill ? 'treadmill' : 'road'));

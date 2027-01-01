@@ -2,6 +2,8 @@ import { errorText, openDialog, toast } from '../../app/dialog';
 import { h } from '../../app/dom';
 import type { Session } from '../../app/session';
 import { removeStrengthLog, reopenTraining, skipTraining } from '../../data/actions';
+import { kcalOf } from '../../data/kcal';
+import { plannedEntry } from '../../data/keys';
 import { exercisesFor, hasExercises, videoFor, youtubeId, type Video } from '../../data/library';
 import { getProfile, getResult, getStrengthLogs, getWeek, type PlannedTraining } from '../../data/read';
 import { DAY_NAMES } from '../../domain/calendar';
@@ -82,7 +84,7 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
       t.shownOn !== t.slot.day && h('small', {}, `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`),
       skipped && h('p', { className: 'muted' }, 'Je hebt deze training overgeslagen.'),
       t.status === 'missed' && h('p', { className: 'missed' }, 'Nog niet afgerond. Heb je hem wel gedaan? Rond hem dan alsnog af.'),
-      done && resultSummary(getResult(store.document, t.slot))),
+      done && resultSummary(getResult(store.document, t.slot), kcalOf(store.document, plannedEntry(t.slot)))),
     !done && !skipped && h('button', { type: 'button', className: 'finish', onclick: () => openResult(session, t, date) }, '✓ Training afronden'),
     h('div', { className: 'tools' },
       ...(done

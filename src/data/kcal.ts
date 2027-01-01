@@ -119,6 +119,12 @@ export interface KcalSummary {
   estimated: number;
 }
 
+/** Wat één afgeronde training opleverde, of `null` als die niet meetelt. */
+export function kcalOf(doc: UserDocument, id: string): number | null {
+  const { baseKg, entries } = currentLog(doc), x = entries[id];
+  return x ? kcalFor(x.perKg, x.kg ?? baseKg ?? DEFAULT_WEIGHT) : null;
+}
+
 export function getKcal(doc: UserDocument): KcalSummary {
   const { baseKg, entries } = currentLog(doc), groups = new Map<string, KcalGroup>();
   let total = 0, estimated = 0;

@@ -333,7 +333,7 @@ export const getCurrentWeek = (doc: UserDocument, today: string) => {
 /** Moet of mag er bij het afronden een afstand worden ingevuld? */
 export function distanceNeed(doc: UserDocument, category: Category): 'required' | 'optional' | 'none' {
   if (!categoryInfo(category).distance) return 'none';
-  return getAdventure(doc).enabled ? 'required' : isRun(category) ? 'optional' : 'none';
+  return getAdventure(doc).enabled ? 'required' : 'optional';
 }
 
 /** Gelopen kilometers in een week. `estimated`: bij een afgeronde loop ontbrak de afstand en is de geplande afstand gebruikt. */

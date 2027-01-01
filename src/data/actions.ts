@@ -48,7 +48,7 @@ function setDistance(doc: UserDocument, id: string, category: Category, km: numb
   return write(doc, { [keys.adventure]: { ...adventure, startedAt: adventure.startedAt || now, entries } });
 }
 
-/** Bij wandelen, fietsen en hardlopen is een afstand nodig zolang de gebruiker meedoet aan Adventures. Anders mag het alleen bij hardlopen, voor de weekomvang. */
+/** Bij wandelen, fietsen en hardlopen is een afstand nodig zolang de gebruiker meedoet aan Adventures. Anders mag het, voor de weekomvang en de kcal. */
 function checkedDistance(doc: UserDocument, category: Category, km: string | number | undefined): number | null {
   const need = distanceNeed(doc, category);
   if (need === 'none' || (need === 'optional' && !String(km ?? '').trim())) return null;

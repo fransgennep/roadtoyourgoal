@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as actions from '../src/data/actions';
 import { emptyDocument, parseDocument, type UserDocument } from '../src/data/document';
-import { getKcal, hasKcalLog, syncKcal } from '../src/data/kcal';
+import { getKcal, hasKcalLog, kcalOf, syncKcal } from '../src/data/kcal';
 import { keys } from '../src/data/keys';
 import { mergeDocuments } from '../src/data/merge';
-import { getTally, getWeek } from '../src/data/read';
+import { distanceNeed, getTally, getWeek } from '../src/data/read';
 import { distanceFromLabel, kcalFor, kcalPerKg } from '../src/domain/kcal';
 import { readProfile } from '../src/domain/profile';
 import { LEVELS, levelName, standingFor, weekStreak } from '../src/domain/rewards';
@@ -65,6 +65,17 @@ describe('trainingen', () => {
     const doc = extra(extra(extra(planned(), 0, 'wandelen', 10), 1, 'kracht'), 2, 'fietsen', 20);
     expect(getKcal(doc).groups.map((g) => [g.name, g.kcal])).toEqual([['Wandelen', 530], ['Fietsen', 450], ['Kracht', 190]]);
     expect(getKcal(actions.removeExtra(doc, DATE, 0)).groups.map((g) => [g.name, g.kcal])).toEqual([['Fietsen', 450], ['Kracht', 190]]);
+  });
+  it('ook zonder Adventures telt een ingevulde wandelafstand, en kan die achteraf', () => {
+    const off = actions.setAdventureEnabled(planned(), false, NOW), id = `extra-${DATE}-0`;
+    const walk = actions.addExtra(off, DATE, { name: 'Wandelen', note: '30 min wandelen', libraryType: 'wandelen' });
+    const finish = (doc: UserDocument, km: string) => actions.finishExtra(doc, DATE, 0, 'wandelen', { km }, NOW);
+    expect(distanceNeed(off, 'wandelen')).toBe('optional');
+    expect(kcalOf(walk, id)).toBeNull();
+    expect(kcalOf(finish(walk, '5'), id)).toBe(260);
+    // Leeg gelaten: geschat uit de omschrijving.
+    expect(kcalOf(finish(walk, ''), id)).toBe(130);
+    expect(kcalOf(finish(finish(walk, ''), '5'), id)).toBe(260);
   });
   it('een losse testloop telt, maar niet dubbel naast een afgeronde loop', () => {
     const date = getWeek(planned(), 2, '')[1]!.date, test = { date, km: 5, seconds: 1200, place: 'road' as const, incline: 0, allOut: true, note: '', use: true };

@@ -3,6 +3,8 @@ import { h } from '../../app/dom';
 import { field, options, simpleForm } from '../../app/form';
 import type { Session } from '../../app/session';
 import { addExtra, finishExtra, removeExtra, reopenExtra } from '../../data/actions';
+import { kcalOf } from '../../data/kcal';
+import { extraEntry } from '../../data/keys';
 import { exercisesFor, trainingChoices } from '../../data/library';
 import { QUALITY_TYPE, allFeedback, distanceNeed, getProfile, type DayView, type ExtraTraining } from '../../data/read';
 import { CATEGORIES, categoryInfo, type Category } from '../../domain/categories';
@@ -20,9 +22,10 @@ export function extrasSection(session: Session, view: DayView, slot: Slot): Node
   const { store } = session;
   const { date, extras } = view;
 
+  const asks = (x: ExtraTraining) => !!x.quality || (!!x.category && distanceNeed(store.document, x.category) !== 'none');
   const finish = (x: ExtraTraining, index: number) => {
     // Zonder iets om in te vullen is één tik genoeg.
-    if (!x.quality && (!x.category || distanceNeed(store.document, x.category) === 'none')) {
+    if (!asks(x)) {
       const before = store.document;
       store.update((doc) => finishExtra(doc, date, index, x.category, {}, now()));
       return showGain(session, before, x.name, today());
@@ -39,7 +42,7 @@ export function extrasSection(session: Session, view: DayView, slot: Slot): Node
     ...extras.map((x, i) => h('div', { className: 'log' },
       h('div', {}, h('strong', {}, `${x.category ? categoryInfo(x.category).icon : '🏅'} ${x.name}`), !!x.note && h('p', {}, x.note),
         ...(x.completed
-          ? [resultSummary(x.result), !!x.quality && button('✏️ Resultaat', () => openExtraResult(session, x, slot, date, i)), button('↩️ Ongedaan', () => store.update((doc) => reopenExtra(doc, date, i, now())))]
+          ? [resultSummary(x.result, kcalOf(store.document, extraEntry(date, i))), asks(x) && button('✏️ Resultaat', () => openExtraResult(session, x, slot, date, i)), button('↩️ Ongedaan', () => store.update((doc) => reopenExtra(doc, date, i, now())))]
           : [beltHint(x.quality), button('✓ Afronden', () => finish(x, i))])),
       h('button', { type: 'button', className: 'icon-button', ariaLabel: `${x.name} verwijderen`, onclick: () => remove(x, i) }, '×'))),
     h('button', { type: 'button', className: 'plain', onclick: () => openAdd(session, view.date, slot) }, '＋ Extra training'));
