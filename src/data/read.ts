@@ -96,6 +96,8 @@ export function getResult(doc: UserDocument, slot: Slot) {
     km: getAdventure(doc).entries[plannedEntry(slot)]?.km ?? null,
     rating: getFeedback(doc, slot)?.rating ?? null,
     actualPace: String(saved.actualPace ?? ''),
+    treadmill: saved.place === 'treadmill' ? { speed: Number(saved.speed) || null, incline: Number(saved.incline) || 0 } : null,
+    target: isObject(saved.target) && Number(saved.target.fast) > 0 && Number(saved.target.slow) > 0 ? { fast: Number(saved.target.fast), slow: Number(saved.target.slow) } : null,
     note: String(saved.note ?? ''),
   };
 }

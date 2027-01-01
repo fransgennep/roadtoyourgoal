@@ -45,8 +45,8 @@ it('bewaart de beoordeling, en die telt mee voor volgende trainingen', () => {
   const s = { week: 2, day: 3 };
   const rated = actions.finishTraining(planned(), s, 'interval', { km: 9, rating: 'red', actualPace: '4:20', note: 'zwaar' }, NOW);
   expect(day(rated, 3).status).toBe('done');
-  expect(getResult(rated, s)).toEqual({ km: 9, rating: 'red', actualPace: '4:20', note: 'zwaar' });
-  expect(getResult(actions.reopenTraining(rated, s, NOW), s)).toEqual({ km: null, rating: null, actualPace: '', note: '' });
+  expect(getResult(rated, s)).toEqual({ km: 9, rating: 'red', actualPace: '4:20', treadmill: null, target: null, note: 'zwaar' });
+  expect(getResult(actions.reopenTraining(rated, s, NOW), s)).toEqual({ km: null, rating: null, actualPace: '', treadmill: null, target: null, note: '' });
   expect(() => actions.finishTraining(planned(), s, 'interval', { km: 9, rating: 'red', actualPace: 'snel' }, NOW)).toThrow('m:ss');
   const twice = actions.finishTraining(rated, { week: 3, day: 3 }, 'interval', { km: 9, rating: 'red' }, NOW);
   expect(day(twice, 3, 5).trainings[0]!.quality!.correction).toEqual({ seconds: 5, count: 2 });

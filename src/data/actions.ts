@@ -4,7 +4,9 @@ import type { Category } from '../domain/categories';
 import { generateWeek, weekCategories, type ActivityOptions } from '../domain/plan';
 import { validateProfile } from '../domain/profile';
 import type { RewardSettings } from '../domain/rewards';
-import { parseTime } from '../domain/time';
+import { formatTime, parseTime } from '../domain/time';
+import type { PaceRange } from '../domain/pace';
+import { MAX_INCLINE, paceOf } from '../domain/treadmill';
 import { testTitle, type TestRun } from '../domain/test-run';
 import type { Profile, Rating, Slot } from '../domain/types';
 import { decode, isObject, readKey, type UserDocument } from './document';
@@ -59,18 +61,25 @@ export interface TrainingResult {
   /** Alleen bij interval en tempo. Bepaalt mee hoe zwaar volgende trainingen worden. */
   rating?: Rating | null;
   actualPace?: string;
+  /** Op de loopband: snelheid in km/u en helling in procenten. Het tempo volgt dan uit de snelheid. */
+  treadmill?: { speed: number | null; incline: number } | null;
   note?: string;
+  /** Het richttempo van dat moment. Door de beoordeling schuift het daarna op. */
+  target?: PaceRange | null;
 }
 
 /** Rondt een training af, of past het resultaat van een afgeronde training aan. */
 export function finishTraining(doc: UserDocument, slot: Slot, category: Category, result: TrainingResult, now: string) {
   const distance = checkedDistance(doc, category, result.km);
   const runType = QUALITY_TYPE[category];
-  const pace = result.actualPace?.trim() ?? '', actualPaceSeconds = parseTime(pace);
+  const belt = (runType && result.treadmill) || null;
+  if (belt && belt.speed !== null && !(belt.speed >= 5 && belt.speed <= 28)) throw new InputError('Vul een snelheid in van 5 tot 28 km/u.');
+  if (belt && !(belt.incline >= 0 && belt.incline <= MAX_INCLINE)) throw new InputError(`Vul een helling in van 0 tot ${MAX_INCLINE}%.`);
+  const pace = belt ? (belt.speed ? formatTime(paceOf(belt.speed)) : '') : result.actualPace?.trim() ?? '', actualPaceSeconds = parseTime(pace);
   if (pace && !actualPaceSeconds) throw new InputError('Gebruik voor je tempo m:ss, bijvoorbeeld 3:50.');
   if (runType && !result.rating && (pace || result.note?.trim())) throw new InputError('Kies ook hoe zwaar de training was.');
   const feedback = runType && result.rating
-    ? { rating: result.rating, saved: true, savedAt: now, actualPace: pace, actualPaceSeconds, note: result.note?.trim() ?? '', zone: runType === 'interval' ? 'I' : 'T', runType }
+    ? { rating: result.rating, saved: true, savedAt: now, actualPace: pace, actualPaceSeconds, note: result.note?.trim() ?? '', ...(belt ? { place: 'treadmill', speed: belt.speed, incline: belt.incline } : {}), ...(result.target ? { target: result.target } : {}), zone: runType === 'interval' ? 'I' : 'T', runType }
     : undefined;
   const next = write(doc, { [keys.completed(slot)]: true, [keys.skipped(slot)]: undefined, [keys.feedback(slot)]: feedback });
   return distance === null ? next : setDistance(next, plannedEntry(slot), category, distance, now);

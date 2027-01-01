@@ -1,3 +1,4 @@
+import { slopeEffect } from './treadmill';
 import { raceTime, vdot } from './vdot';
 
 /** Een testloop: een korte afstand op tijd, om te zien hoe je ervoor staat. */
@@ -28,23 +29,19 @@ const SPREAD: Record<number, number> = { 3: 0.025, 5: 0.015, 10: 0.005 };
 /** Hoe sterk een testloop het niveau verschuift. */
 const WEIGHT: Record<number, number> = { 3: 0.5, 5: 0.75, 10: 1 };
 
-/**
- * Een loopband op 1% kost evenveel energie als buiten op de vlakke weg (Jones & Doust, 1996). Elk procent
- * verschil scheelt volgens de formule van de ACSM ongeveer 4,5% in snelheid. Loopbanden wijken in de praktijk
- * af in helling en snelheid, dus telt de helft mee en gaat de andere helft in de onzekerheid.
- */
-const slopeEffect = (run: Pick<TestRun, 'place' | 'incline'>) => (run.place === 'treadmill' ? (run.incline - 1) * 0.0225 : 0);
+/** Op de loopband telt de helling mee; de onzekerheid daarvan zit in de marge. */
+const slopeOf = (run: Pick<TestRun, 'place' | 'incline'>) => (run.place === 'treadmill' ? slopeEffect(run.incline) : 0);
 
 type Conditions = Pick<TestRun, 'km' | 'place' | 'incline'>;
 /** Factor van gelopen tijd naar de tijd die telt voor het niveau. */
-const factor = (run: Conditions) => (1 + (ENDURANCE[run.km] ?? 0)) / (1 + slopeEffect(run));
+const factor = (run: Conditions) => (1 + (ENDURANCE[run.km] ?? 0)) / (1 + slopeOf(run));
 
 export function estimate(run: TestRun): { level: number; weight: number; spread: number } {
   const belt = run.place === 'treadmill';
   return {
     level: vdot(run.km, run.seconds * factor(run)),
     weight: (WEIGHT[run.km] ?? 0.5) * (belt ? 0.7 : 1),
-    spread: Math.hypot(SPREAD[run.km] ?? 0.025, belt ? 0.01 : 0, slopeEffect(run)),
+    spread: Math.hypot(SPREAD[run.km] ?? 0.025, belt ? 0.01 : 0, slopeOf(run)),
   };
 }
 

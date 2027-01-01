@@ -11,6 +11,7 @@ import { easyHeartRate } from '../../domain/heart-rate';
 import { easyRange, effortText, formatPaceRange, repetitionTime, trainingLevel } from '../../domain/pace';
 import { isRaceLabel } from '../../domain/plan';
 import { formatTime, parseTime } from '../../domain/time';
+import { beltSpeeds, comparePace, inclineText, outdoorPace } from '../../domain/treadmill';
 import type { Profile, Slot } from '../../domain/types';
 import { workoutGuide } from '../../domain/workouts';
 import { exerciseImage } from '../exercise-image';
@@ -69,6 +70,7 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
       race && !done && h('small', {}, 'Loop 10 tot 15 minuten rustig in en begin beheerst. De eerste kilometers mogen makkelijk voelen.'),
       !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
       !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Tijd per herhaling: ${repetitionTime(t.quality)!.replace(' per ', ' over ')}`),
+      !!t.quality?.target && !done && h('small', {}, `Op de loopband: ${beltSpeeds(t.quality.target)} bij 1% helling`),
       !!guide?.heart && !!maxHr && h('p', {}, `❤️ Hartslag in de snelle delen: ${guide.heart.map((x) => Math.round(x * maxHr)).join('–')}`),
       !!guide && !done && h('small', {}, guide.how),
       !!t.quality?.target && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'koers-tempo'; } }, '📈 Bekijk mijn tempo'),
@@ -112,9 +114,12 @@ function easyGuide(session: Session, profile: Profile, week: number, done: boole
 }
 
 function resultSummary({ store }: Session, t: PlannedTraining): Node {
-  const { km, rating, actualPace, note } = getResult(store.document, t.slot);
-  const facts = [km !== null && `${km.toLocaleString('nl-NL')} km`, actualPace && `${actualPace}/km`, rating && RATINGS[rating]].filter(Boolean);
-  return h('div', {}, h('p', { className: 'done-text' }, ['✓ Afgerond', ...facts].join(' · ')), !!note && h('small', {}, note));
+  const { km, rating, actualPace, treadmill, target, note } = getResult(store.document, t.slot);
+  const seconds = parseTime(actualPace), outside = seconds && treadmill ? outdoorPace(seconds, treadmill.incline) : seconds;
+  const ran = treadmill ? `loopband${treadmill.speed ? ` ${treadmill.speed.toLocaleString('nl-NL')} km/u, ${inclineText(treadmill.incline)}` : ''}` : actualPace && `${actualPace}/km`;
+  const facts = [km !== null && `${km.toLocaleString('nl-NL')} km`, ran, rating && RATINGS[rating]].filter(Boolean);
+  return h('div', {}, h('p', { className: 'done-text' }, ['✓ Afgerond', ...facts].join(' · ')),
+    !!outside && !!target && h('small', {}, `${treadmill ? `Ongeveer ${formatTime(outside)}/km buiten. ` : ''}${comparePace(outside, target).text}`), !!note && h('small', {}, note));
 }
 
 function exerciseCard(x: Exercise, index: number): Node {
