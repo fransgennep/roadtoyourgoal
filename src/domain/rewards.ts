@@ -2,21 +2,21 @@ export interface Level {
   name: string;
   kcal: number;
   icon: string;
-  /** Ongeveer hoeveel eten dat is, bij 2.500 kcal per dag. */
+  /** Ongeveer hoeveel eten dat is: een zak chips naturel van 200 gram is zo'n 1.000 kcal, een dag eten 2.500 kcal. */
   food: string;
 }
 
 export const LEVELS: readonly Level[] = [
   { name: 'Beginner', kcal: 0, icon: '🌱', food: 'De eerste stap' },
-  { name: 'Starter', kcal: 1000, icon: '👟', food: 'Een hele pizza' },
+  { name: 'Starter', kcal: 1000, icon: '👟', food: 'Een zak chips naturel' },
   { name: 'Doorzetter', kcal: 3000, icon: '🔥', food: '20 stroopwafels' },
-  { name: 'Volhouder', kcal: 7500, icon: '💪', food: '3 dagen eten' },
-  { name: 'Energiebundel', kcal: 15000, icon: '⚡', food: '6 dagen eten' },
-  { name: 'Uitblinker', kcal: 30000, icon: '🏅', food: '12 dagen eten' },
-  { name: 'Grenzenverlegger', kcal: 50000, icon: '🚀', food: '20 dagen eten' },
+  { name: 'Volhouder', kcal: 7500, icon: '💪', food: '7 zakken chips naturel' },
+  { name: 'Energiebundel', kcal: 15000, icon: '⚡', food: '15 zakken chips naturel' },
+  { name: 'Uitblinker', kcal: 30000, icon: '🏅', food: '30 zakken chips naturel' },
+  { name: 'Grenzenverlegger', kcal: 50000, icon: '🚀', food: '50 zakken chips naturel' },
   { name: 'Elite', kcal: 75000, icon: '💎', food: 'Een maand eten' },
-  { name: 'Kampioen', kcal: 110000, icon: '🦁', food: '6 weken eten' },
-  { name: 'Goal Master', kcal: 150000, icon: '👑', food: '2 maanden eten' },
+  { name: 'Kampioen', kcal: 110000, icon: '🦁', food: '110 zakken chips naturel' },
+  { name: 'Goal Master', kcal: 150000, icon: '👑', food: '150 zakken chips naturel' },
 ];
 /** Na het hoogste level komt er steeds een ster bij, zodat de ladder doorloopt. */
 export const STAR_KCAL = 50000;
