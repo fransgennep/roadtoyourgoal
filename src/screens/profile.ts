@@ -6,6 +6,7 @@ import { saveProfile } from '../data/actions';
 import { saveHeartRate, validateHeartRate } from '../data/heart-rate-settings';
 import { getProfile, planIsOutdated } from '../data/read';
 import { DAY_NAMES, today } from '../domain/calendar';
+import { DEFAULT_WEIGHT } from '../domain/kcal';
 import { CATEGORIES, type Category } from '../domain/categories';
 import { MAX_WEEKS, MIN_WEEKS, hasRunning, weeksFor } from '../domain/profile';
 import type { GoalType, Profile } from '../domain/types';
@@ -39,6 +40,7 @@ export function openProfile(session: Session) {
     h('select', { name: `day-${i}` }, ...options([['rust', 'Geen activiteit'], ...CATEGORIES.filter((c) => c.id !== 'rust').map((c): [string, string] => [c.id, c.label])], category)));
   const tenK = h('input', { type: 'text', name: 'pr10k', placeholder: '45:00', value: p.pr10k });
   const currentKm = number('currentKm', p.currentKm, '0', '300', '0.1'), longestKm = number('longestKm', p.longestKm, '0', '200', '0.1');
+  const weight = h('input', { type: 'text', name: 'weightKg', inputMode: 'decimal', autocomplete: 'off', placeholder: String(DEFAULT_WEIGHT), value: p.weightKg ? String(p.weightKg).replace('.', ',') : '' });
   const heart = session.heartRate;
   const maxHr = h('input', { type: 'number', name: 'maxHr', inputMode: 'numeric', placeholder: 'Bijv. 190', value: String(heart?.max ?? ''), disabled: !heart });
   const restHr = h('input', { type: 'number', name: 'restHr', inputMode: 'numeric', placeholder: 'Bijv. 50', value: String(heart?.resting ?? ''), disabled: !heart });
@@ -65,6 +67,7 @@ export function openProfile(session: Session) {
     pr10k: tenK.value.trim(),
     currentKm: Number(currentKm.value) || 0,
     longestKm: Number(longestKm.value) || 0,
+    weightKg: weight.value.trim() ? Number(weight.value.trim().replace(',', '.')) : null,
     schedule: days.map((d) => d.value as Category),
     };
     return { ...next, weeks: weeksFor(next) };
@@ -97,6 +100,7 @@ export function openProfile(session: Session) {
     card('Doelgegevens', '', field('Naam van je doel', title), field('Startdatum', start, 'Bepaalt wanneer week 1 begint.'), field('Trainingsdoel', goal), distanceField, targetField, raceField, weeksField),
     card('Weekplanning', 'Kies per dag welke training je wilt doen.', ...days.map((select, i) => h('label', { className: 'day-choice' }, DAY_NAMES[i]!, select))),
     running,
+    card('Gewicht', '', field('Gewicht in kg (optioneel)', weight, `Alleen voor je kcal-ladder. Laat je dit leeg, dan rekenen we met ${DEFAULT_WEIGHT} kg.`)),
     card('❤️ Hartslaginstellingen', heart ? `Voor je rustige duurlopen en hartslagzones.${session.garmin ? ' Meet Garmin een hogere hartslag, dan wordt je maximum bijgewerkt.' : ''}` : 'Je hartslaggegevens konden niet worden geladen. De rest van je profiel kun je wel opslaan.', field('Maximale hartslag', maxHr), field('Rusthartslag (optioneel)', restHr)),
     status, submit);
   form.onchange = refresh;

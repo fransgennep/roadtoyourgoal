@@ -48,7 +48,10 @@ it('patronen in evaluaties wegen even zwaar als in de oude app', () => {
 describe('voortgang uit bestaande gegevens', () => {
   const doc = parseDocument(legacy.progress.doc);
 
-  it('XP en aantallen zijn gelijk', () => expect(getTally(doc)).toEqual(legacy.progress.tally));
+  it('aantallen zijn gelijk', () => {
+    const { done, total, completedWeeks } = legacy.progress.tally;
+    expect(getTally(doc)).toEqual({ done, total, completedWeeks });
+  });
 
   it('status per dag is gelijk', () => {
     const actual = legacy.progress.status.map((_, i) => getWeek(doc, i + 1, legacy.progress.today).map((d) => (d.status === 'none' ? 'rest' : d.status)));

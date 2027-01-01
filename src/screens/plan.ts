@@ -14,7 +14,7 @@ export function openGenerate(session: Session) {
   const submit = h('button', { type: 'submit', disabled: !!libraryError }, planned ? 'Schema vernieuwen' : 'Schema maken');
   const confirmation = h('input', { type: 'text', name: 'confirm', autocomplete: 'off' });
   const warning = h('div', { className: 'warning', hidden: true },
-    h('p', {}, 'Dit verwijdert definitief al je voortgang: XP, afgeronde en extra trainingen, evaluaties, kilometers, Adventures, testlopen en krachtregistraties. Je profiel en instellingen blijven.'),
+    h('p', {}, 'Dit verwijdert definitief al je voortgang: afgeronde en extra trainingen, evaluaties, kilometers, Adventures, testlopen en krachtregistraties. Je profiel, je instellingen en je kcal-ladder blijven.'),
     h('label', {}, 'Typ RESET om door te gaan', confirmation));
   const option = (value: GenerateMode, label: string, help: string, checked: boolean) =>
     h('label', { className: 'choice' }, h('input', { type: 'radio', name: 'mode', value, checked }), h('span', {}, h('strong', {}, label), h('small', {}, help)));
@@ -23,7 +23,7 @@ export function openGenerate(session: Session) {
     ...(planned
       ? [
           option('future', 'Vanaf deze week', `Week ${getCurrentWeek(doc, today())} en later worden vernieuwd. Eerdere weken en al je voortgang blijven bewaard. Trainingen die je in de nieuwe weken had verplaatst of vervangen, gaan terug naar het schema.`, true),
-          option('all', 'Hele schema opnieuw', 'Alles begint opnieuw en je voortgang wordt gewist.', false),
+          option('all', 'Hele schema opnieuw', 'Alles begint opnieuw en je voortgang wordt gewist. Je kcal-ladder blijft staan.', false),
         ]
       : [h('p', {}, 'Je schema wordt gemaakt op basis van je profiel.')]),
     warning, status, submit,

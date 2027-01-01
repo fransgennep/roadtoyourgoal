@@ -6,14 +6,16 @@ import { TUNE_SECONDS, playTune } from './tune';
 const SOUND_KEY = 'rtyg.v2.introSound';
 let shown = false;
 
-/** Openingsscherm. Eén keer per keer dat de app opstart, dus niet na uitloggen. */
-export function showIntro() {
-  if (shown) return;
+/** Openingsscherm. Eén keer per keer dat de app opstart, dus niet na uitloggen. De belofte is klaar als het scherm weg is. */
+export function showIntro(): Promise<void> {
+  if (shown) return Promise.resolve();
   shown = true;
 
   let muted = localStorage.getItem(SOUND_KEY) === 'uit';
   let audio: AudioContext | null = null;
   let timer = 0;
+  let done = () => {};
+  const closed = new Promise<void>((resolve) => { done = resolve; });
 
   const sound = h('button', { type: 'button' });
   const skip = h('button', { type: 'button' }, 'Overslaan');
@@ -34,7 +36,7 @@ export function showIntro() {
     void audio?.close();
     audio = null;
     layer.classList.add('is-leaving');
-    setTimeout(() => layer.remove(), 300);
+    setTimeout(() => { layer.remove(); done(); }, 300);
   };
   const closeAfter = (seconds: number) => {
     clearTimeout(timer);
@@ -74,4 +76,5 @@ export function showIntro() {
   label();
   closeAfter(4);
   if (!muted) void play().catch(() => {});
+  return closed;
 }
