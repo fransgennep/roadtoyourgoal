@@ -1,9 +1,10 @@
 import type { Adventure } from '../domain/adventures';
-import { currentWeek, slotDate } from '../domain/calendar';
+import { currentWeek, isDate, slotDate } from '../domain/calendar';
 import { categoryInfo, isCategory, isRestLabel, toCategory, type Category } from '../domain/categories';
 import { plannedTitle, qualityKm } from '../domain/load';
 import { qualityWorkout, type PaceRange, type QualityWorkout } from '../domain/pace';
 import { readProfile } from '../domain/profile';
+import { isRaceKind, type CalendarRace } from '../domain/race';
 import { readRewardSettings, tally, type CountedTraining } from '../domain/rewards';
 import { testDistance, type TestRun } from '../domain/test-run';
 import type { Feedback, Profile, QualityType, Rating, Slot, WeekPlan } from '../domain/types';
@@ -71,6 +72,18 @@ export const getTests = (doc: UserDocument): TestRun[] =>
     if (!date || !isObject(raw) || !(Number(raw.km) > 0) || !(Number(raw.seconds) > 0)) return [];
     return [{ date, km: Number(raw.km), seconds: Number(raw.seconds), place: raw.place === 'treadmill' ? 'treadmill' : 'road', incline: Number(raw.incline) || 0, allOut: raw.allOut !== false, note: String(raw.note ?? ''), use: raw.use !== false }];
   });
+
+/** De wedstrijdkalender, eerste datum eerst. Het doel uit het profiel staat er vanzelf in. */
+export function getRaces(doc: UserDocument): CalendarRace[] {
+  const profile = getProfile(doc), goalDate = profile?.raceDate, prefix = keys.race('');
+  const races = Object.keys(doc.preferences).flatMap((key): CalendarRace[] => {
+    const date = key.startsWith(prefix) ? key.slice(prefix.length) : '', raw = isDate(date) ? readKey(doc, key) : null;
+    if (!isObject(raw) || date === goalDate) return [];
+    return [{ date, name: String(raw.name ?? ''), kind: isRaceKind(raw.kind) ? raw.kind : 'other', km: Number(raw.km) || null, climb: Number(raw.climb) || null, note: String(raw.note ?? ''), result: String(raw.result ?? ''), goal: false }];
+  });
+  if (profile && goalDate) races.push({ date: goalDate, name: profile.raceTitle || 'Mijn doel', kind: profile.terrain === 'trail' ? 'trail' : 'road', km: profile.distanceKm, climb: null, note: profile.goalType === 'time' ? `Doel: ${profile.targetTime}` : '', result: '', goal: true });
+  return races.sort((a, b) => a.date.localeCompare(b.date));
+}
 
 export function storedWeek(doc: UserDocument, week: number): WeekPlan {
   const weeks = doc.trainingPlan?.frozenWeeks;

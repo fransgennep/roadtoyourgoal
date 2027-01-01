@@ -16,6 +16,8 @@ export const keys = {
   extras: (date: string) => `extra-activity-${date}`,
   /** Testloop per datum. De oude app gebruikte `test-<week>`; die worden niet gelezen. */
   test: (date: string) => `test-${date}`,
+  /** Wedstrijd per datum. Blijft staan bij een nieuw schema. */
+  race: (date: string) => `rtyg.race.${date}`,
   rewardSettings: 'rtyg.rewards.settings.v1',
   adventure: 'rtyg.adventures.v1',
   showTests: 'rtyg.showTestsForAllGoals.v1',

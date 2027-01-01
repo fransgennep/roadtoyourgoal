@@ -13,6 +13,7 @@ import { isRaceLabel } from '../../domain/plan';
 import { formatTime, parseTime } from '../../domain/time';
 import type { Profile, Slot } from '../../domain/types';
 import { workoutGuide } from '../../domain/workouts';
+import { raceOnDay } from '../races';
 import { exerciseImage } from '../exercise-image';
 import { formatDate, paceText } from '../format';
 import { openProfile } from '../profile';
@@ -35,6 +36,7 @@ export function trainingScreen(session: Session, slot: Slot, today: string, redr
     ?? (extra ? { slot, category: extra.category!, label: extra.note, quality: extra.quality } : null);
   const withGarmin = !!session.garmin && view.date <= today && !!moving;
   return h('div', {},
+    raceOnDay(session, view),
     h('section', { className: 'card' },
       h('div', { className: 'training-head' }, h('h2', {}, `${DAY_NAMES[day]!} `, h('small', {}, formatDate(view.date))), h('span', { className: 'pill' }, `week ${week}`)),
       ...(view.trainings.length

@@ -368,3 +368,26 @@ button.plain.danger-text { background: none; color: var(--red); }
 .install p { margin: 4px 0 0; }
 .install-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
 .install-buttons button { margin: 0; }
+
+/* Wedstrijdkalender */
+.races { list-style: none; margin: 0; padding: 0; }
+.races li + li:not(.race-gap) { margin-top: 10px; }
+.race { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; padding: 12px; border-color: var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: left; font-weight: 400; }
+.race time { display: grid; justify-items: center; align-self: start; padding: 8px 0 6px; border-radius: 12px; background: #12304a; color: #fff; line-height: 1.15; }
+.race time strong { font-size: 1.35rem; }
+.race time small { color: #c3d5e0; }
+.race > span { display: grid; gap: 2px; }
+.race > span strong { font-size: 1.07rem; overflow-wrap: anywhere; }
+.race small { font-size: 0.88rem; }
+.race b { color: #075d48; }
+.race em { font-style: normal; font-size: 0.9rem; font-weight: 700; color: #06604b; }
+.race.is-goal { border-color: var(--green); background: var(--green-soft); }
+.race.is-goal time { background: var(--green); }
+.race.is-goal time small { color: #fff; }
+.race.is-past time { background: #6b8494; }
+.races .race-gap { margin: 0 0 0 39px; padding: 9px 0 9px 18px; border-left: 3px dotted #7f9bae; color: var(--muted); font-size: 0.9rem; }
+.races .race-gap + li { margin-top: 0; }
+.race-card { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; margin-top: 18px; padding: 12px 14px; border-color: #e8cd92; border-radius: 16px; background: #fff8e8; color: var(--ink); text-align: left; font-weight: 400; }
+.race-card strong, .race-card small, .race-card em { display: block; }
+.race-card small { font-size: 0.9rem; }
+.race-card em { margin-top: 4px; font-style: normal; font-size: 0.9rem; }

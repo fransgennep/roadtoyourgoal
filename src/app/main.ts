@@ -18,6 +18,7 @@ import { openDeleteAccount } from '../screens/account/delete';
 import { libraryScreen } from '../screens/library';
 import { openGenerate } from '../screens/plan';
 import { openProfile } from '../screens/profile';
+import { raceSummary, racesScreen } from '../screens/races';
 import { rewardsScreen } from '../screens/rewards';
 import { trainingScreen } from '../screens/training/training';
 import { lineIcon } from './svg';
@@ -117,7 +118,8 @@ async function start(user: User, reachable = true) {
     const slot = openedDay();
     const page = PAGES[location.hash] ?? location.hash, planned = !!profile && hasPlan(store.document);
     const sub = (...screen: Node[]) => show(header(session, profile, signOut, removeAccount, null), ...screen);
-    if (profile && page === '#prestaties') sub(rewardsScreen(session));
+    if (profile && page === '#wedstrijden') sub(racesScreen(session, today()));
+    else if (profile && page === '#prestaties') sub(rewardsScreen(session));
     else if (profile && page === '#oefeningen') sub(libraryScreen(session, render));
     else if (planned && (page.startsWith('#koers') || page === '#schema')) sub(profile.goalType === 'time' ? courseScreen(session, today()) : planCheckScreen(session, today()));
     else if (planned && slot && slot.week >= 1 && slot.week <= profile.weeks) {
@@ -206,6 +208,7 @@ function menuButton(session: Session): Node {
         item('💪', 'Mijn oefeningen', 'Kies wat je wel en niet wilt doen', () => { location.hash = 'oefeningen'; }),
         item('🗓️', 'Schema maken', planIsOutdated(doc) ? 'Je profiel is gewijzigd: vernieuw je schema' : planned ? 'Vernieuw je planning' : 'Je hebt nog geen schema', () => openGenerate(session))),
       ...(planned && getProfile(doc)?.goalType === 'time' ? [item('🧭', 'Mijn koers', 'Lig je op schema voor je doeltijd?', () => { location.hash = 'koers'; })] : []),
+      item('🏁', 'Mijn wedstrijden', raceSummary(doc, today()), () => { location.hash = 'wedstrijden'; }),
       item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }),
       ...(canInstall() ? [item('📲', 'Zet op je apparaat', 'Met een eigen icoon, ook zonder internet te openen', () => void install())] : []));
   };

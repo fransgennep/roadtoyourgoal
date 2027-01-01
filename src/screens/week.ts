@@ -12,6 +12,7 @@ import { formatPaceRange } from '../domain/pace';
 import { isRaceLabel, shortLabel } from '../domain/plan';
 import { workoutShape } from '../domain/workout-shape';
 import { formatDate } from './format';
+import { nextRace, raceWeek } from './races';
 import { drawShape } from './workout-shape';
 
 const STATUS: Record<Status, string> = { done: 'afgerond', missed: 'gemist', skipped: 'overgeslagen', planned: 'gepland', rest: 'rustdag', none: 'nog niet gestart' };
@@ -60,11 +61,13 @@ export function weekScreen(session: Session, week: number, today: string, onDay:
   const { next, restToday, upcoming, earlier, complete } = weekOverview(getWeek(session.store.document, week, today), today);
   const list = (items: WeekItem[], isEarlier: boolean) => h('ul', { className: 'week-list' }, ...items.map((x) => h('li', {}, row(session, x, today, isEarlier, onDay))));
   return h('div', {},
+    raceWeek(session, week, today),
     !!next && nextTraining(session, next, today, restToday, onDay),
     complete && h('section', { className: 'next' }, h('h2', {}, 'Deze week is klaar'), h('p', { className: 'next-note' }, 'Alle trainingen zijn gedaan. Goed gewerkt!')),
     upcoming.length > 0 && list(upcoming, false),
     earlier.length > 0 && h('h3', { className: 'week-heading' }, earlier.every((x) => itemStatus(x) === 'done') ? 'Gedaan deze week' : 'Eerder deze week'),
-    earlier.length > 0 && list(earlier, true));
+    earlier.length > 0 && list(earlier, true),
+    nextRace(session, week, today));
 }
 
 const itemStatus = ({ training, extra }: WeekItem): Status => (training ? training.status : extra?.completed ? 'done' : 'missed');

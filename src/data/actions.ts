@@ -3,6 +3,7 @@ import { currentWeek, isDate, slotDate } from '../domain/calendar';
 import type { Category } from '../domain/categories';
 import { generateWeek, weekCategories, type ActivityOptions } from '../domain/plan';
 import { validateProfile } from '../domain/profile';
+import type { Race } from '../domain/race';
 import type { RewardSettings } from '../domain/rewards';
 import { formatTime, parseTime } from '../domain/time';
 import type { PaceRange } from '../domain/pace';
@@ -203,6 +204,19 @@ export function planTest(doc: UserDocument, week: number, km: number, now: strin
   if (!slot) throw new InputError('In die week staat geen interval of tempoloop meer open.');
   return swapTraining(doc, slot, { type: slot.category, label: testTitle(km) }, now);
 }
+
+/** Bewaart een wedstrijd. `replaces` is de oude datum als die is veranderd. */
+export function saveRace(doc: UserDocument, { date, ...race }: Race, replaces?: string) {
+  if (!race.name.trim()) throw new InputError('Geef de wedstrijd een naam.');
+  if (!isDate(date)) throw new InputError('Kies een datum.');
+  if (getProfile(doc)?.raceDate === date) throw new InputError('Op deze dag staat je hoofddoel al. Dat pas je aan in je profiel.');
+  if (date !== replaces && readKey(doc, keys.race(date))) throw new InputError('Op deze dag staat al een wedstrijd.');
+  if (race.km !== null && !(race.km > 0 && race.km <= 1000)) throw new InputError('Vul een afstand in van 0 tot 1000 km, of laat het veld leeg.');
+  if (race.climb !== null && !(race.climb >= 0 && race.climb <= 30_000)) throw new InputError('Vul hele hoogtemeters in, bijvoorbeeld 1600, of laat het veld leeg.');
+  return write(doc, { ...(replaces && replaces !== date ? { [keys.race(replaces)]: undefined } : {}), [keys.race(date)]: { ...race, name: race.name.trim(), note: race.note.trim(), result: race.result.trim() } });
+}
+
+export const removeRace = (doc: UserDocument, date: string) => write(doc, { [keys.race(date)]: undefined });
 
 export const saveMaxHeartRateChange = (doc: UserDocument, activity: string, change: MaxHeartRateChange) =>
   write(doc, { [keys.maxHeartRate]: { ...getMaxHeartRateChanges(doc), [activity]: change } });
