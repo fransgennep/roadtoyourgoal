@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { finishTraining, generatePlan, saveProfile } from '../src/data/actions';
+import { addExtra, finishExtra, finishTraining, generatePlan, reopenExtra, saveProfile } from '../src/data/actions';
 import { emptyDocument } from '../src/data/document';
-import { getResult } from '../src/data/read';
+import { allFeedback, getResult, getWeek } from '../src/data/read';
 import { beltSpeeds, beltText, comparePace, outdoorPace, paceOf } from '../src/domain/treadmill';
 import type { Profile } from '../src/domain/types';
 
@@ -35,4 +35,29 @@ it('bewaart snelheid en helling, en het tempo volgt daaruit', () => {
   expect(() => save({ speed: 162, incline: 0 })).toThrow('5 tot 28');
   expect(() => save({ speed: 14, incline: 20 })).toThrow('0 tot 10%');
   expect(() => save({ speed: 14, incline: 1 }, null)).toThrow('hoe zwaar');
+});
+
+describe('extra tempoloop op een rustdag', () => {
+  const date = '2026-12-02';
+  const base = generatePlan(saveProfile(emptyDocument(), runner), 'all', runner.startDate, NOW);
+  const added = addExtra(base, date, { name: 'Tempoloop', note: '20 min tempo', libraryType: 'tempoloop', libraryItem: '20 min tempo' });
+  const extra = (doc: typeof base) => getWeek(doc, 1, date).find((d) => d.date === date)!.extras[0]!;
+  it('krijgt een richttempo, een beoordeling en de loopband, net als een geplande training', () => {
+    const { quality } = extra(added);
+    expect(quality).toMatchObject({ type: 'tempo', title: '20 min tempo' });
+    const done = finishExtra(added, date, 0, 'tempoloop', { km: 8, rating: 'green', treadmill: { speed: 16.2, incline: 0 }, target: quality!.target }, NOW);
+    expect(extra(done)).toMatchObject({ completed: true, result: { km: 8, rating: 'green', actualPace: '3:42', treadmill: { speed: 16.2, incline: 0 } } });
+    // De beoordeling telt mee, maar het doel van deze training verschuift niet.
+    expect(allFeedback(done)).toMatchObject([{ rating: 'green', runType: 'tempo' }]);
+    expect(extra(done).quality!.target).toEqual(quality!.target);
+  });
+  it('ongedaan maken haalt resultaat, beoordeling en afstand weg', () => {
+    const done = finishExtra(added, date, 0, 'tempoloop', { km: 8, rating: 'red' }, NOW), open = reopenExtra(done, date, 0, NOW);
+    expect(allFeedback(open)).toEqual([]);
+    expect(extra(open)).toMatchObject({ completed: false, result: { km: null, rating: null } });
+  });
+  it('een afgeronde extra training van vóór deze versie blijft leesbaar', () => {
+    const old = finishExtra(added, date, 0, 'tempoloop', { km: 8 }, NOW);
+    expect(extra(old)).toMatchObject({ completed: true, result: { km: 8, rating: null, treadmill: null } });
+  });
 });

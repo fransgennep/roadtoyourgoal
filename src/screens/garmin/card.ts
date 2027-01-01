@@ -18,14 +18,17 @@ import { openPicker } from './picker';
 const VERDICTS: Record<Verdict, string> = { good: '🟢', mixed: '🟠', bad: '🔴', unknown: '⚪' };
 const ZONE_NAMES = ['Herstel', 'Rustig', 'Stevig', 'Drempel', 'Maximaal'];
 
+/** Een geplande of extra training waar de activiteit bij hoort. */
+export type ReviewedTraining = Pick<PlannedTraining, 'slot' | 'category' | 'label' | 'quality'>;
+
 /** Het tempo dat ook bij de duurloop zelf staat. */
-function expectedEasy(session: Session, t: PlannedTraining): PaceRange | null {
+function expectedEasy(session: Session, t: ReviewedTraining): PaceRange | null {
   const profile = getProfile(session.store.document);
   return profile?.goalType === 'time' && t.category === 'duurloop' ? easyRange(trainingLevel(profile, t.slot.week).used) : null;
 }
 
 /** Beoordeling van de gekoppelde activiteit, passend bij wat er gepland stond. */
-export function reviewFor(session: Session, activity: GarminActivity, t: PlannedTraining | null): Review | null {
+export function reviewFor(session: Session, activity: GarminActivity, t: ReviewedTraining | null): Review | null {
   const maxHr = session.heartRate?.max ?? null, { samples, laps, km, seconds } = activity;
   if (t?.quality && !samples.length) return null;
   if (t?.quality) return reviewQuality({ type: t.quality.type, title: t.quality.title, target: t.quality.target, samples, laps, maxHr });
@@ -36,7 +39,7 @@ export function reviewFor(session: Session, activity: GarminActivity, t: Planned
 }
 
 /** Garmin bij een dag. De kaart blijft bestaan als het scherm opnieuw tekent, zodat er niets verspringt. */
-export function garminCard(session: Session, date: string, t: PlannedTraining | null, onChange: () => void): Node {
+export function garminCard(session: Session, date: string, t: ReviewedTraining | null, onChange: () => void): Node {
   const garmin = session.garmin!;
   const key = [date, t?.category, t?.label, t?.quality?.target?.fast, t && expectedEasy(session, t)?.fast, session.heartRate?.max].join('|');
   const existing = garmin.cards.get(key);
@@ -69,7 +72,7 @@ export function garminCard(session: Session, date: string, t: PlannedTraining | 
   return card;
 }
 
-function filled(session: Session, activity: GarminActivity, t: PlannedTraining | null, pick: () => void): Node[] {
+function filled(session: Session, activity: GarminActivity, t: ReviewedTraining | null, pick: () => void): Node[] {
   const { name, km, seconds, hr, maxHr, samples } = activity;
   const review = reviewFor(session, activity, t);
   const tile = (value: string, label: string) => h('div', { className: 'tile' }, h('strong', {}, value), h('small', {}, label));

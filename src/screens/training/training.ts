@@ -11,7 +11,6 @@ import { easyHeartRate } from '../../domain/heart-rate';
 import { easyRange, effortText, formatPaceRange, repetitionTime, trainingLevel } from '../../domain/pace';
 import { isRaceLabel } from '../../domain/plan';
 import { formatTime, parseTime } from '../../domain/time';
-import { beltSpeeds, comparePace, inclineText, outdoorPace } from '../../domain/treadmill';
 import type { Profile, Slot } from '../../domain/types';
 import { workoutGuide } from '../../domain/workouts';
 import { exerciseImage } from '../exercise-image';
@@ -20,9 +19,9 @@ import { openProfile } from '../profile';
 import { extrasSection } from './extras';
 import { openInfo } from './info';
 import { openMove } from './move';
-import { garminCard } from '../garmin/card';
-import { RATINGS } from '../ratings';
+import { garminCard, type ReviewedTraining } from '../garmin/card';
 import { openResult } from './result';
+import { beltHint, resultSummary } from './summary';
 import { openStrengthLog } from './strength-log';
 import { openSwap } from './swap';
 
@@ -31,15 +30,17 @@ export function trainingScreen(session: Session, slot: Slot, today: string, redr
   const { week, day } = slot;
   const view = getWeek(session.store.document, week, today)[day]!;
   // Garmin hoort bij de eerste training waarbij je afstand aflegt.
-  const moving = view.trainings.find((t) => categoryInfo(t.category).distance);
-  const withGarmin = !!session.garmin && view.date <= today && (!!moving || view.extras.some((x) => x.category && categoryInfo(x.category).distance));
+  const extra = view.extras.find((x) => x.category && categoryInfo(x.category).distance);
+  const moving: ReviewedTraining | null = view.trainings.find((t) => categoryInfo(t.category).distance)
+    ?? (extra ? { slot, category: extra.category!, label: extra.note, quality: extra.quality } : null);
+  const withGarmin = !!session.garmin && view.date <= today && !!moving;
   return h('div', {},
     h('section', { className: 'card' },
       h('div', { className: 'training-head' }, h('h2', {}, `${DAY_NAMES[day]!} `, h('small', {}, formatDate(view.date))), h('span', { className: 'pill' }, `week ${week}`)),
       ...(view.trainings.length
         ? view.trainings.map((t) => training(session, t, today, view.date))
         : [h('p', { className: 'muted' }, view.beforeStart ? 'Je schema was op deze dag nog niet begonnen.' : 'Rust / herstel. Er staat geen training gepland.')])),
-    withGarmin && garminCard(session, view.date, moving ?? null, redraw),
+    withGarmin && garminCard(session, view.date, moving, redraw),
     extrasSection(session, view, slot),
   );
 }
@@ -70,7 +71,7 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
       race && !done && h('small', {}, 'Loop 10 tot 15 minuten rustig in en begin beheerst. De eerste kilometers mogen makkelijk voelen.'),
       !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
       !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Tijd per herhaling: ${repetitionTime(t.quality)!.replace(' per ', ' over ')}`),
-      !!t.quality?.target && !done && h('small', {}, `Op de loopband: ${beltSpeeds(t.quality.target)} bij 1% helling`),
+      !done && beltHint(t.quality),
       !!guide?.heart && !!maxHr && h('p', {}, `❤️ Hartslag in de snelle delen: ${guide.heart.map((x) => Math.round(x * maxHr)).join('–')}`),
       !!guide && !done && h('small', {}, guide.how),
       !!t.quality?.target && h('button', { type: 'button', className: 'plain', onclick: () => { location.hash = 'koers-tempo'; } }, '📈 Bekijk mijn tempo'),
@@ -79,7 +80,7 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
       t.shownOn !== t.slot.day && h('small', {}, `Verplaatst vanaf ${DAY_NAMES[t.slot.day]!.toLowerCase()}`),
       skipped && h('p', { className: 'muted' }, 'Je hebt deze training overgeslagen.'),
       t.status === 'missed' && h('p', { className: 'missed' }, 'Nog niet afgerond. Heb je hem wel gedaan? Rond hem dan alsnog af.'),
-      done && resultSummary(session, t)),
+      done && resultSummary(getResult(store.document, t.slot))),
     !done && !skipped && h('button', { type: 'button', className: 'finish', onclick: () => openResult(session, t, date) }, '✓ Training afronden'),
     h('div', { className: 'tools' },
       ...(done
@@ -111,15 +112,6 @@ function easyGuide(session: Session, profile: Profile, week: number, done: boole
       h('p', {}, 'De eerste 10 minuten zegt je hartslag nog weinig: die moet op gang komen.')),
     !heart && !done && !!session.heartRate && h('button', { type: 'button', className: 'plain', onclick: () => openProfile(session) }, '❤️ Maximale hartslag invullen'),
   ];
-}
-
-function resultSummary({ store }: Session, t: PlannedTraining): Node {
-  const { km, rating, actualPace, treadmill, target, note } = getResult(store.document, t.slot);
-  const seconds = parseTime(actualPace), outside = seconds && treadmill ? outdoorPace(seconds, treadmill.incline) : seconds;
-  const ran = treadmill ? `loopband${treadmill.speed ? ` ${treadmill.speed.toLocaleString('nl-NL')} km/u, ${inclineText(treadmill.incline)}` : ''}` : actualPace && `${actualPace}/km`;
-  const facts = [km !== null && `${km.toLocaleString('nl-NL')} km`, ran, rating && RATINGS[rating]].filter(Boolean);
-  return h('div', {}, h('p', { className: 'done-text' }, ['✓ Afgerond', ...facts].join(' · ')),
-    !!outside && !!target && h('small', {}, `${treadmill ? `Ongeveer ${formatTime(outside)}/km buiten. ` : ''}${comparePace(outside, target).text}`), !!note && h('small', {}, note));
 }
 
 function exerciseCard(x: Exercise, index: number): Node {

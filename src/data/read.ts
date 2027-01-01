@@ -2,11 +2,11 @@ import type { Adventure } from '../domain/adventures';
 import { currentWeek, slotDate } from '../domain/calendar';
 import { categoryInfo, isCategory, isRestLabel, toCategory, type Category } from '../domain/categories';
 import { plannedTitle, qualityKm } from '../domain/load';
-import { qualityWorkout, type QualityWorkout } from '../domain/pace';
+import { qualityWorkout, type PaceRange, type QualityWorkout } from '../domain/pace';
 import { readProfile } from '../domain/profile';
 import { readRewardSettings, tally, type CountedTraining } from '../domain/rewards';
 import { testDistance, type TestRun } from '../domain/test-run';
-import type { Feedback, Profile, QualityType, Slot, WeekPlan } from '../domain/types';
+import type { Feedback, Profile, QualityType, Rating, Slot, WeekPlan } from '../domain/types';
 import qualityAlternatives from '../content/quality-alternatives.json';
 import { decode, isObject, readKey, type UserDocument } from './document';
 import { extraEntry, keys, oldMoveKeys, plannedEntry } from './keys';
@@ -31,7 +31,20 @@ export interface ExtraTraining {
   note: string;
   category: Category | null;
   completed: boolean;
+  /** Alleen bij interval en tempo. */
+  quality: QualityWorkout | null;
+  result: Result;
+}
+
+/** Wat de gebruiker bij het afronden heeft ingevuld. */
+export interface Result {
   km: number | null;
+  rating: Rating | null;
+  actualPace: string;
+  treadmill: { speed: number | null; incline: number } | null;
+  /** Het richttempo van dat moment. */
+  target: PaceRange | null;
+  note: string;
 }
 
 export interface DayView {
@@ -88,19 +101,22 @@ function toFeedback(raw: unknown): Feedback | null {
 
 export const getFeedback = (doc: UserDocument, slot: Slot) => toFeedback(readKey(doc, keys.feedback(slot)));
 
-/** Wat de gebruiker bij het afronden heeft ingevuld. */
-export function getResult(doc: UserDocument, slot: Slot) {
-  const raw = readKey(doc, keys.feedback(slot));
+const readRange = (raw: unknown): PaceRange | null =>
+  isObject(raw) && Number(raw.fast) > 0 && Number(raw.slow) > 0 ? { fast: Number(raw.fast), slow: Number(raw.slow) } : null;
+
+function readResult(raw: unknown, km: number | null): Result {
   const saved = isObject(raw) && raw.saved === true ? raw : {};
   return {
-    km: getAdventure(doc).entries[plannedEntry(slot)]?.km ?? null,
-    rating: getFeedback(doc, slot)?.rating ?? null,
+    km,
+    rating: toFeedback(raw)?.rating ?? null,
     actualPace: String(saved.actualPace ?? ''),
     treadmill: saved.place === 'treadmill' ? { speed: Number(saved.speed) || null, incline: Number(saved.incline) || 0 } : null,
-    target: isObject(saved.target) && Number(saved.target.fast) > 0 && Number(saved.target.slow) > 0 ? { fast: Number(saved.target.fast), slow: Number(saved.target.slow) } : null,
+    target: readRange(saved.target),
     note: String(saved.note ?? ''),
   };
 }
+
+export const getResult = (doc: UserDocument, slot: Slot) => readResult(readKey(doc, keys.feedback(slot)), getAdventure(doc).entries[plannedEntry(slot)]?.km ?? null);
 
 export interface StrengthLog {
   exercise: string;
@@ -118,11 +134,14 @@ export function getStrengthLogs(doc: UserDocument, slot: Slot): StrengthLog[] {
   }));
 }
 
-export const allFeedback = (doc: UserDocument): Feedback[] =>
-  Object.keys(doc.results)
-    .filter((key) => key.startsWith('tempo-feedback-'))
-    .map((key) => toFeedback(readKey(doc, key)))
-    .filter((f) => f !== null);
+/** Beoordelingen van geplande en extra trainingen. */
+export const allFeedback = (doc: UserDocument): Feedback[] => [
+  ...Object.keys(doc.results).filter((key) => key.startsWith('tempo-feedback-')).map((key) => readKey(doc, key)),
+  ...Object.keys(doc.preferences).filter((key) => key.startsWith(keys.extras(''))).flatMap((key) => {
+    const raw = readKey(doc, key);
+    return Array.isArray(raw) ? raw.map((x) => (isObject(x) && x.completed === true ? x.result : null)) : [];
+  }),
+].map(toFeedback).filter((f) => f !== null);
 
 export function getMove(doc: UserDocument, slot: Slot): number | null {
   for (const key of [keys.move(slot), ...oldMoveKeys(slot)]) {
@@ -133,18 +152,23 @@ export function getMove(doc: UserDocument, slot: Slot): number | null {
   return null;
 }
 
-export function getExtras(doc: UserDocument, date: string): ExtraTraining[] {
+export function getExtras(doc: UserDocument, date: string, profile: Profile | null = null, week = 1, feedback: Feedback[] = []): ExtraTraining[] {
   const raw = readKey(doc, keys.extras(date));
   if (!Array.isArray(raw)) return [];
   const { entries } = getAdventure(doc);
   return raw.map((x, i) => {
     const item = isObject(x) ? x : {};
+    const category = toCategory(item.libraryType ?? item.category ?? item.name), type = category && QUALITY_TYPE[category];
+    const result = readResult(item.result, entries[extraEntry(date, i)]?.km ?? null);
+    const work = profile && type && item.libraryItem ? qualityWorkout(profile, week, type, feedback, String(item.libraryItem)) : null;
     return {
       name: String(item.name ?? 'Training'),
       note: String(item.note ?? ''),
-      category: toCategory(item.libraryType ?? item.category ?? item.name),
+      category,
       completed: item.completed === true,
-      km: entries[extraEntry(date, i)]?.km ?? null,
+      // Het tempo dat bij het toevoegen op de kaart kwam, blijft het doel.
+      quality: work && { ...work, target: result.target ?? readRange(item.target) ?? work.target },
+      result,
     };
   });
 }
@@ -208,11 +232,11 @@ function guessCategory(label: string): Category {
 export function getWeek(doc: UserDocument, week: number, today: string): DayView[] {
   const profile = getProfile(doc);
   if (!profile) return [];
-  const planned = weekTrainings(doc, profile, week, today, allFeedback(doc));
+  const feedback = allFeedback(doc), planned = weekTrainings(doc, profile, week, today, feedback);
   return Array.from({ length: 7 }, (_, day) => {
     const date = slotDate(profile.startDate, { week, day });
     const trainings = planned.filter((t) => t.shownOn === day);
-    const extras = getExtras(doc, date);
+    const extras = getExtras(doc, date, profile, week, feedback);
     const beforeStart = date < profile.startDate;
     return { day, date, beforeStart, trainings, extras, status: dayStatus(trainings, extras, date, today, beforeStart) };
   });
@@ -331,7 +355,7 @@ export function getRunKm(doc: UserDocument, today: string, linked: ReadonlyMap<s
     let km = 0, estimated = false, tracked = days[6]!.date >= today;
     for (const day of days) {
       const planned = day.trainings.filter((t) => isRun(t.category)), extras = day.extras.filter((x) => isRun(x.category) && x.completed);
-      const done = [...planned.filter((t) => t.status === 'done').map((t) => ({ km: getResult(doc, t.slot).km, plan: plannedKm(profile, t) })), ...extras.map((x) => ({ km: x.km, plan: 0 }))];
+      const done = [...planned.filter((t) => t.status === 'done').map((t) => ({ km: getResult(doc, t.slot).km, plan: plannedKm(profile, t) })), ...extras.map((x) => ({ km: x.result.km, plan: 0 }))];
       let garmin = linked.get(day.date) ?? 0;
       if (done.length || garmin || planned.some((t) => t.status === 'skipped')) tracked = true;
       for (const run of done) {

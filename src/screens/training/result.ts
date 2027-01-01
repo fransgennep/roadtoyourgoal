@@ -2,26 +2,45 @@ import { openDialog, toast } from '../../app/dialog';
 import { h } from '../../app/dom';
 import { distanceInput, field, options, simpleForm } from '../../app/form';
 import type { Session } from '../../app/session';
-import { finishTraining } from '../../data/actions';
-import { allFeedback, distanceNeed, getResult, getRewardSettings, getTally, type PlannedTraining } from '../../data/read';
+import { finishExtra, finishTraining, type TrainingResult } from '../../data/actions';
+import { allFeedback, distanceNeed, getResult, getRewardSettings, getTally, type ExtraTraining, type PlannedTraining, type Result } from '../../data/read';
+import type { UserDocument } from '../../data/document';
 import { categoryInfo } from '../../domain/categories';
 import { today } from '../../domain/calendar';
 import { testDistance } from '../../domain/test-run';
 import { openTest } from '../test-runs';
 import { feedbackCorrection } from '../../domain/pace';
 import { levelFor } from '../../domain/rewards';
-import type { Rating } from '../../domain/types';
+import type { Rating, Slot } from '../../domain/types';
 import { formatTime, parseTime } from '../../domain/time';
 import { beltText, comparePace, paceOf } from '../../domain/treadmill';
-import { reviewFor } from '../garmin/card';
+import { reviewFor, type ReviewedTraining } from '../garmin/card';
 import { RATINGS } from '../ratings';
 
-/** Afronden en beoordelen in één keer. Ook om een resultaat achteraf aan te passen. */
+/** Een geplande training afronden, of het resultaat achteraf aanpassen. */
 export function openResult(session: Session, t: PlannedTraining, date: string) {
-  const { store } = session, testKm = t.quality && testDistance(t.quality.title);
+  const testKm = t.quality && testDistance(t.quality.title);
   if (testKm) return openTest(session, today(), { km: testKm, date, training: t });
-  const result = getResult(store.document, t.slot);
-  const { label } = categoryInfo(t.category);
+  openForm(session, { ...t, date, done: t.status === 'done', name: categoryInfo(t.category).label, result: getResult(session.store.document, t.slot), save: (doc, result, now) => finishTraining(doc, t.slot, t.category, result, now) });
+}
+
+export function openExtraResult(session: Session, x: ExtraTraining, slot: Slot, date: string, index: number) {
+  // Een testloop leg je vast bij de testlopen; een beoordeling van de training hoort daar niet bij.
+  const quality = x.quality && !testDistance(x.quality.title) ? x.quality : null;
+  openForm(session, { slot, category: x.category ?? 'rust', label: x.note, quality, date, done: x.completed, name: x.name, result: x.result, save: (doc, result, now) => finishExtra(doc, date, index, x.category, result, now) });
+}
+
+interface Finishing extends ReviewedTraining {
+  date: string;
+  name: string;
+  done: boolean;
+  result: Result;
+  save: (doc: UserDocument, result: TrainingResult, now: string) => UserDocument;
+}
+
+/** Afronden en beoordelen in één keer. */
+function openForm(session: Session, t: Finishing) {
+  const { store } = session, { result, date } = t;
   // Gekoppelde Garmin-gegevens staan alvast ingevuld; aanpassen kan altijd.
   const activity = session.garmin?.activities.get(date) ?? null;
   const review = activity && t.quality ? reviewFor(session, activity, t) : null;
@@ -57,13 +76,13 @@ export function openResult(session: Session, t: PlannedTraining, date: string) {
         ...Object.entries(RATINGS).map(([value, text]) => h('label', { className: 'choice' }, h('input', { type: 'radio', name: 'rating', value, checked: value === result.rating }), text))),
       field('Waar liep je?', place), paceField, speedField, inclineField, comparison, field('Notitie (optioneel)', note));
   }
-  if (!fields.length) fields.push(h('p', {}, `Heb je je training ${label.toLowerCase()} gedaan?`));
+  if (!fields.length) fields.push(h('p', {}, `Heb je je training ${t.name.toLowerCase()} gedaan?`));
 
-  const form = simpleForm(t.status === 'done' ? 'Resultaat opslaan' : 'Afronden', fields, () => {
+  const form = simpleForm(t.done ? 'Resultaat opslaan' : 'Afronden', fields, () => {
     const before = getTally(store.document).xp, type = t.quality?.type;
     const paceBefore = type ? feedbackCorrection(allFeedback(store.document), type).seconds : 0;
     const rating = new FormData(form).get('rating') as Rating | null;
-    store.update((doc) => finishTraining(doc, t.slot, t.category, { km: askDistance ? km.value : undefined, rating, actualPace: pace.value, note: note.value, target,
+    store.update((doc) => t.save(doc, { km: askDistance ? km.value : undefined, rating, actualPace: pace.value, note: note.value, target,
       treadmill: place.value === 'treadmill' ? { speed: speed.value.trim() ? decimal(speed.value) : null, incline: incline.value.trim() ? decimal(incline.value) : 1 } : null }, new Date().toISOString()));
     dialog.close();
     const change = type ? feedbackCorrection(allFeedback(store.document), type).seconds - paceBefore : 0;
@@ -71,7 +90,7 @@ export function openResult(session: Session, t: PlannedTraining, date: string) {
   });
   form.oninput = compare;
   compare();
-  const dialog = openDialog(t.status === 'done' ? 'Resultaat aanpassen' : 'Training afronden', form);
+  const dialog = openDialog(t.done ? 'Resultaat aanpassen' : 'Training afronden', form);
 }
 
 function rewardText(doc: Session['store']['document'], before: number): string {

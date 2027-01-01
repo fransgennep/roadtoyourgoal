@@ -77,7 +77,7 @@ describe('overzicht van de week', () => {
     expect(weekOverview(week('planned', 'planned', 'rest', 'planned', 'rest', 'rest', 'rest'), '2026-12-20')).toMatchObject({ progress: -1, next: { day: { day: 0 } }, earlier: [] });
   });
   it('een extra training telt mee, en een gemiste extra staat bij eerder', () => {
-    const days = week('rest', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest'), extra = { name: 'Fietsen', note: '', category: 'fietsen' as const, completed: false, km: null };
+    const days = week('rest', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest'), extra = { name: 'Fietsen', note: '', category: 'fietsen' as const, completed: false, quality: null, result: { km: null, rating: null, actualPace: '', treadmill: null, target: null, note: '' } };
     days[0]!.extras = [extra]; days[4]!.extras = [extra]; days[4]!.status = 'planned';
     const x = weekOverview(days, TODAY);
     expect(names(x.earlier)).toEqual([0]);

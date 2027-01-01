@@ -68,20 +68,30 @@ export interface TrainingResult {
   target?: PaceRange | null;
 }
 
+/** Controleert een beoordeling en maakt er de vorm van waarin hij wordt bewaard. */
+function checkedFeedback(category: Category | null, result: TrainingResult, now: string) {
+  const runType = category && QUALITY_TYPE[category];
+  if (!runType) return undefined;
+  const belt = result.treadmill ?? null, note = result.note?.trim() ?? '';
+  if (belt && belt.speed !== null && !(belt.speed >= 5 && belt.speed <= 28)) throw new InputError('Vul een snelheid in van 5 tot 28 km/u.');
+  if (belt && !(belt.incline >= 0 && belt.incline <= MAX_INCLINE)) throw new InputError(`Vul een helling in van 0 tot ${MAX_INCLINE}%.`);
+  const actualPace = belt ? (belt.speed ? formatTime(paceOf(belt.speed)) : '') : result.actualPace?.trim() ?? '', actualPaceSeconds = parseTime(actualPace);
+  if (actualPace && !actualPaceSeconds) throw new InputError('Gebruik voor je tempo m:ss, bijvoorbeeld 3:50.');
+  if (!result.rating) {
+    if (actualPace || note) throw new InputError('Kies ook hoe zwaar de training was.');
+    return undefined;
+  }
+  return {
+    rating: result.rating, saved: true, savedAt: now, actualPace, actualPaceSeconds, note, zone: runType === 'interval' ? 'I' : 'T', runType,
+    ...(belt ? { place: 'treadmill', speed: belt.speed, incline: belt.incline } : {}),
+    ...(result.target ? { target: result.target } : {}),
+  };
+}
+
 /** Rondt een training af, of past het resultaat van een afgeronde training aan. */
 export function finishTraining(doc: UserDocument, slot: Slot, category: Category, result: TrainingResult, now: string) {
   const distance = checkedDistance(doc, category, result.km);
-  const runType = QUALITY_TYPE[category];
-  const belt = (runType && result.treadmill) || null;
-  if (belt && belt.speed !== null && !(belt.speed >= 5 && belt.speed <= 28)) throw new InputError('Vul een snelheid in van 5 tot 28 km/u.');
-  if (belt && !(belt.incline >= 0 && belt.incline <= MAX_INCLINE)) throw new InputError(`Vul een helling in van 0 tot ${MAX_INCLINE}%.`);
-  const pace = belt ? (belt.speed ? formatTime(paceOf(belt.speed)) : '') : result.actualPace?.trim() ?? '', actualPaceSeconds = parseTime(pace);
-  if (pace && !actualPaceSeconds) throw new InputError('Gebruik voor je tempo m:ss, bijvoorbeeld 3:50.');
-  if (runType && !result.rating && (pace || result.note?.trim())) throw new InputError('Kies ook hoe zwaar de training was.');
-  const feedback = runType && result.rating
-    ? { rating: result.rating, saved: true, savedAt: now, actualPace: pace, actualPaceSeconds, note: result.note?.trim() ?? '', ...(belt ? { place: 'treadmill', speed: belt.speed, incline: belt.incline } : {}), ...(result.target ? { target: result.target } : {}), zone: runType === 'interval' ? 'I' : 'T', runType }
-    : undefined;
-  const next = write(doc, { [keys.completed(slot)]: true, [keys.skipped(slot)]: undefined, [keys.feedback(slot)]: feedback });
+  const next = write(doc, { [keys.completed(slot)]: true, [keys.skipped(slot)]: undefined, [keys.feedback(slot)]: checkedFeedback(category, result, now) });
   return distance === null ? next : setDistance(next, plannedEntry(slot), category, distance, now);
 }
 
@@ -143,13 +153,21 @@ export const addExtra = (doc: UserDocument, date: string, extra: { name: string;
   return write(doc, { [keys.extras(date)]: [...rawExtras(doc, date), { ...extra, completed: false }] });
 };
 
-export function completeExtra(doc: UserDocument, date: string, index: number, category: Category | null, completed: boolean, km: string | number | undefined, now: string) {
+function changeExtra(doc: UserDocument, date: string, index: number, changes: Record<string, unknown>) {
   const items = rawExtras(doc, date);
   if (!items[index]) throw new InputError('Deze training bestaat niet meer.');
-  const distance = completed && category ? checkedDistance(doc, category, km) : null;
-  const next = write(doc, { [keys.extras(date)]: items.map((x, i) => (i === index ? { ...x, completed } : x)) });
-  return completed && distance === null ? next : setDistance(next, extraEntry(date, index), category ?? 'rust', distance, now);
+  return write(doc, { [keys.extras(date)]: items.map((x, i) => (i === index ? { ...x, ...changes } : x)) });
 }
+
+/** Rondt een extra training af, of past het resultaat ervan aan. */
+export function finishExtra(doc: UserDocument, date: string, index: number, category: Category | null, result: TrainingResult, now: string) {
+  const distance = category ? checkedDistance(doc, category, result.km) : null;
+  const next = changeExtra(doc, date, index, { completed: true, result: checkedFeedback(category, result, now) });
+  return distance === null ? next : setDistance(next, extraEntry(date, index), category!, distance, now);
+}
+
+export const reopenExtra = (doc: UserDocument, date: string, index: number, now: string) =>
+  setDistance(changeExtra(doc, date, index, { completed: false, result: undefined }), extraEntry(date, index), 'rust', null, now);
 
 export function removeExtra(doc: UserDocument, date: string, index: number) {
   const items = rawExtras(doc, date).filter((_, i) => i !== index);

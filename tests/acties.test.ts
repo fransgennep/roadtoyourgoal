@@ -93,8 +93,8 @@ it('verwijderen van een extra training houdt de andere afstanden bij de juiste t
   const date = '2026-12-09';
   let doc = planned();
   for (const name of ['A', 'B', 'C']) doc = actions.addExtra(doc, date, { name, libraryType: 'wandelen' });
-  doc = actions.completeExtra(doc, date, 0, 'wandelen', true, 1, NOW);
-  doc = actions.completeExtra(doc, date, 2, 'wandelen', true, 3, NOW);
+  doc = actions.finishExtra(doc, date, 0, 'wandelen', { km: 1 }, NOW);
+  doc = actions.finishExtra(doc, date, 2, 'wandelen', { km: 3 }, NOW);
   doc = actions.removeExtra(doc, date, 1);
   expect(getExtras(doc, date).map((x) => [x.name, x.completed])).toEqual([['A', true], ['C', true]]);
   expect(Object.entries(getAdventure(doc).entries).map(([k, e]) => [k, e.km])).toEqual([[`extra-${date}-0`, 1], [`extra-${date}-1`, 3]]);
@@ -163,7 +163,7 @@ describe('gelopen kilometers per week', () => {
     const date = getWeek(doc, 1, '')[0]!.date;
     for (const [i, type] of (['duurloop', 'wandelen'] as const).entries()) {
       doc = actions.addExtra(doc, date, { name: type, libraryType: type });
-      doc = actions.completeExtra(doc, date, i, type, true, '5', NOW);
+      doc = actions.finishExtra(doc, date, i, type, { km: '5' }, NOW);
     }
     expect(getRunKm(doc, later(3)).slice(0, 4)).toEqual([{ km: 17.5, estimated: false }, null, { km: 0, estimated: false }, null]);
   });
