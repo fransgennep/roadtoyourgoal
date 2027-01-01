@@ -5,16 +5,18 @@ import { supabaseCloud } from '../data/cloud';
 import { Garmin } from '../data/garmin';
 import { loadHeartRate } from '../data/heart-rate-settings';
 import { EMPTY_LIBRARY, loadLibrary } from '../data/library';
-import { getCurrentWeek, getProfile, getRewardSettings, getTally, hasPlan, planIsOutdated } from '../data/read';
+import { getCurrentWeek, getProfile, hasPlan, planIsOutdated } from '../data/read';
+import { getKcal } from '../data/kcal';
 import { Store, withTimeout } from '../data/store';
 import { today } from '../domain/calendar';
-import { formatDate } from '../screens/format';
-import { levelFor } from '../domain/rewards';
+import { formatDate, kcalText } from '../screens/format';
+import { levelName, standingFor } from '../domain/rewards';
 import type { Profile, Slot } from '../domain/types';
 import { courseScreen, planCheckScreen } from '../screens/course';
 import { showIntro } from '../screens/intro/intro';
 import { authScreen, newPasswordForm } from '../screens/account/auth';
 import { openDeleteAccount } from '../screens/account/delete';
+import { startKcal } from '../screens/kcal';
 import { libraryScreen } from '../screens/library';
 import { openGenerate } from '../screens/plan';
 import { openProfile } from '../screens/profile';
@@ -46,7 +48,7 @@ const showLogin = (notice = '') => show(authScreen(client, (user) => void start(
 /** `reachable`: is de server net bereikt? Zo niet, open dan meteen met de kopie van dit apparaat; bijwerken volgt vanzelf. */
 async function start(user: User, reachable = true) {
   const waitMs = reachable && navigator.onLine ? 4000 : 0;
-  showIntro();
+  const introClosed = showIntro();
   show(h('p', { role: 'status' }, 'Je trainingsschema wordt geladen…'));
   const cache = new LocalCache(localStorage, user.id);
   const store = new Store({ cloud: supabaseCloud(client, user.id), cache, userId: user.id, legacy: localStorage, openTimeoutMs: waitMs });
@@ -119,7 +121,7 @@ async function start(user: User, reachable = true) {
     const page = PAGES[location.hash] ?? location.hash, planned = !!profile && hasPlan(store.document);
     const sub = (...screen: Node[]) => show(header(session, profile, signOut, removeAccount, null), ...screen);
     if (profile && page === '#wedstrijden') sub(racesScreen(session, today()));
-    else if (profile && page === '#prestaties') sub(rewardsScreen(session));
+    else if (profile && page === '#prestaties') sub(rewardsScreen(session, today()));
     else if (profile && page === '#oefeningen') sub(libraryScreen(session, render));
     else if (planned && (page.startsWith('#koers') || page === '#schema')) sub(profile.goalType === 'time' ? courseScreen(session, today()) : planCheckScreen(session, today()));
     else if (planned && slot && slot.week >= 1 && slot.week <= profile.weeks) {
@@ -138,6 +140,8 @@ async function start(user: User, reachable = true) {
   };
   render();
   toTop();
+  // Het openingsscherm ligt bovenop; wacht daarop voordat er een melding komt.
+  void introClosed.then(() => { if (!stop.signal.aborted && !document.querySelector('dialog[open]')) startKcal(session); });
   window.addEventListener('hashchange', () => { render(); toTop(); }, { signal: stop.signal });
 
   // Terug in beeld of weer verbinding: haal wijzigingen van andere apparaten op en verstuur wat nog openstaat.
@@ -198,8 +202,7 @@ function menuButton(session: Session): Node {
   const open = () => {
     const item = (icon: string, title: string, help: string, action: () => void) =>
       h('button', { type: 'button', className: 'step', onclick: () => { dialog.close(); action(); } }, h('span', { className: 'menu-icon' }, icon), h('span', { className: 'menu-text' }, h('strong', {}, title), h('small', {}, help)), h('span', {}, '›'));
-    const { xp } = getTally(session.store.document);
-    const { level } = levelFor(xp, getRewardSettings(session.store.document).levels);
+    const { total } = getKcal(session.store.document), standing = standingFor(total);
     const doc = session.store.document, planned = hasPlan(doc);
     const dialog = openDialog('Menu',
       h('section', { className: 'menu-group', ariaLabel: 'Mijn trainingsplan' },
@@ -209,7 +212,7 @@ function menuButton(session: Session): Node {
         item('🗓️', 'Schema maken', planIsOutdated(doc) ? 'Je profiel is gewijzigd: vernieuw je schema' : planned ? 'Vernieuw je planning' : 'Je hebt nog geen schema', () => openGenerate(session))),
       ...(planned && getProfile(doc)?.goalType === 'time' ? [item('🧭', 'Mijn koers', 'Lig je op schema voor je doeltijd?', () => { location.hash = 'koers'; })] : []),
       item('🏁', 'Mijn wedstrijden', raceSummary(doc, today()), () => { location.hash = 'wedstrijden'; }),
-      item('🏆', 'Mijn prestaties', `${level.icon} ${level.name} · ${xp} XP`, () => { location.hash = 'prestaties'; }),
+      item('🏆', 'Mijn prestaties', `${standing.level.icon} ${levelName(standing)} · ${kcalText(total)} kcal`, () => { location.hash = 'prestaties'; }),
       ...(canInstall() ? [item('📲', 'Zet op je apparaat', 'Met een eigen icoon, ook zonder internet te openen', () => void install())] : []));
   };
   return h('button', { type: 'button', className: 'icon-button', ariaLabel: 'Menu', onclick: open }, lineIcon('M4 7h16M4 12h16M4 17h16'));

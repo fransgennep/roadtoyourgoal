@@ -155,7 +155,7 @@ describe('synchroniseren', () => {
     const cloud = new FakeCloud(start), storage = new MemoryStorage();
     const store = device(cloud, storage, { readOnly: true });
     await store.open();
-    expect(getTally(store.document)).toEqual(legacy.progress.tally);
+    expect(getTally(store.document).done).toBe(legacy.progress.tally.done);
     expect(() => store.update(finish(A))).toThrow();
     expect([cloud.saves, storage.length]).toEqual([0, 0]);
   });

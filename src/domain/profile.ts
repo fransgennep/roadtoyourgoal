@@ -1,4 +1,5 @@
 import { isDate, weekOf } from './calendar';
+import { MAX_WEIGHT, MIN_WEIGHT, isWeight } from './kcal';
 import { toCategory, type Category } from './categories';
 import type { GoalType, Profile } from './types';
 import { RACE_PROGRAMS, isRaceDistance } from './workouts';
@@ -31,6 +32,7 @@ export function readProfile(raw: unknown): Profile | null {
     raceDate: goalType !== 'fitness' && isDate(p.raceDate) ? p.raceDate : '',
     currentKm: number(p.currentKm, 0),
     longestKm: number(p.longestKm, 0),
+    weightKg: isWeight(p.weightKg) ? p.weightKg : null,
     schedule,
   };
 }
@@ -49,6 +51,7 @@ export const hasRunning = (p: Profile) => p.goalType !== 'fitness' || p.schedule
 /** Geeft een melding voor de gebruiker, of `null` als het profiel klopt. */
 export function validateProfile(p: Profile, required: readonly Category[] = []): string | null {
   if (!isDate(p.startDate)) return 'Kies een startdatum.';
+  if (p.weightKg != null && !isWeight(p.weightKg)) return `Vul een gewicht in van ${MIN_WEIGHT} tot ${MAX_WEIGHT} kg, of laat het leeg.`;
   if (p.goalType !== 'fitness' && p.raceDate) {
     if (!isDate(p.raceDate)) return 'Kies een geldige wedstrijddatum.';
     const weeks = weeksFor(p);

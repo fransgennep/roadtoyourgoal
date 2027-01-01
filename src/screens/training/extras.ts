@@ -7,8 +7,10 @@ import { exercisesFor, trainingChoices } from '../../data/library';
 import { QUALITY_TYPE, allFeedback, distanceNeed, getProfile, type DayView, type ExtraTraining } from '../../data/read';
 import { CATEGORIES, categoryInfo, type Category } from '../../domain/categories';
 import { qualityWorkout } from '../../domain/pace';
+import { today } from '../../domain/calendar';
 import type { Slot } from '../../domain/types';
 import { paceText } from '../format';
+import { showGain } from '../kcal';
 import { openExtraResult } from './result';
 import { beltHint, resultSummary } from './summary';
 
@@ -20,7 +22,11 @@ export function extrasSection(session: Session, view: DayView, slot: Slot): Node
 
   const finish = (x: ExtraTraining, index: number) => {
     // Zonder iets om in te vullen is één tik genoeg.
-    if (!x.quality && (!x.category || distanceNeed(store.document, x.category) === 'none')) return store.update((doc) => finishExtra(doc, date, index, x.category, {}, now()));
+    if (!x.quality && (!x.category || distanceNeed(store.document, x.category) === 'none')) {
+      const before = store.document;
+      store.update((doc) => finishExtra(doc, date, index, x.category, {}, now()));
+      return showGain(session, before, x.name, today());
+    }
     openExtraResult(session, x, slot, date, index);
   };
   const button = (text: string, onclick: () => void) => h('button', { type: 'button', className: 'plain', onclick }, text);

@@ -21,6 +21,8 @@ export interface Profile {
   raceDate?: string;
   currentKm: number;
   longestKm: number;
+  /** Alleen voor de kcal-ladder; leeg als de gebruiker het niet invulde. */
+  weightKg?: number | null;
   /** Zeven dagen, maandag eerst. */
   schedule: Category[];
   /** Testlopen, uit het document. Worden niet bij het profiel zelf bewaard. */

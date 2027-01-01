@@ -250,15 +250,35 @@ th, td { padding: 6px 4px; border-bottom: 1px solid var(--line-soft); }
 .level-card { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
 .level-card p { margin: 2px 0 0; }
 .level-icon { font-size: 2.6rem; width: 72px; height: 72px; display: grid; place-items: center; background: var(--green-soft); border-radius: 50%; }
-.xp-bar { grid-column: 1 / -1; height: 12px; border-radius: 12px; background: #e4edf1; overflow: hidden; }
-.xp-bar span { display: block; height: 100%; border-radius: 12px; background: var(--green-bright); }
-.level-card .tiles { grid-column: 1 / -1; }
+.level-card > p, .level-card .kcal-bar { grid-column: 1 / -1; }
+.kcal-total { color: var(--muted); font-size: 1.1rem; font-weight: 600; }
+.kcal-total strong { color: var(--ink); font-size: 2.7rem; line-height: 1; font-weight: 800; letter-spacing: -1px; }
+.kcal-bar { display: flex; height: 14px; border-radius: 14px; background: #e4edf1; overflow: hidden; }
+.kcal-bar span { background: var(--green); }
+.kcal-bar .is-new { background: var(--amber); }
+.streak .tiles { margin-top: 12px; }
+.kcal-groups { display: grid; gap: 12px; }
+.kcal-groups p, .start-groups p, .gain-progress p { display: flex; justify-content: space-between; gap: 10px; margin: 0; }
+.kcal-share { height: 8px; margin-top: 5px; border-radius: 4px; background: #e4edf1; overflow: hidden; }
+.kcal-share span { display: block; height: 100%; border-radius: 4px; background: var(--green); }
+.gain { display: grid; gap: 16px; }
+.gain p { margin: 0; }
+.gain .gain-kcal { font-size: 2.9rem; line-height: 1.1; font-weight: 800; letter-spacing: -1px; }
+.gain-progress { display: grid; gap: 8px; }
+.start-level { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; background: #12304a; color: #fff; }
+.start-level > span { font-size: 2.4rem; line-height: 1; }
+.start-level strong { font-size: 1.5rem; line-height: 1.15; }
+.start-level p { color: #c3d5e0; }
+.start-groups p { padding: 10px 0; }
+.start-groups p + p { border-top: 1px solid var(--line-soft); }
 .levels { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
 .levels li { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 9px 12px; border-radius: 10px; background: var(--surface-soft); color: var(--muted); }
+.levels small { display: block; }
+.levels > li > small { font-weight: 700; }
+.levels-note { margin-top: 10px; font-size: 0.85rem; }
 .levels .reached { color: var(--ink); }
 .levels .current { background: var(--green-soft); color: var(--ink); border: 1px solid var(--green-bright); }
 details.card form { margin-top: 12px; }
-details .day-choice { grid-template-columns: 1fr 110px; }
 
 /* Mijn oefeningen */
 .category-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }

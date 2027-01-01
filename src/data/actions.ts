@@ -4,7 +4,6 @@ import type { Category } from '../domain/categories';
 import { generateWeek, weekCategories, type ActivityOptions } from '../domain/plan';
 import { validateProfile } from '../domain/profile';
 import type { Race } from '../domain/race';
-import type { RewardSettings } from '../domain/rewards';
 import { formatTime, parseTime } from '../domain/time';
 import type { PaceRange } from '../domain/pace';
 import { MAX_INCLINE, paceOf } from '../domain/treadmill';
@@ -12,6 +11,7 @@ import { testTitle, type TestRun } from '../domain/test-run';
 import type { Profile, Rating, Slot } from '../domain/types';
 import { decode, isObject, readKey, type UserDocument } from './document';
 import { extraEntry, isProgressKey, isResultKey, keys, oldMoveKeys, plannedEntry } from './keys';
+import { archiveKcal, renameKcal, syncKcal } from './kcal';
 import { QUALITY_TYPE, distanceNeed, getAdventure, getMaxHeartRateChanges, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, testSlot, type MaxHeartRateChange, type StrengthLog } from './read';
 
 /**
@@ -93,12 +93,12 @@ function checkedFeedback(category: Category | null, result: TrainingResult, now:
 export function finishTraining(doc: UserDocument, slot: Slot, category: Category, result: TrainingResult, now: string) {
   const distance = checkedDistance(doc, category, result.km);
   const next = write(doc, { [keys.completed(slot)]: true, [keys.skipped(slot)]: undefined, [keys.feedback(slot)]: checkedFeedback(category, result, now) });
-  return distance === null ? next : setDistance(next, plannedEntry(slot), category, distance, now);
+  return syncKcal(distance === null ? next : setDistance(next, plannedEntry(slot), category, distance, now));
 }
 
 export function reopenTraining(doc: UserDocument, slot: Slot, now: string) {
   const next = write(doc, { [keys.completed(slot)]: undefined, [keys.feedback(slot)]: undefined });
-  return setDistance(next, plannedEntry(slot), 'duurloop', null, now);
+  return syncKcal(setDistance(next, plannedEntry(slot), 'duurloop', null, now));
 }
 
 export function skipTraining(doc: UserDocument, slot: Slot, skipped: boolean) {
@@ -164,23 +164,24 @@ function changeExtra(doc: UserDocument, date: string, index: number, changes: Re
 export function finishExtra(doc: UserDocument, date: string, index: number, category: Category | null, result: TrainingResult, now: string) {
   const distance = category ? checkedDistance(doc, category, result.km) : null;
   const next = changeExtra(doc, date, index, { completed: true, result: checkedFeedback(category, result, now) });
-  return distance === null ? next : setDistance(next, extraEntry(date, index), category!, distance, now);
+  return syncKcal(distance === null ? next : setDistance(next, extraEntry(date, index), category!, distance, now));
 }
 
 export const reopenExtra = (doc: UserDocument, date: string, index: number, now: string) =>
-  setDistance(changeExtra(doc, date, index, { completed: false, result: undefined }), extraEntry(date, index), 'rust', null, now);
+  syncKcal(setDistance(changeExtra(doc, date, index, { completed: false, result: undefined }), extraEntry(date, index), 'rust', null, now));
 
 export function removeExtra(doc: UserDocument, date: string, index: number) {
   const items = rawExtras(doc, date).filter((_, i) => i !== index);
   const adventure = getAdventure(doc);
-  // Afstanden horen bij een volgnummer: schuif de latere een plek op.
-  const entries = Object.fromEntries(Object.entries(adventure.entries).flatMap(([id, entry]) => {
-    if (!id.startsWith(`extra-${date}-`)) return [[id, entry]];
+  // Afstanden en kcal horen bij een volgnummer: schuif de latere een plek op.
+  const rename = (id: string) => {
+    if (!id.startsWith(`extra-${date}-`)) return id;
     const i = Number(id.slice(`extra-${date}-`.length));
-    return i === index ? [] : [[i > index ? extraEntry(date, i - 1) : id, entry]];
-  }));
-  const next = write(doc, { [keys.extras(date)]: items.length ? items : undefined });
-  return Object.keys(adventure.entries).length ? write(next, { [keys.adventure]: { ...adventure, entries } }) : next;
+    return i === index ? null : i > index ? extraEntry(date, i - 1) : id;
+  };
+  const entries = Object.fromEntries(Object.entries(adventure.entries).flatMap(([id, entry]) => { const to = rename(id); return to === null ? [] : [[to, entry]]; }));
+  const next = write(renameKcal(doc, rename), { [keys.extras(date)]: items.length ? items : undefined });
+  return syncKcal(Object.keys(adventure.entries).length ? write(next, { [keys.adventure]: { ...adventure, entries } }) : next);
 }
 
 export function setAdventureEnabled(doc: UserDocument, enabled: boolean, now: string) {
@@ -193,10 +194,10 @@ export function saveTest(doc: UserDocument, { date, ...run }: TestRun, today: st
   const pace = run.seconds / run.km;
   if (!(pace >= 140 && pace <= 900)) throw new InputError('Controleer je tijd. Gebruik mm:ss, bijvoorbeeld 11:40.');
   if (run.place === 'treadmill' && !(run.incline >= 0 && run.incline <= 10)) throw new InputError('Vul een helling in van 0 tot 10%.');
-  return write(doc, { ...(replaces && replaces !== date ? { [keys.test(replaces)]: undefined } : {}), [keys.test(date)]: { ...run, incline: run.place === 'treadmill' ? run.incline : 0, note: run.note.trim() } });
+  return syncKcal(write(doc, { ...(replaces && replaces !== date ? { [keys.test(replaces)]: undefined } : {}), [keys.test(date)]: { ...run, incline: run.place === 'treadmill' ? run.incline : 0, note: run.note.trim() } }));
 }
 
-export const removeTest = (doc: UserDocument, date: string) => write(doc, { [keys.test(date)]: undefined });
+export const removeTest = (doc: UserDocument, date: string) => syncKcal(write(doc, { [keys.test(date)]: undefined }));
 
 /** Zet een testloop op de plek van de interval- of tempotraining in die week. */
 export function planTest(doc: UserDocument, week: number, km: number, now: string) {
@@ -221,14 +222,6 @@ export const removeRace = (doc: UserDocument, date: string) => write(doc, { [key
 export const saveMaxHeartRateChange = (doc: UserDocument, activity: string, change: MaxHeartRateChange) =>
   write(doc, { [keys.maxHeartRate]: { ...getMaxHeartRateChanges(doc), [activity]: change } });
 
-export function saveRewardSettings(doc: UserDocument, settings: RewardSettings) {
-  if (settings.levels[0]?.xp !== 0 || settings.levels.some((l, i) => i > 0 && l.xp <= settings.levels[i - 1]!.xp)) {
-    throw new InputError('XP-grenzen moeten bij 0 beginnen en steeds oplopen.');
-  }
-  const raw = readKey(doc, keys.rewardSettings);
-  return write(doc, { [keys.rewardSettings]: { ...(isObject(raw) ? raw : {}), ...settings } });
-}
-
 const toStoredProfile = (doc: UserDocument, { tests: _, ...profile }: Profile) => ({ ...doc.profile, ...profile, schedule: profile.schedule.map((c) => [c]) });
 
 /** Bewaart het profiel. Het bestaande schema verandert pas na `generatePlan`. */
@@ -245,7 +238,8 @@ export function saveProfile(doc: UserDocument, profile: Profile, required: reado
     const profileFingerprint = JSON.stringify({ ...planInput(old), ...(isObject(made) ? made : {}) });
     trainingPlan = { ...trainingPlan, profileFingerprint, weekCategories: { generatedAt: trainingPlan.generatedAt, weeks } };
   }
-  return { ...doc, trainingPlan, profile: toStoredProfile(doc, profile) };
+  // Legt het gewicht vast voor alles wat al gedaan is; daarna rekent alleen een nieuwe training met een nieuw gewicht.
+  return syncKcal({ ...(old ? syncKcal(doc) : doc), trainingPlan, profile: toStoredProfile(doc, profile) });
 }
 
 type Personal = { disabled: string[]; custom: Record<string, unknown>[] };
@@ -306,7 +300,7 @@ export type GenerateMode = 'future' | 'all';
 /**
  * Maakt een nieuw schema. Eerst wordt het hele schema berekend; pas als dat lukt verandert er iets.
  * - `future`: eerdere weken en alle voortgang blijven staan, vanaf deze week komt er een nieuw schema.
- * - `all`: alles opnieuw, voortgang wordt gewist. Profiel en instellingen blijven.
+ * - `all`: alles opnieuw, voortgang wordt gewist. Profiel, instellingen en verdiende kcal blijven.
  */
 export function generatePlan(doc: UserDocument, mode: GenerateMode, today: string, now: string, activities?: ActivityOptions): UserDocument {
   const profile = requireProfile(doc);
@@ -325,8 +319,8 @@ export function generatePlan(doc: UserDocument, mode: GenerateMode, today: strin
     ...doc.trainingPlan, frozenWeeks, weekCategories: { generatedAt: now, weeks: categories }, generatedAt: now, generationMode: mode,
     profileFingerprint: JSON.stringify(planInput(profile)),
   };
-  const next = { ...doc, trainingPlan };
-  return mode === 'all' ? clearProgress(next, now) : clearAdjustments(next, from, profile.weeks);
+  // Leg de kcal vast zolang het oude schema er nog is: daaruit volgt wat een training zonder afstand opleverde.
+  return mode === 'all' ? clearProgress({ ...archiveKcal(doc, now), trainingPlan }, now) : clearAdjustments({ ...syncKcal(doc), trainingPlan }, from, profile.weeks);
 }
 
 /** Aanpassingen op losse dagen horen bij het oude schema en vervallen in de weken die opnieuw worden gemaakt. */

@@ -18,7 +18,8 @@ export const keys = {
   test: (date: string) => `test-${date}`,
   /** Wedstrijd per datum. Blijft staan bij een nieuw schema. */
   race: (date: string) => `rtyg.race.${date}`,
-  rewardSettings: 'rtyg.rewards.settings.v1',
+  /** Logboek met kcal per afgeronde training. Blijft staan bij een nieuw schema. */
+  kcal: 'rtyg.kcal.v1',
   adventure: 'rtyg.adventures.v1',
   showTests: 'rtyg.showTestsForAllGoals.v1',
   /** Per Garmin-activiteit wat er met een hogere maximale hartslag is gedaan. */
@@ -31,9 +32,10 @@ export const keys = {
 /** Verplaatsingen zijn in de oude app op drie manieren bewaard. v2 leest ze alle drie en schrijft alleen `keys.move`. */
 export const oldMoveKeys = ({ week, day }: Slot) => [`replan-${week}-${day}`, `rtyg.tempoMove.v29.${week}.${day}`];
 
-/** Namen van afstanden binnen `keys.adventure`. */
+/** Namen van trainingen binnen `keys.adventure` en `keys.kcal`. */
 export const plannedEntry = ({ week, day }: Slot) => `planned-${week}-${day}-0`;
 export const extraEntry = (date: string, index: number) => `extra-${date}-${index}`;
+export const testEntry = (date: string) => `test-${date}`;
 
 const RESULT_KEYS = /^(act-|rtyg\.skip\.|result-|test-|tempo-feedback-)/;
 export const isResultKey = (key: string) => RESULT_KEYS.test(key);

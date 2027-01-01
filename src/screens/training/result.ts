@@ -3,18 +3,18 @@ import { h } from '../../app/dom';
 import { distanceInput, field, options, simpleForm } from '../../app/form';
 import type { Session } from '../../app/session';
 import { finishExtra, finishTraining, type TrainingResult } from '../../data/actions';
-import { allFeedback, distanceNeed, getResult, getRewardSettings, getTally, type ExtraTraining, type PlannedTraining, type Result } from '../../data/read';
+import { allFeedback, distanceNeed, getResult, type ExtraTraining, type PlannedTraining, type Result } from '../../data/read';
 import type { UserDocument } from '../../data/document';
 import { categoryInfo } from '../../domain/categories';
 import { today } from '../../domain/calendar';
 import { testDistance } from '../../domain/test-run';
 import { openTest } from '../test-runs';
 import { feedbackCorrection } from '../../domain/pace';
-import { levelFor } from '../../domain/rewards';
 import type { Rating, Slot } from '../../domain/types';
 import { formatTime, parseTime } from '../../domain/time';
 import { beltText, comparePace, paceOf } from '../../domain/treadmill';
 import { reviewFor, type ReviewedTraining } from '../garmin/card';
+import { showGain } from '../kcal';
 import { RATINGS } from '../ratings';
 
 /** Een geplande training afronden, of het resultaat achteraf aanpassen. */
@@ -79,23 +79,18 @@ function openForm(session: Session, t: Finishing) {
   if (!fields.length) fields.push(h('p', {}, `Heb je je training ${t.name.toLowerCase()} gedaan?`));
 
   const form = simpleForm(t.done ? 'Resultaat opslaan' : 'Afronden', fields, () => {
-    const before = getTally(store.document).xp, type = t.quality?.type;
+    const before = store.document, type = t.quality?.type;
     const paceBefore = type ? feedbackCorrection(allFeedback(store.document), type).seconds : 0;
     const rating = new FormData(form).get('rating') as Rating | null;
     store.update((doc) => t.save(doc, { km: askDistance ? km.value : undefined, rating, actualPace: pace.value, note: note.value, target,
       treadmill: place.value === 'treadmill' ? { speed: speed.value.trim() ? decimal(speed.value) : null, incline: incline.value.trim() ? decimal(incline.value) : 1 } : null }, new Date().toISOString()));
     dialog.close();
     const change = type ? feedbackCorrection(allFeedback(store.document), type).seconds - paceBefore : 0;
-    toast([rewardText(store.document, before), change && `Je ${type === 'interval' ? 'intervaltempo' : 'tempolooptempo'} wordt ${Math.abs(change)} sec/km ${change < 0 ? 'sneller' : 'rustiger'}.`].filter(Boolean).join(' · '));
+    const paceNote = change ? `Je ${type === 'interval' ? 'intervaltempo' : 'tempolooptempo'} wordt ${Math.abs(change)} sec/km ${change < 0 ? 'sneller' : 'rustiger'}.` : '';
+    if (t.done) toast(['Resultaat opgeslagen.', paceNote].filter(Boolean).join(' '));
+    else showGain(session, before, [t.name, askDistance && km.value.trim() && `${km.value.trim()} km`].filter(Boolean).join(' · '), today(), paceNote);
   });
   form.oninput = compare;
   compare();
   const dialog = openDialog(t.done ? 'Resultaat aanpassen' : 'Training afronden', form);
-}
-
-function rewardText(doc: Session['store']['document'], before: number): string {
-  const { xp } = getTally(doc), { levels } = getRewardSettings(doc);
-  if (xp <= before) return 'Resultaat opgeslagen.';
-  const old = levelFor(before, levels), now = levelFor(xp, levels);
-  return `🎉 Goed gedaan! +${xp - before} XP${now.number > old.number ? ` · Nieuw level: ${now.level.icon} ${now.level.name}` : ''}`;
 }

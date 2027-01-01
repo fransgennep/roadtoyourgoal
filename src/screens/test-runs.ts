@@ -11,7 +11,8 @@ import { raceTime, trainingLevel } from '../domain/pace';
 import { TEST_DISTANCES, expectedTestTime, predict, standing, testDistance, type Standing, type TestRun } from '../domain/test-run';
 import { formatTime, parseTime } from '../domain/time';
 import type { Profile } from '../domain/types';
-import { formatDate } from './format';
+import { formatDate, kcalText } from './format';
+import { kcalGained } from './kcal';
 
 const STANDING: Record<Standing, [icon: string, title: string]> = {
   ahead: ['🚀', 'Je gaat sneller vooruit dan verwacht'], on: ['✅', 'Je gaat zo snel vooruit als verwacht'], behind: ['🟠', 'Je gaat langzamer vooruit dan verwacht'], unclear: ['🤷', 'Hier valt nog niets uit op te maken'],
@@ -123,14 +124,15 @@ export function openTest(session: Session, today: string, { run: given, km = 5, 
     field('Datum', when), field('Afstand', distance), field('Tijd', time), field('Waar', place), inclineField, field('Heb je voluit gelopen?', effort), outcome,
     h('label', { className: 'choice' }, use, 'Mijn tempo’s hierop aanpassen'), field('Notitie (optioneel)', note),
   ], () => {
-    const saved = read(), week = getCurrentWeek(store.document, today), before = raceTime(trainingLevel(profile, week).used, profile.distanceKm);
+    const doc = store.document, saved = read(), week = getCurrentWeek(store.document, today), before = raceTime(trainingLevel(profile, week).used, profile.distanceKm);
     store.update((doc) => {
       const next = saveTest(doc, saved, today, run?.date);
       return training && training.status !== 'done' ? finishTraining(next, training.slot, training.category, { km: saved.km }, new Date().toISOString()) : next;
     });
     dialog.close();
     const after = raceTime(trainingLevel(getProfile(store.document)!, week).used, profile.distanceKm), change = Math.round(before - after);
-    toast(`Testloop opgeslagen. ${Math.abs(change) < 2 ? 'Je tempo’s blijven gelijk.' : `Je schema rekent nu met ${distanceName(profile.distanceKm)} in ${minutes(after)} (was ${minutes(before)}).`}`);
+    const gained = kcalGained(doc, store.document);
+    toast(`Testloop opgeslagen. ${gained > 0 ? `+${kcalText(gained)} kcal. ` : ''}${Math.abs(change) < 2 ? 'Je tempo’s blijven gelijk.' : `Je schema rekent nu met ${distanceName(profile.distanceKm)} in ${minutes(after)} (was ${minutes(before)}).`}`);
     if (training) location.hash = 'koers';
   });
   form.oninput = show;

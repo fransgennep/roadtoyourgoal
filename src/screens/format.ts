@@ -6,3 +6,6 @@ export const formatDate = (date: string) =>
 
 export const paceText = ({ target, correction }: QualityWorkout) =>
   target ? `${formatPaceRange(target)} (${correction.count ? 'schematempo + evaluaties' : 'voorlopig schematempo'})` : '';
+
+export const kcalText = (kcal: number) => Math.round(kcal).toLocaleString('nl-NL');
+export const kmText = (km: number) => `${km.toLocaleString('nl-NL', { maximumFractionDigits: km < 100 ? 1 : 0 })} km`;

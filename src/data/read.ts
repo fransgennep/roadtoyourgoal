@@ -5,7 +5,8 @@ import { plannedTitle, qualityKm } from '../domain/load';
 import { qualityWorkout, type PaceRange, type QualityWorkout } from '../domain/pace';
 import { readProfile } from '../domain/profile';
 import { isRaceKind, type CalendarRace } from '../domain/race';
-import { readRewardSettings, tally, type CountedTraining } from '../domain/rewards';
+import { distanceFromLabel, isRun } from '../domain/kcal';
+import { tally, weekStreak, type CountedTraining } from '../domain/rewards';
 import { testDistance, type TestRun } from '../domain/test-run';
 import type { Feedback, Profile, QualityType, Rating, Slot, WeekPlan } from '../domain/types';
 import qualityAlternatives from '../content/quality-alternatives.json';
@@ -265,21 +266,15 @@ function dayStatus(trainings: PlannedTraining[], extras: ExtraTraining[], date: 
   return beforeStart ? 'none' : 'rest';
 }
 
-export function getTally(doc: UserDocument) {
+const countedTrainings = (doc: UserDocument): CountedTraining[] => {
   const profile = getProfile(doc);
-  const counted: CountedTraining[] = [];
-  for (let week = 1; profile && week <= profile.weeks; week++) {
-    const categories = storedCategories(doc, profile, week);
-    for (const t of weekTrainings(doc, profile, week, '', [])) {
-      // XP hoort bij de geplande training, ook als de gebruiker een andere soort koos.
-      const planned = categories[t.slot.day]!;
-      counted.push({ week, category: planned === 'rust' ? t.category : planned, done: t.status === 'done' });
-    }
-  }
-  return tally(counted, getRewardSettings(doc));
-}
+  return Array.from({ length: profile?.weeks ?? 0 }, (_, i) => weekTrainings(doc, profile!, i + 1, '', []).map((t) => ({ week: i + 1, done: t.status === 'done' }))).flat();
+};
 
-export const getRewardSettings = (doc: UserDocument) => readRewardSettings(readKey(doc, keys.rewardSettings));
+export const getTally = (doc: UserDocument) => tally(countedTrainings(doc));
+
+/** Aantal weken op rij waarin alles uit het schema is gedaan. */
+export const getWeekStreak = (doc: UserDocument, today: string) => weekStreak(countedTrainings(doc), getCurrentWeek(doc, today));
 
 export function getAdventure(doc: UserDocument): Adventure {
   const raw = readKey(doc, keys.adventure);
@@ -335,8 +330,6 @@ export const getCurrentWeek = (doc: UserDocument, today: string) => {
   return profile ? currentWeek(profile.startDate, profile.weeks, today) : 1;
 };
 
-const isRun = (category: Category | null) => category === 'duurloop' || category === 'interval' || category === 'tempoloop';
-
 /** Moet of mag er bij het afronden een afstand worden ingevuld? */
 export function distanceNeed(doc: UserDocument, category: Category): 'required' | 'optional' | 'none' {
   if (!categoryInfo(category).distance) return 'none';
@@ -349,9 +342,9 @@ export interface RunVolume {
   estimated: boolean;
 }
 
-/** De afstand die bij een geplande loop hoort. Snelle trainingen inclusief in- en uitlopen. */
-const plannedKm = (profile: Profile, t: PlannedTraining): number =>
-  t.quality ? testDistance(t.quality.title) ?? qualityKm(profile, t.slot.week, t.quality.type, t.quality.title) : Number(t.label.match(/^(\d+(?:[.,]\d+)?) km/)?.[1]?.replace(',', '.') ?? 0);
+/** De afstand die bij een geplande training hoort. Snelle trainingen inclusief in- en uitlopen. */
+export const plannedKm = (profile: Profile, t: Pick<PlannedTraining, 'slot' | 'category' | 'label' | 'quality'>): number =>
+  t.quality ? testDistance(t.quality.title) ?? qualityKm(profile, t.slot.week, t.quality.type, t.quality.title) : distanceFromLabel(t.category, t.label);
 
 /**
  * Echt gelopen kilometers per schemaweek. Wandelen en fietsen tellen niet mee.

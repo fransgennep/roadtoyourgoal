@@ -14,7 +14,7 @@ const planned = (): UserDocument => actions.generatePlan(actions.saveProfile(emp
 const day = (doc: UserDocument, d: number, week = 2) => getWeek(doc, week, TODAY)[d]!;
 
 it('een nieuw schema heeft alle weken', () => {
-  expect(getTally(planned())).toMatchObject({ xp: 0, done: 0, total: 58 });
+  expect(getTally(planned())).toMatchObject({ done: 0, total: 58 });
 });
 
 describe('afronden', () => {
@@ -110,14 +110,14 @@ describe('schema opnieuw maken', () => {
     const next = actions.generatePlan(changed, 'future', TODAY, later);
     expect(getWeek(next, 1, TODAY)).toEqual(getWeek(doc, 1, TODAY));
     expect(day(next, 3).trainings[0]!.category).toBe('kracht');
-    expect(getTally(next).xp).toBe(getTally(doc).xp);
+    expect(getTally(next).done).toBe(getTally(doc).done);
   });
 
   it('"all" wist voortgang maar niet het profiel en de instellingen', () => {
     const doc = withProgress();
-    const settings = { ...doc, preferences: { ...doc.preferences, [keys.rewardSettings]: '{"x":1}', [keys.showTests]: 'true' } };
+    const settings = { ...doc, preferences: { ...doc.preferences, [keys.showTests]: 'true' } };
     const next = actions.generatePlan(settings, 'all', TODAY, later);
-    expect(getTally(next)).toMatchObject({ xp: 0, done: 0, total: 58 });
+    expect(getTally(next)).toMatchObject({ done: 0, total: 58 });
     expect(getAdventure(next).entries).toEqual({});
     expect(readKey(next, keys.showTests)).toBe(true);
     expect(getProfile(next)).toEqual({ ...profile, tests: [] });
