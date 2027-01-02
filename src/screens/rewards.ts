@@ -1,12 +1,13 @@
 import { h } from '../app/dom';
 import type { Session } from '../app/session';
+import type { UserDocument } from '../data/document';
 import { getKcal, getWeekProgress, type KcalGroup } from '../data/kcal';
 import { getCurrentWeek, getProfile, getTally, hasPlan, getWeekStreak } from '../data/read';
 import { DEFAULT_WEIGHT } from '../domain/kcal';
 import { LEVELS, STAR_KCAL, levelName, standingFor, type Standing } from '../domain/rewards';
 import { kcalText, kmText } from './format';
 import { openProfile } from './profile';
-import { weekBars, withRunKm } from './week-bars';
+import { weekBars } from './week-bars';
 
 /** Voortgang naar het volgende level. `before` laat zien wat er net bij kwam. */
 export function kcalBar(now: Standing, before = now.share): Node {
@@ -21,44 +22,22 @@ export function kcalBar(now: Standing, before = now.share): Node {
 
 export const groupDetail = ({ km, count }: KcalGroup) => (km === null ? `${count} ${count === 1 ? 'training' : 'trainingen'}` : kmText(km));
 
-/** Blijft staan als het scherm opnieuw tekent. */
-let shown: 'km' | 'kcal' = 'km';
+const tile = (value: string, label: string) => h('div', { className: 'tile' }, h('strong', {}, value), h('small', {}, label));
 
-/** Hoeveel van het schema is gedaan, in kilometers en in kcal: eerst het totaal, daaronder per week. */
-function progressCard(session: Session, today: string): Node | false {
-  const doc = session.store.document;
+/** Hoeveel kcal het schema vraagt en hoeveel er verbrand is: eerst het totaal, daaronder per week. */
+function plannedKcalCard(doc: UserDocument, today: string): Node | false {
   if (!hasPlan(doc)) return false;
-  const { plannedKm, plannedKcal, kcal } = getWeekProgress(doc, today), week = getCurrentWeek(doc, today);
-  const sum = (values: (number | null)[]) => values.reduce<number>((total, x) => total + (x ?? 0), 0);
-  const whole = (x: number) => String(Math.round(x));
-  return withRunKm(session, today, (runs, note) => {
-    const km = runs.map((x) => x?.km ?? null), hasRuns = sum(plannedKm) > 0 || sum(km) > 0;
-    const bars = h('div', { className: 'progress-bars' });
-    const show = (kind: 'km' | 'kcal') => {
-      const isKm = kind === 'km';
-      for (const button of choice.children) button.setAttribute('aria-pressed', String((button as HTMLButtonElement).value === kind));
-      bars.replaceChildren(
-        ...(isKm ? weekBars({ week, planned: plannedKm, done: km, estimated: runs.map((x) => !!x?.estimated), unit: 'km', text: whole, doneLabel: 'Gelopen' })
-          : weekBars({ week, planned: plannedKcal, done: kcal, unit: '', text: kcalText, doneLabel: 'Verbrand' })),
-        h('p', { className: 'muted' }, isKm ? 'Alleen hardlopen, inclusief in- en uitlopen. Extra lopen tellen mee.' : 'Kcal per week, van alle trainingen samen. Extra trainingen tellen mee bij verbrand.',
-          isKm && runs.some((x) => x?.estimated) && ' Bij ± is een loop afgerond zonder afstand; daar telt de geplande afstand.',
-          isKm && km.some((x, i) => x === null && i + 1 < week) && ' Bij een streepje is er niets bijgehouden.'),
-        ...(isKm && note ? [h('p', { className: 'muted', role: 'status' }, note)] : []));
-    };
-    const option = (kind: 'km' | 'kcal', done: string, planned: string) =>
-      h('button', { type: 'button', className: 'tile', value: kind, onclick: () => { shown = kind; show(kind); } }, h('strong', {}, done), h('small', {}, planned));
-    const choice = h('div', { className: 'tiles progress-choice' },
-      hasRuns && option('km', `${whole(sum(km))} km`, `van ${whole(sum(plannedKm))} km gelopen`),
-      option('kcal', `${kcalText(sum(kcal))} kcal`, `van ${kcalText(sum(plannedKcal))} kcal verbrand`));
-    show(hasRuns ? shown : 'kcal');
-    return h('section', { className: 'card goal' }, h('h2', {}, 'Gepland en gedaan'), h('p', { className: 'muted' }, 'Je huidige schema, van de eerste tot de laatste week.'), choice, bars);
-  });
+  const { plannedKcal, kcal } = getWeekProgress(doc, today), sum = (values: (number | null)[]) => values.reduce<number>((total, x) => total + (x ?? 0), 0);
+  return h('section', { className: 'card goal' }, h('h2', {}, 'Kcal in je schema'),
+    h('div', { className: 'tiles' }, tile(kcalText(sum(kcal)), 'kcal verbrand'), tile(kcalText(sum(plannedKcal)), 'kcal gepland')),
+    h('h3', {}, 'Kcal per week'),
+    h('div', { className: 'progress-bars' }, ...weekBars({ week: getCurrentWeek(doc, today), planned: plannedKcal, done: kcal, unit: '', text: kcalText, doneLabel: 'Verbrand' })),
+    h('p', { className: 'muted' }, 'Alle trainingen van je huidige schema samen. Extra trainingen tellen mee bij verbrand. Gepland is een schatting.'));
 }
 
 export function rewardsScreen(session: Session, today: string): Node {
   const doc = session.store.document, { total, groups } = getKcal(doc), standing = standingFor(total);
   const { done, total: planned, completedWeeks } = getTally(doc), streak = getWeekStreak(doc, today), weight = getProfile(doc)?.weightKg;
-  const tile = (value: string, label: string) => h('div', { className: 'tile' }, h('strong', {}, value), h('small', {}, label));
 
   return h('div', {},
     h('section', { className: 'card level-card' },
@@ -71,7 +50,7 @@ export function rewardsScreen(session: Session, today: string): Node {
       h('h2', {}, streak ? `${streak} ${streak === 1 ? 'week' : 'weken op rij'} volgens plan` : 'Maak je week vol'),
       h('p', { className: 'muted' }, streak ? 'Rustdagen horen daarbij.' : 'Doe alles uit je schema. Rustdagen horen daarbij.'),
       h('div', { className: 'tiles' }, tile(`${done}`, `van ${planned} trainingen`), tile(`${completedWeeks}`, completedWeeks === 1 ? 'volle week' : 'volle weken'))),
-    progressCard(session, today),
+    plannedKcalCard(doc, today),
     !!groups.length && h('section', { className: 'card kcal-groups' }, h('h2', {}, 'Waar komt het vandaan?'),
       ...groups.map((g) => {
         const fill = h('span', {});
