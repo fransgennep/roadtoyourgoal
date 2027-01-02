@@ -238,6 +238,16 @@ function weekTrainings(doc: UserDocument, profile: Profile, week: number, today:
   });
 }
 
+/** De trainingen zoals ze in het schema staan, zonder vervangingen. */
+export function originalWeek(doc: UserDocument, profile: Profile, week: number): { category: Category; label: string; quality: QualityWorkout | null }[] {
+  const categories = storedCategories(doc, profile, week);
+  return storedWeek(doc, week).flatMap(([label], day) => {
+    if (!label?.trim() || isRestLabel(label)) return [];
+    const category = categories[day] === 'rust' ? guessCategory(label) : categories[day]!, type = QUALITY_TYPE[category];
+    return [{ category, label, quality: type ? qualityWorkout(profile, week, type, [], plannedTitle(label)) : null }];
+  });
+}
+
 function guessCategory(label: string): Category {
   const text = label.toLowerCase();
   if (/run-walk|\bkm\b.*rustig/.test(text)) return 'duurloop';

@@ -418,3 +418,9 @@ button.plain.danger-text { background: none; color: var(--red); }
 .workout-steps li { display: grid; gap: 1px; }
 .workout-steps li.is-fast { margin-left: -19px; padding: 2px 0 2px 16px; border-left: 3px solid #087f62; }
 .workout-steps li.is-fast strong { font-size: 1.1rem; }
+
+/* Gepland en gedaan: kiezen tussen kilometers en kcal */
+.progress-choice .tile { border: 2px solid transparent; color: var(--ink); font-weight: 400; }
+.progress-choice .tile[aria-pressed="true"] { border-color: #087f62; background: var(--green-soft); }
+.progress-bars { display: grid; gap: 12px; }
+.progress-bars .week-km { grid-template-columns: 62px 1fr 96px; }

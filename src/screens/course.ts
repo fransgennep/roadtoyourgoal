@@ -1,7 +1,7 @@
-import { errorText } from '../app/dialog';
 import { h } from '../app/dom';
 import type { Session } from '../app/session';
-import { allFeedback, getCurrentWeek, getProfile, getRunKm, getWeek, storedWeek, type RunVolume } from '../data/read';
+import { getWeekProgress } from '../data/kcal';
+import { allFeedback, getCurrentWeek, getProfile, getWeek, storedWeek, type RunVolume } from '../data/read';
 import { categoryInfo } from '../domain/categories';
 import { reviewGoal, type GoalCheck } from '../domain/goal';
 import { LEVEL_PER_WEEK, easyRange, formatPaceRange, qualityWorkout, raceTime, trainingLevel, type QualityWorkout } from '../domain/pace';
@@ -11,6 +11,7 @@ import type { Feedback, Profile } from '../domain/types';
 import { correctionChart, paceLineChart } from './pace-chart';
 import { openGenerate } from './plan';
 import { openProfile } from './profile';
+import { weekBars, withRunKm } from './week-bars';
 import { distanceName, minutes, progressChart, testCard } from './test-runs';
 
 /** Mijn koers: hoe sta ik ervoor, welk tempo loop ik en past mijn schema bij mijn doel. Alleen bij een tijdsdoel. */
@@ -75,36 +76,18 @@ const checkBox = (c: GoalCheck) => h('div', { className: `check is-${c.state}` }
 
 /** Past het schema bij het doel, en hoeveel kilometer is dat per week? */
 function planCard(session: Session, profile: Profile, week: number, today: string): Node {
-  const { garmin } = session;
-  const draw = (note?: string) => drawPlanCard(session, profile, week, getRunKm(session.store.document, today, garmin?.runKm ?? undefined), note);
-  if (!garmin || garmin.runKm) return draw();
-  // Eerst tekenen met wat er is, daarna aanvullen met de afstanden van gekoppelde lopen.
-  const card = draw('⌚ Kilometers uit Garmin laden…');
-  if (!navigator.onLine) return draw('Zonder internet tellen gekoppelde Garmin-lopen niet mee.');
-  garmin.service.linkedRuns().then((runs) => { garmin.runKm = runs; card.replaceWith(draw()); }, (error) => card.replaceWith(draw(errorText(error))));
-  return card;
+  return withRunKm(session, today, (runs, note) => drawPlanCard(session, profile, week, today, runs, note));
 }
 
-function drawPlanCard(session: Session, profile: Profile, week: number, runs: (RunVolume | null)[], note?: string): HTMLElement {
-  const { checks, weekKm } = planReview(session, profile, week, runs), runKm = runs.map((x) => x?.km ?? null);
-  const max = Math.max(...weekKm, ...runKm.map((x) => x ?? 0), 1), planned = weekKm.some(Boolean);
-  const fill = (className: string, value: number) => {
-    const bar = h('span', { className });
-    bar.style.width = `${(value / max) * 100}%`;
-    return bar;
-  };
+function drawPlanCard(session: Session, profile: Profile, week: number, today: string, runs: (RunVolume | null)[], note?: string): HTMLElement {
+  const { checks } = planReview(session, profile, week, runs), weekKm = getWeekProgress(session.store.document, today).plannedKm, runKm = runs.map((x) => x?.km ?? null);
+  const planned = weekKm.some(Boolean);
   // Een lopende week zonder kilometers is nog geen week van 0 km.
   const past = weekKm.map((_, i) => i + 1 < week || !!runKm[i]);
   return h('section', { className: 'card goal', id: 'koers-schema' }, h('h2', {}, '🗓️ Past mijn schema bij mijn doel?'),
     ...checks.filter((c) => c.about !== 'level').map(checkBox),
     planned && h('h3', {}, 'Kilometers per week'),
-    planned && h('p', { className: 'week-legend' }, h('span', { className: 'key-run' }), 'Gelopen', h('span', { className: 'key-plan' }), 'Gepland'),
-    ...(planned ? weekKm : []).map((value, i) => {
-      const run = runKm[i] ?? null, plan = Math.round(value);
-      return h('div', { className: `week-km${i + 1 === week ? ' current' : ''}` }, h('span', {}, `Week ${i + 1}`),
-        h('span', { className: 'zone-bar' }, fill('week-fill', value), !!run && fill('week-run', run)),
-        h('span', { className: 'zone-value' }, past[i] ? `${run === null ? '–' : `${runs[i]!.estimated ? '± ' : ''}${Math.round(run)}`} / ${plan} km` : `${plan} km`));
-    }),
+    ...(planned ? weekBars({ week, planned: weekKm, done: runKm, estimated: runs.map((x) => !!x?.estimated), unit: 'km', text: (x) => String(Math.round(x)), doneLabel: 'Gelopen' }) : []),
     planned && h('p', { className: 'muted' }, `Gepland is een schatting, inclusief in- en uitlopen. Gelopen is de afstand bij je trainingen${session.garmin ? ', of anders die van je gekoppelde Garmin-loop' : ''}.`,
       runs.some((x) => x?.estimated) && ' Bij ± is een loop afgerond zonder afstand; daar telt de geplande afstand.',
       past.some((x, i) => x && (runKm[i] ?? null) === null) && ' Bij een streepje is er niets bijgehouden; die week telt niet mee.'),

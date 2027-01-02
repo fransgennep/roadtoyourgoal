@@ -1,9 +1,10 @@
-import { weekOf } from '../domain/calendar';
+import { slotDate, weekOf } from '../domain/calendar';
 import { categoryInfo, isCategory, type Category } from '../domain/categories';
 import { DEFAULT_WEIGHT, distanceFromLabel, isRun, isWeight, kcalFor, kcalPerKg } from '../domain/kcal';
+import { qualityKm } from '../domain/load';
 import { isObject, readKey, type UserDocument } from './document';
 import { extraEntry, keys, plannedEntry, testEntry } from './keys';
-import { getExtras, getProfile, getResult, getTests, getWeek, isCompleted, getFeedback, planStart, plannedKm } from './read';
+import { getExtras, getProfile, getResult, getTests, getWeek, isCompleted, getFeedback, originalWeek, planStart, plannedKm } from './read';
 
 /**
  * Het kcal-logboek: één regel per afgeronde training. Het staat los van het schema, zodat de ladder doorloopt als er een
@@ -115,6 +116,37 @@ export function renameKcal(doc: UserDocument, rename: (id: string) => string | n
   const log = storedLog(doc);
   if (!log) return doc;
   return writeLog(doc, { ...log, entries: Object.fromEntries(Object.entries(log.entries).flatMap(([id, x]) => { const to = rename(id); return to === null ? [] : [[to, x]]; })) });
+}
+
+export interface WeekProgress {
+  plannedKm: number[];
+  plannedKcal: number[];
+  /** `null` voor een week die nog moet komen. */
+  kcal: (number | null)[];
+}
+
+/** Wat er per week van het huidige schema gepland staat, en hoeveel kcal er verbrand is. Extra trainingen tellen mee bij verbrand. */
+export function getWeekProgress(doc: UserDocument, today: string): WeekProgress {
+  const profile = getProfile(doc);
+  if (!profile) return { plannedKm: [], plannedKcal: [], kcal: [] };
+  const { baseKg, entries } = currentLog(doc), weight = profile.weightKg ?? DEFAULT_WEIGHT;
+  const plannedKm: number[] = [], plannedKcal: number[] = [], kcal: (number | null)[] = [];
+  for (let week = 1; week <= profile.weeks; week++) {
+    let km = 0, perKg = 0;
+    for (const { category, label, quality } of originalWeek(doc, profile, week)) {
+      const distance = quality ? qualityKm(profile, week, quality.type, quality.title) : categoryInfo(category).distance ? distanceFromLabel(category, label) : null;
+      if (isRun(category)) km += distance ?? 0;
+      perKg += kcalPerKg(category, distance);
+    }
+    plannedKm.push(km);
+    plannedKcal.push(kcalFor(perKg, weight));
+    kcal.push(slotDate(profile.startDate, { week, day: 0 }) > today ? null : 0);
+  }
+  for (const [id, x] of Object.entries(entries)) {
+    const date = id.match(/^(?:extra|test)-(\d{4}-\d{2}-\d{2})/)?.[1], week = date ? weekOf(profile.startDate, date) : Number(id.match(/^planned-(\d+)-/)?.[1] ?? 0);
+    if (week >= 1 && week <= profile.weeks) kcal[week - 1] = (kcal[week - 1] ?? 0) + kcalFor(x.perKg, x.kg ?? baseKg ?? DEFAULT_WEIGHT);
+  }
+  return { plannedKm, plannedKcal, kcal };
 }
 
 export interface KcalGroup { name: string; km: number | null; count: number; kcal: number }
