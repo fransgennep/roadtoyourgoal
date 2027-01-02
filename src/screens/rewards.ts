@@ -28,31 +28,30 @@ let shown: 'km' | 'kcal' = 'km';
 function progressCard(session: Session, today: string): Node | false {
   const doc = session.store.document;
   if (!hasPlan(doc)) return false;
-  const { plannedKm, plannedKcal, kcal } = getWeekProgress(doc, today), week = getCurrentWeek(doc, today);
+  const { plannedKm, otherKm, otherEstimated, plannedKcal, kcal } = getWeekProgress(doc, today), week = getCurrentWeek(doc, today);
   const sum = (values: (number | null)[]) => values.reduce<number>((total, x) => total + (x ?? 0), 0);
   const whole = (x: number) => String(Math.round(x));
   return withRunKm(session, today, (runs, note) => {
-    const km = runs.map((x) => x?.km ?? null), hasRuns = sum(plannedKm) > 0 || sum(km) > 0;
+    const km = runs.map((x, i) => (x || otherKm[i] ? (x?.km ?? 0) + otherKm[i]! : null)), estimated = runs.map((x, i) => !!x?.estimated || otherEstimated[i]!), hasKm = sum(plannedKm) > 0 || sum(km) > 0;
     const bars = h('div', { className: 'progress-bars' });
     const show = (kind: 'km' | 'kcal') => {
       const isKm = kind === 'km';
       for (const button of choice.children) button.setAttribute('aria-pressed', String((button as HTMLButtonElement).value === kind));
       bars.classList.toggle('is-kcal', !isKm);
       bars.replaceChildren(
-        ...(isKm ? weekBars({ week, planned: plannedKm, done: km, estimated: runs.map((x) => !!x?.estimated), unit: 'km', text: whole, doneLabel: 'Gelopen' })
+        ...(isKm ? weekBars({ week, planned: plannedKm, done: km, estimated, unit: 'km', text: whole, doneLabel: 'Gedaan' })
           : weekBars({ week, planned: plannedKcal, done: kcal, unit: 'kcal', text: kcalText, doneLabel: 'Verbrand' })),
-        h('p', { className: 'muted' }, isKm ? 'Alleen hardlopen, inclusief in- en uitlopen. Extra lopen tellen mee bij gelopen. Gepland is een schatting.' : 'Kcal per week, van alle trainingen samen. Extra trainingen tellen mee bij verbrand. Gepland is een schatting.',
-          isKm && runs.some((x) => x?.estimated) && ' Bij ± is een loop afgerond zonder afstand; daar telt de geplande afstand.',
-          isKm && km.some((x, i) => x === null && i + 1 < week) && ' Bij een streepje is er niets bijgehouden.'),
+        h('p', { className: 'muted' }, isKm ? 'Alle kilometers die je hardloopt, wandelt en fietst, ook bij extra trainingen.' : 'Alle trainingen samen, ook extra trainingen.',
+          isKm && estimated.some(Boolean) && ' Bij ± heb je geen afstand ingevuld; daar telt de geplande afstand.'),
         ...(isKm && note ? [h('p', { className: 'muted', role: 'status' }, note)] : []));
     };
     const option = (kind: 'km' | 'kcal', done: string, planned: string) =>
       h('button', { type: 'button', className: 'tile', value: kind, onclick: () => { shown = kind; show(kind); } }, h('strong', {}, done), h('small', {}, planned));
     const choice = h('div', { className: 'tiles progress-choice' },
-      hasRuns && option('km', `${whole(sum(km))} km`, `van ${whole(sum(plannedKm))} km gelopen`),
-      option('kcal', `${kcalText(sum(kcal))} kcal`, `van ${kcalText(sum(plannedKcal))} kcal verbrand`));
-    show(hasRuns ? shown : 'kcal');
-    return h('section', { className: 'card goal', id: 'prestaties-gepland' }, h('h2', {}, 'Gepland en gedaan'), hasRuns && h('p', { className: 'muted' }, 'Je hele huidige schema. Tik op kilometers of kcal voor het verloop per week.'), choice, bars);
+      hasKm && option('km', `${whole(sum(km))} km`, `van ${whole(sum(plannedKm))} km gepland`),
+      option('kcal', `${kcalText(sum(kcal))} kcal`, `van ${kcalText(sum(plannedKcal))} kcal gepland`));
+    show(hasKm ? shown : 'kcal');
+    return h('section', { className: 'card goal', id: 'prestaties-gepland' }, h('h2', {}, 'Gepland en gedaan'), hasKm && h('p', { className: 'muted' }, 'Je hele huidige schema. Tik op kilometers of kcal voor het verloop per week.'), choice, bars);
   });
 }
 

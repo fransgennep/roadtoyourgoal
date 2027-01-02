@@ -119,7 +119,12 @@ export function renameKcal(doc: UserDocument, rename: (id: string) => string | n
 }
 
 export interface WeekProgress {
+  /** Hardlopen, wandelen en fietsen samen. */
   plannedKm: number[];
+  /** Gewandeld en gefietst. De gelopen kilometers komen uit `getRunKm`, omdat daar ook Garmin meetelt. */
+  otherKm: number[];
+  /** Weken waarin bij wandelen of fietsen de afstand ontbrak en de geplande afstand is gebruikt. */
+  otherEstimated: boolean[];
   plannedKcal: number[];
   /** `null` voor een week die nog moet komen. */
   kcal: (number | null)[];
@@ -128,14 +133,15 @@ export interface WeekProgress {
 /** Wat er per week van het huidige schema gepland staat, en hoeveel kcal er verbrand is. Extra trainingen tellen mee bij verbrand. */
 export function getWeekProgress(doc: UserDocument, today: string): WeekProgress {
   const profile = getProfile(doc);
-  if (!profile) return { plannedKm: [], plannedKcal: [], kcal: [] };
+  if (!profile) return { plannedKm: [], otherKm: [], otherEstimated: [], plannedKcal: [], kcal: [] };
   const { baseKg, entries } = currentLog(doc), weight = profile.weightKg ?? DEFAULT_WEIGHT;
+  const otherKm = Array.from({ length: profile.weeks }, () => 0), otherEstimated = otherKm.map(() => false);
   const plannedKm: number[] = [], plannedKcal: number[] = [], kcal: (number | null)[] = [];
   for (let week = 1; week <= profile.weeks; week++) {
     let km = 0, perKg = 0;
     for (const { category, label, quality } of originalWeek(doc, profile, week)) {
       const distance = quality ? qualityKm(profile, week, quality.type, quality.title) : categoryInfo(category).distance ? distanceFromLabel(category, label) : null;
-      if (isRun(category)) km += distance ?? 0;
+      km += distance ?? 0;
       perKg += kcalPerKg(category, distance);
     }
     plannedKm.push(km);
@@ -144,9 +150,14 @@ export function getWeekProgress(doc: UserDocument, today: string): WeekProgress 
   }
   for (const [id, x] of Object.entries(entries)) {
     const date = id.match(/^(?:extra|test)-(\d{4}-\d{2}-\d{2})/)?.[1], week = date ? weekOf(profile.startDate, date) : Number(id.match(/^planned-(\d+)-/)?.[1] ?? 0);
-    if (week >= 1 && week <= profile.weeks) kcal[week - 1] = (kcal[week - 1] ?? 0) + kcalFor(x.perKg, x.kg ?? baseKg ?? DEFAULT_WEIGHT);
+    if (!(week >= 1 && week <= profile.weeks)) continue;
+    if (!isRun(x.category) && x.km) {
+      otherKm[week - 1]! += x.km;
+      if (x.estimated) otherEstimated[week - 1] = true;
+    }
+    kcal[week - 1] = (kcal[week - 1] ?? 0) + kcalFor(x.perKg, x.kg ?? baseKg ?? DEFAULT_WEIGHT);
   }
-  return { plannedKm, plannedKcal, kcal };
+  return { plannedKm, otherKm, otherEstimated, plannedKcal, kcal };
 }
 
 export interface KcalGroup { name: string; km: number | null; count: number; kcal: number }

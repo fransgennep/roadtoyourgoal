@@ -41,6 +41,16 @@ describe('gepland en gedaan per week', () => {
     expect(sum(getWeekProgress(next, '2027-03-22').kcal)).toBe(0);
     expect(getKcal(next).total).toBe(450);
   });
+  it('wandelen en fietsen tellen mee in de kilometers, gepland en gedaan', () => {
+    const p: Profile = { ...runner, schedule: ['wandelen', 'interval', 'fietsen', 'duurloop', 'tempoloop', 'rust', 'duurloop'] }, mixed = make(p);
+    expect(getWeekProgress(mixed, START).plannedKm[0]! - plan.plannedKm[0]!).toBeGreaterThan(8);
+    let next = actions.finishTraining(mixed, { week: 1, day: 0 }, 'wandelen', { km: 5 }, NOW);
+    next = actions.finishTraining(next, { week: 1, day: 2 }, 'fietsen', { km: 20 }, NOW);
+    next = actions.finishTraining(next, { week: 1, day: 3 }, 'duurloop', { km: 6 }, NOW);
+    next = actions.finishExtra(actions.addExtra(next, '2027-01-13', { name: 'Wandelen', libraryType: 'wandelen' }), '2027-01-13', 0, 'wandelen', { km: 4 }, NOW);
+    // De 6 km hardlopen komt uit getRunKm en staat hier dus niet bij.
+    expect(getWeekProgress(next, '2027-01-14').otherKm.slice(0, 3)).toEqual([25, 4, 0]);
+  });
   it('een beginner met run-walk krijgt ook geplande kilometers', () => {
     const p: Profile = { ...runner, goalType: 'finish', distanceKm: 5, targetTime: '', raceDate: '', currentKm: 0, longestKm: 0, schedule: ['rust', 'duurloop', 'rust', 'duurloop', 'rust', 'duurloop', 'rust'] };
     expect(getWeekProgress(make(p), START).plannedKm[0]).toBeGreaterThan(5);
