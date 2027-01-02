@@ -32,7 +32,7 @@ export function weekBars({ week, planned, done, estimated = [], unit, text, done
       const did = done[i] ?? null, started = i + 1 < week || !!did;
       return h('div', { className: `week-km${i + 1 === week ? ' current' : ''}` }, h('span', {}, `Week ${i + 1}`),
         h('span', { className: 'zone-bar' }, fill('week-fill', value), !!did && fill('week-run', did)),
-        h('span', { className: 'zone-value' }, `${started ? `${did === null ? '–' : `${estimated[i] ? '± ' : ''}${text(did)}`} / ` : ''}${text(value)} ${unit}`.trim()));
+        h('span', { className: 'zone-value' }, `${started ? `${did === null ? '–' : `${estimated[i] ? '± ' : ''}${text(did)}`} / ` : ''}${text(value)} ${unit}`));
     }),
   ];
 }

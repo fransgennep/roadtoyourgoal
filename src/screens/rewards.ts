@@ -37,9 +37,10 @@ function progressCard(session: Session, today: string): Node | false {
     const show = (kind: 'km' | 'kcal') => {
       const isKm = kind === 'km';
       for (const button of choice.children) button.setAttribute('aria-pressed', String((button as HTMLButtonElement).value === kind));
+      bars.classList.toggle('is-kcal', !isKm);
       bars.replaceChildren(
         ...(isKm ? weekBars({ week, planned: plannedKm, done: km, estimated: runs.map((x) => !!x?.estimated), unit: 'km', text: whole, doneLabel: 'Gelopen' })
-          : weekBars({ week, planned: plannedKcal, done: kcal, unit: '', text: kcalText, doneLabel: 'Verbrand' })),
+          : weekBars({ week, planned: plannedKcal, done: kcal, unit: 'kcal', text: kcalText, doneLabel: 'Verbrand' })),
         h('p', { className: 'muted' }, isKm ? 'Alleen hardlopen, inclusief in- en uitlopen. Extra lopen tellen mee bij gelopen. Gepland is een schatting.' : 'Kcal per week, van alle trainingen samen. Extra trainingen tellen mee bij verbrand. Gepland is een schatting.',
           isKm && runs.some((x) => x?.estimated) && ' Bij ± is een loop afgerond zonder afstand; daar telt de geplande afstand.',
           isKm && km.some((x, i) => x === null && i + 1 < week) && ' Bij een streepje is er niets bijgehouden.'),
@@ -76,7 +77,7 @@ export function rewardsScreen(session: Session, today: string): Node {
       ...groups.map((g) => {
         const fill = h('span', {});
         fill.style.width = `${total ? (g.kcal / total) * 100 : 0}%`;
-        return h('div', {}, h('p', {}, h('span', {}, h('strong', {}, g.name), ' ', h('small', {}, groupDetail(g))), h('strong', {}, kcalText(g.kcal))), h('div', { className: 'kcal-share' }, fill));
+        return h('div', {}, h('p', {}, h('span', {}, h('strong', {}, g.name), ' ', h('small', {}, groupDetail(g))), h('strong', {}, `${kcalText(g.kcal)} kcal`)), h('div', { className: 'kcal-share' }, fill));
       })),
     h('section', { className: 'card' }, h('h2', {}, 'De ladder'),
       h('ol', { className: 'levels' }, ...LEVELS.map((l, i) => h('li', { className: i + 1 === standing.number ? 'current' : i + 1 < standing.number ? 'reached' : '' },
