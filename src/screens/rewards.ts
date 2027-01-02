@@ -28,11 +28,11 @@ let shown: 'km' | 'kcal' = 'km';
 function progressCard(session: Session, today: string): Node | false {
   const doc = session.store.document;
   if (!hasPlan(doc)) return false;
-  const { plannedKm, otherKm, otherEstimated, plannedKcal, kcal } = getWeekProgress(doc, today), week = getCurrentWeek(doc, today);
+  const { plannedKm, walkedKm, walkedEstimated, plannedKcal, kcal } = getWeekProgress(doc, today), week = getCurrentWeek(doc, today);
   const sum = (values: (number | null)[]) => values.reduce<number>((total, x) => total + (x ?? 0), 0);
   const whole = (x: number) => String(Math.round(x));
   return withRunKm(session, today, (runs, note) => {
-    const km = runs.map((x, i) => (x || otherKm[i] ? (x?.km ?? 0) + otherKm[i]! : null)), estimated = runs.map((x, i) => !!x?.estimated || otherEstimated[i]!), hasKm = sum(plannedKm) > 0 || sum(km) > 0;
+    const km = runs.map((x, i) => (x || walkedKm[i] ? (x?.km ?? 0) + walkedKm[i]! : null)), estimated = runs.map((x, i) => !!x?.estimated || walkedEstimated[i]!), hasKm = sum(plannedKm) > 0 || sum(km) > 0;
     const bars = h('div', { className: 'progress-bars' });
     const show = (kind: 'km' | 'kcal') => {
       const isKm = kind === 'km';
@@ -41,7 +41,7 @@ function progressCard(session: Session, today: string): Node | false {
       bars.replaceChildren(
         ...(isKm ? weekBars({ week, planned: plannedKm, done: km, estimated, unit: 'km', text: whole, doneLabel: 'Gedaan' })
           : weekBars({ week, planned: plannedKcal, done: kcal, unit: 'kcal', text: kcalText, doneLabel: 'Verbrand' })),
-        h('p', { className: 'muted' }, isKm ? 'Alle kilometers die je hardloopt, wandelt en fietst, ook bij extra trainingen.' : 'Alle trainingen samen, ook extra trainingen.',
+        h('p', { className: 'muted' }, isKm ? 'Alle kilometers die je hardloopt en wandelt, ook bij extra trainingen. Fietsen telt alleen mee bij kcal.' : 'Alle trainingen samen, ook extra trainingen.',
           isKm && estimated.some(Boolean) && ' Bij ± heb je geen afstand ingevuld; daar telt de geplande afstand.'),
         ...(isKm && note ? [h('p', { className: 'muted', role: 'status' }, note)] : []));
     };
