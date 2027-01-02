@@ -121,7 +121,7 @@ async function start(user: User, reachable = true) {
     const page = PAGES[location.hash] ?? location.hash, planned = !!profile && hasPlan(store.document);
     const sub = (...screen: Node[]) => show(header(session, profile, signOut, removeAccount, null), ...screen);
     if (profile && page === '#wedstrijden') sub(racesScreen(session, today()));
-    else if (profile && page === '#prestaties') sub(rewardsScreen(session, today()));
+    else if (profile && page.startsWith('#prestaties')) sub(rewardsScreen(session, today()));
     else if (profile && page === '#oefeningen') sub(libraryScreen(session, render));
     else if (planned && (page.startsWith('#koers') || page === '#schema')) sub(profile.goalType === 'time' ? courseScreen(session, today()) : planCheckScreen(session, today()));
     else if (planned && slot && slot.week >= 1 && slot.week <= profile.weeks) {
@@ -134,7 +134,7 @@ async function start(user: User, reachable = true) {
   };
   const unsubscribe = store.subscribe(render);
   const toTop = () => {
-    const part = (PAGES[location.hash] ?? location.hash).match(/^#(koers-\w+)$/)?.[1], target = part && document.getElementById(part);
+    const part = (PAGES[location.hash] ?? location.hash).match(/^#((?:koers|prestaties)-\w+)$/)?.[1], target = part && document.getElementById(part);
     if (target) target.scrollIntoView();
     else scrollTo(0, 0);
   };
