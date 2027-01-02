@@ -3,7 +3,7 @@ import { weekOf, weekday } from './calendar';
 import { raceWeek } from './load';
 import { seedFrom, seededRandom, shuffled } from './random';
 import type { Profile, WeekPlan } from './types';
-import { isRaceDistance } from './workouts';
+import { generalWorkout, isRaceDistance } from './workouts';
 
 /** Welke wandel- en fietstrainingen de gebruiker in de bibliotheek heeft aanstaan. */
 export type ActivityOptions = Record<'wandelen' | 'fietsen', string[]>;
@@ -52,19 +52,6 @@ function enduranceKm(p: Profile, week: number, isLongRun: boolean): number {
   return Math.round(km * (isRecoveryWeek(week) ? 0.82 : 1) * 2) / 2;
 }
 
-/**
- * Label voor interval en tempo zonder tijdsdoel. De precieze training komt bij het tonen uit `qualityWorkout`.
- */
-function qualityLabel(week: number, type: 'interval' | 'tempoloop'): string {
-  const recovery = isRecoveryWeek(week);
-  if (type === 'interval') {
-    const n = recovery ? 6 : 8 + Math.min(4, Math.floor(week / 3));
-    return `${n} × 2 min stevig / 1 min rustig`;
-  }
-  const n = recovery ? 3 : 4 + Math.min(2, Math.floor(week / 4));
-  return `${n} × 5 min stevig / 2 min rustig`;
-}
-
 /** Elke dag een andere wandeling of fietstocht, zonder twee keer dezelfde achter elkaar. */
 function variedActivity(options: readonly string[], seedText: string, turn: number): string {
   if (options.length < 2) return options[0] ?? '';
@@ -103,8 +90,8 @@ export function generateWeek(p: Profile, week: number, generatedAt: string, acti
       case 'plyometrisch': return 'Plyometrisch';
       case 'thuisvideo': return 'Thuis Video Training';
       case 'rust': return 'Rust / herstel';
-      case 'interval': return race?.interval ?? qualityLabel(week, category);
-      case 'tempoloop': return race?.tempo ?? qualityLabel(week, category);
+      case 'interval': return race?.interval ?? generalWorkout(p, week, 'interval');
+      case 'tempoloop': return race?.tempo ?? generalWorkout(p, week, 'tempo');
       case 'wandelen':
       case 'fietsen': {
         const options = activities[category].length ? activities[category] : DEFAULT_ACTIVITIES[category];

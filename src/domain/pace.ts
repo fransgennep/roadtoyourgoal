@@ -4,7 +4,7 @@ import { formatTime, parseTime } from './time';
 import { weekOf } from './calendar';
 import type { Feedback, Profile, QualityType } from './types';
 import { paceAt, raceTime, vdot } from './vdot';
-import { RACE_PROGRAMS, generalWorkout, isRaceDistance, programTitle, workoutGuide } from './workouts';
+import { RACE_PROGRAMS, isRaceDistance, oldGeneralWorkout, programTitle, workoutGuide } from './workouts';
 
 export { raceTime, vdot };
 
@@ -203,7 +203,7 @@ export function qualityWorkout(
   profile: Profile, week: number, type: QualityType, feedback: readonly Feedback[], chosenTitle?: string,
 ): QualityWorkout {
   const planned = profile.goalType === 'time' && isRaceDistance(profile.distanceKm) ? programTitle(profile.distanceKm, type, week, profile.weeks) : undefined;
-  const title = chosenTitle ?? planned ?? generalWorkout(profile, week);
+  const title = chosenTitle ?? planned ?? oldGeneralWorkout(profile, week);
   const schema = schemaPace(profile, week, type, title);
   // Een testloop meet wat je kunt; beoordelingen van trainingen horen daar niet bij.
   const correction = testDistance(title) ? { seconds: 0, count: 0 } : feedbackCorrection(feedback, type);

@@ -27,6 +27,9 @@ tests/       Tests, met uitkomsten van de oude app in fixtures/
 | een oefening toevoegen | `content/exercises.json` |
 | een looptraining met eigen uitvoering, pauze of hartslag toevoegen | `content/running-workouts.json` (`how`, `recovery`, `heart`, `fraction`) |
 | een intervaltraining of doeltijd wijzigen | `domain/workouts.ts` |
+| trainingen zonder tijdsdoel aanpassen | `domain/workouts.ts` (`GENERAL_WORKOUTS`, per soort een eigen lijst) |
+| de stappen van een interval of tempoloop aanpassen | `screens/training/steps.ts` |
+| bepalen wat er met de voortgang gebeurt bij een nieuwe startdatum | `data/actions.ts` (`followStartDate`) |
 | het aantal weken, de wedstrijddatum of de wedstrijdweek aanpassen | `domain/profile.ts` (`weeksFor`), `domain/workouts.ts` (`programTitle`) en `domain/plan.ts` (`weekCategories`) |
 | de tempoberekening aanpassen | `domain/pace.ts` |
 | de omrekening van loopband naar buiten aanpassen | `domain/treadmill.ts` |

@@ -1,5 +1,5 @@
 import { parseDistance } from '../domain/adventures';
-import { currentWeek, isDate, slotDate } from '../domain/calendar';
+import { currentWeek, isDate, slotDate, weekOf } from '../domain/calendar';
 import type { Category } from '../domain/categories';
 import { generateWeek, weekCategories, type ActivityOptions } from '../domain/plan';
 import { validateProfile } from '../domain/profile';
@@ -10,9 +10,9 @@ import { MAX_INCLINE, paceOf } from '../domain/treadmill';
 import { testTitle, type TestRun } from '../domain/test-run';
 import type { Profile, Rating, Slot } from '../domain/types';
 import { decode, isObject, readKey, type UserDocument } from './document';
-import { extraEntry, isProgressKey, isResultKey, keys, oldMoveKeys, plannedEntry } from './keys';
-import { archiveKcal, renameKcal, syncKcal } from './kcal';
-import { QUALITY_TYPE, distanceNeed, getAdventure, getMaxHeartRateChanges, getProfile, getStrengthLogs, isCompleted, planInput, storedCategories, storedWeek, testSlot, type MaxHeartRateChange, type StrengthLog } from './read';
+import { extraEntry, isProgressKey, isResultKey, isWorthKeeping, keys, oldMoveKeys, parseSlotKey, plannedEntry } from './keys';
+import { archiveKcal, archivedEntry, renameKcal, syncKcal } from './kcal';
+import { QUALITY_TYPE, distanceNeed, getAdventure, getMaxHeartRateChanges, getMove, getProfile, goalRace, getStrengthLogs, isCompleted, planInput, planStart, storedCategories, storedWeek, testSlot, type MaxHeartRateChange, type StrengthLog } from './read';
 
 /**
  * Alles wat een gebruiker kan wijzigen. Elke actie krijgt het huidige document en geeft een nieuw
@@ -217,6 +217,22 @@ export function saveRace(doc: UserDocument, { date, ...race }: Race, replaces?: 
   return write(doc, { ...(replaces && replaces !== date ? { [keys.race(replaces)]: undefined } : {}), [keys.race(date)]: { ...race, name: race.name.trim(), note: race.note.trim(), result: race.result.trim() } });
 }
 
+/** De uitslag van het hoofddoel. De wedstrijd zelf volgt uit het profiel. */
+export function saveGoalResult(doc: UserDocument, result: string) {
+  const race = goalRace(getProfile(doc));
+  if (!race) throw new InputError('Er staat geen wedstrijddatum in je profiel.');
+  const { date, ...rest } = race;
+  return write(doc, { [keys.race(date)]: { ...rest, result: result.trim() } });
+}
+
+/** Een gelopen hoofddoel blijft in de kalender staan als het profiel een ander doel krijgt. */
+function keepOldGoal(doc: UserDocument, next: Profile, today: string): UserDocument {
+  const race = goalRace(getProfile(doc));
+  if (!race || race.date > today || race.date === next.raceDate || readKey(doc, keys.race(race.date))) return doc;
+  const { date, ...rest } = race;
+  return write(doc, { [keys.race(date)]: rest });
+}
+
 export const removeRace = (doc: UserDocument, date: string) => write(doc, { [keys.race(date)]: undefined });
 
 export const saveMaxHeartRateChange = (doc: UserDocument, activity: string, change: MaxHeartRateChange) =>
@@ -224,11 +240,11 @@ export const saveMaxHeartRateChange = (doc: UserDocument, activity: string, chan
 
 const toStoredProfile = (doc: UserDocument, { tests: _, ...profile }: Profile) => ({ ...doc.profile, ...profile, schedule: profile.schedule.map((c) => [c]) });
 
-/** Bewaart het profiel. Het bestaande schema verandert pas na `generatePlan`. */
-export function saveProfile(doc: UserDocument, profile: Profile, required: readonly Category[] = []): UserDocument {
+/** Bewaart het profiel. Het bestaande schema verandert pas na `generatePlan`. Met `today` blijft een gelopen hoofddoel in de kalender. */
+export function saveProfile(current: UserDocument, profile: Profile, required: readonly Category[] = [], today = ''): UserDocument {
   const problem = validateProfile(profile, required);
   if (problem) throw new InputError(problem);
-  const old = getProfile(doc);
+  const doc = keepOldGoal(current, profile, today), old = getProfile(doc);
   let trainingPlan = doc.trainingPlan;
   if (old && trainingPlan && isObject(trainingPlan.frozenWeeks)) {
     // Leg vast welke soorten bij de bestaande weken hoorden, zodat die niet mee veranderen met het profiel.
@@ -302,11 +318,11 @@ export type GenerateMode = 'future' | 'all';
  * - `future`: eerdere weken en alle voortgang blijven staan, vanaf deze week komt er een nieuw schema.
  * - `all`: alles opnieuw, voortgang wordt gewist. Profiel, instellingen en verdiende kcal blijven.
  */
-export function generatePlan(doc: UserDocument, mode: GenerateMode, today: string, now: string, activities?: ActivityOptions): UserDocument {
-  const profile = requireProfile(doc);
+export function generatePlan(current: UserDocument, mode: GenerateMode, today: string, now: string, activities?: ActivityOptions): UserDocument {
+  const profile = requireProfile(current);
   const problem = validateProfile(profile);
   if (problem) throw new InputError(problem);
-  const hasPlan = !!doc.trainingPlan?.generatedAt;
+  const hasPlan = !!current.trainingPlan?.generatedAt, doc = mode === 'future' && hasPlan ? followStartDate(current, profile, today, now) : current;
   const from = mode === 'future' && hasPlan ? currentWeek(profile.startDate, profile.weeks, today) : 1;
 
   const frozenWeeks: Record<string, unknown> = {}, categories: Record<string, Category[]> = {};
@@ -321,6 +337,45 @@ export function generatePlan(doc: UserDocument, mode: GenerateMode, today: strin
   };
   // Leg de kcal vast zolang het oude schema er nog is: daaruit volgt wat een training zonder afstand opleverde.
   return mode === 'all' ? clearProgress({ ...archiveKcal(doc, now), trainingPlan }, now) : clearAdjustments({ ...syncKcal(doc), trainingPlan }, from, profile.weeks);
+}
+
+/**
+ * Zet het oude schema en wat daarin gedaan is op de juiste week als de startdatum is verschoven. Een training blijft op de
+ * dag staan waarop hij gedaan is. Valt die dag buiten het nieuwe schema, dan gaat hij naar het archief: kcal en
+ * beoordelingen blijven meetellen, maar er staat niets ten onrechte op afgerond.
+ */
+function followStartDate(doc: UserDocument, profile: Profile, today: string, now: string): UserDocument {
+  const start = planStart(doc)!, shift = weekOf(profile.startDate, slotDate(start, { week: 1, day: 0 })) - 1;
+  if (!shift) return doc;
+  const synced = syncKcal(doc), from = currentWeek(profile.startDate, profile.weeks, today);
+  const dateOf = (slot: Slot) => slotDate(start, { week: slot.week, day: getMove(doc, slot) ?? slot.day });
+  const weekFor = (slot: Slot): number | null => {
+    const week = slot.week + shift, date = dateOf(slot);
+    if (week < 1 || week > profile.weeks || date > today) return null;
+    return week < from || (date >= profile.startDate && profile.startDate < today) ? week : null;
+  };
+  const moveKeys = (values: Record<string, unknown>) => Object.fromEntries(Object.entries(values).flatMap(([key, value]): [string, unknown][] => {
+    const parsed = parseSlotKey(key);
+    if (!parsed) return [[key, value]];
+    const week = weekFor(parsed.slot);
+    return week !== null ? [[parsed.at(week), value]] : isWorthKeeping(key) ? [[parsed.at(`oud-${now}-${parsed.slot.week}`), value]] : [];
+  }));
+  const moveEntry = (id: string) => {
+    const [, w, d] = id.match(/^planned-(\d+)-(\d)-0$/) ?? [];
+    if (!w) return id;
+    const slot = { week: Number(w), day: Number(d) }, week = weekFor(slot);
+    return week === null ? archivedEntry(id, now, dateOf(slot)) : plannedEntry({ ...slot, week });
+  };
+  const moveWeeks = (weeks: unknown) => (isObject(weeks) ? Object.fromEntries(Object.entries(weeks).map(([w, x]) => [Number(w) + shift, x])) : weeks);
+  const plan = doc.trainingPlan!, categories = plan.weekCategories, adventure = getAdventure(doc);
+  const logged = renameKcal(synced, moveEntry);
+  const moved: UserDocument = {
+    ...logged, results: moveKeys(logged.results), preferences: moveKeys(logged.preferences),
+    trainingPlan: { ...plan, frozenWeeks: moveWeeks(plan.frozenWeeks), ...(isObject(categories) ? { weekCategories: { ...categories, weeks: moveWeeks(categories.weeks) } } : {}),
+      profileFingerprint: JSON.stringify(planInput(profile)) },
+  };
+  if (!Object.keys(adventure.entries).length) return moved;
+  return write(moved, { [keys.adventure]: { ...adventure, entries: Object.fromEntries(Object.entries(adventure.entries).map(([id, x]) => [moveEntry(id), x])) } });
 }
 
 /** Aanpassingen op losse dagen horen bij het oude schema en vervallen in de weken die opnieuw worden gemaakt. */

@@ -2,7 +2,7 @@ import { openDialog, toast } from '../app/dialog';
 import { h } from '../app/dom';
 import { distanceInput, field, options, simpleForm } from '../app/form';
 import type { Session } from '../app/session';
-import { removeRace, saveRace } from '../data/actions';
+import { removeRace, saveGoalResult, saveRace } from '../data/actions';
 import type { UserDocument } from '../data/document';
 import { getCurrentWeek, getRaces, getWeek, type DayView } from '../data/read';
 import { DAY_NAMES, weekday } from '../domain/calendar';
@@ -37,10 +37,22 @@ export function racesScreen(session: Session, today: string): Node {
 function raceRow(session: Session, race: CalendarRace, today: string): Node {
   const { date, name, note, result, goal } = race, past = date < today, [day, month] = formatDate(date).split(' ');
   const year = date.slice(0, 4) === today.slice(0, 4) ? '' : date.slice(0, 4);
-  return h('button', { type: 'button', className: `race${goal ? ' is-goal' : ''}${past ? ' is-past' : ''}`, onclick: () => (goal ? openProfile(session) : openRace(session, today, race)) },
+  return h('button', { type: 'button', className: `race${goal ? ' is-goal' : ''}${past ? ' is-past' : ''}`, onclick: () => (goal ? (date <= today ? openGoalResult(session, race) : openProfile(session)) : openRace(session, today, race)) },
     h('time', { dateTime: date }, h('strong', {}, day!), h('span', {}, month!), !!year && h('small', {}, year)),
     h('span', {}, h('strong', {}, name), !!raceDetail(race) && h('small', {}, raceDetail(race)), !!result && h('b', {}, result), !!note && h('small', {}, note),
-      past ? !result && !goal && h('em', {}, 'Uitslag invullen') : h('em', {}, `${goal ? 'Hoofddoel · ' : ''}${DAY_NAMES[weekday(date)]!.toLowerCase()} · ${countdown(date, today)}`)));
+      past ? !result && h('em', {}, 'Uitslag invullen') : h('em', {}, `${goal ? 'Hoofddoel · ' : ''}${DAY_NAMES[weekday(date)]!.toLowerCase()} · ${countdown(date, today)}`)));
+}
+
+/** De uitslag van je hoofddoel, vanaf de dag zelf. */
+function openGoalResult(session: Session, race: CalendarRace) {
+  const result = h('input', { type: 'text', name: 'result', maxLength: 80, placeholder: 'Bijv. 39:48', value: race.result });
+  const form = simpleForm('Opslaan', [h('p', {}, raceDetail(race)), field('Uitslag', result)], () => {
+    session.store.update((doc) => saveGoalResult(doc, result.value));
+    dialog.close();
+    toast('Uitslag opgeslagen.');
+  });
+  form.append(h('button', { type: 'button', className: 'plain', onclick: () => { dialog.close(); openProfile(session); } }, 'Nieuw doel kiezen'));
+  const dialog = openDialog(race.name, form);
 }
 
 /** Een wedstrijd toevoegen of aanpassen. De uitslag kan vanaf de dag zelf. */

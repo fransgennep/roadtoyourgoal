@@ -4,11 +4,12 @@ import { categoryInfo, isCategory, isRestLabel, toCategory, type Category } from
 import { plannedTitle, qualityKm } from '../domain/load';
 import { qualityWorkout, type PaceRange, type QualityWorkout } from '../domain/pace';
 import { readProfile } from '../domain/profile';
-import { isRaceKind, type CalendarRace } from '../domain/race';
+import { isRaceKind, type CalendarRace, type Race } from '../domain/race';
 import { distanceFromLabel, isRun } from '../domain/kcal';
 import { tally, weekStreak, type CountedTraining } from '../domain/rewards';
 import { testDistance, type TestRun } from '../domain/test-run';
 import type { Feedback, Profile, QualityType, Rating, Slot, WeekPlan } from '../domain/types';
+import { isRaceDistance } from '../domain/workouts';
 import qualityAlternatives from '../content/quality-alternatives.json';
 import { decode, isObject, readKey, type UserDocument } from './document';
 import { extraEntry, keys, oldMoveKeys, plannedEntry } from './keys';
@@ -74,15 +75,21 @@ export const getTests = (doc: UserDocument): TestRun[] =>
     return [{ date, km: Number(raw.km), seconds: Number(raw.seconds), place: raw.place === 'treadmill' ? 'treadmill' : 'road', incline: Number(raw.incline) || 0, allOut: raw.allOut !== false, note: String(raw.note ?? ''), use: raw.use !== false }];
   });
 
+/** Het doel uit het profiel als wedstrijd, of `null` zonder wedstrijddatum. */
+export const goalRace = (p: Profile | null): Race | null =>
+  p?.raceDate ? { date: p.raceDate, name: p.raceTitle || 'Mijn doel', kind: p.terrain === 'trail' ? 'trail' : 'road', km: p.distanceKm, climb: null, note: p.goalType === 'time' ? `Doel: ${p.targetTime}` : '', result: '' } : null;
+
 /** De wedstrijdkalender, eerste datum eerst. Het doel uit het profiel staat er vanzelf in. */
 export function getRaces(doc: UserDocument): CalendarRace[] {
-  const profile = getProfile(doc), goalDate = profile?.raceDate, prefix = keys.race('');
+  const goal = goalRace(getProfile(doc)), goalDate = goal?.date, prefix = keys.race('');
   const races = Object.keys(doc.preferences).flatMap((key): CalendarRace[] => {
     const date = key.startsWith(prefix) ? key.slice(prefix.length) : '', raw = isDate(date) ? readKey(doc, key) : null;
     if (!isObject(raw) || date === goalDate) return [];
     return [{ date, name: String(raw.name ?? ''), kind: isRaceKind(raw.kind) ? raw.kind : 'other', km: Number(raw.km) || null, climb: Number(raw.climb) || null, note: String(raw.note ?? ''), result: String(raw.result ?? ''), goal: false }];
   });
-  if (profile && goalDate) races.push({ date: goalDate, name: profile.raceTitle || 'Mijn doel', kind: profile.terrain === 'trail' ? 'trail' : 'road', km: profile.distanceKm, climb: null, note: profile.goalType === 'time' ? `Doel: ${profile.targetTime}` : '', result: '', goal: true });
+  // De uitslag van het hoofddoel staat onder dezelfde datum.
+  const saved = goal && readKey(doc, keys.race(goal.date));
+  if (goal) races.push({ ...goal, result: isObject(saved) ? String(saved.result ?? '') : '', goal: true });
   return races.sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -293,6 +300,20 @@ export interface MaxHeartRateChange {
 export function getMaxHeartRateChanges(doc: UserDocument): Record<string, MaxHeartRateChange> {
   const raw = readKey(doc, keys.maxHeartRate);
   return isObject(raw) ? (raw as Record<string, MaxHeartRateChange>) : {};
+}
+
+/** De startdatum waarmee het huidige schema is gemaakt. Die kan afwijken van het profiel zolang het schema niet is vernieuwd. */
+export function planStart(doc: UserDocument): string | null {
+  const made = decode(doc.trainingPlan?.profileFingerprint);
+  return isObject(made) && isDate(made.startDate) ? made.startDate : getProfile(doc)?.startDate ?? null;
+}
+
+/** Staan er vanaf deze week nog snelle trainingen van de oude soort, zonder eigen lijst voor interval en tempoloop? */
+export function hasOldWorkouts(doc: UserDocument, today: string): boolean {
+  const profile = getProfile(doc);
+  if (!profile || (profile.goalType === 'time' && isRaceDistance(profile.distanceKm)) || slotDate(profile.startDate, { week: profile.weeks, day: 6 }) < today) return false;
+  for (let week = getCurrentWeek(doc, today); week <= profile.weeks; week++) if (storedWeek(doc, week).flat().some((label) => /stevig/.test(label))) return true;
+  return false;
 }
 
 export const hasPlan = (doc: UserDocument) => !!doc.trainingPlan?.generatedAt;

@@ -2,7 +2,7 @@ import { parseStructure } from './garmin/blocks';
 import { easyPace, expectedPace, raceTime, trainingLevel } from './pace';
 import { testTitle } from './test-run';
 import type { Profile, QualityType } from './types';
-import { TEMPO_FROM_MINUTES, programTitle, workoutGuide, type RaceDistance } from './workouts';
+import { TEMPO_FROM_MINUTES, programTitle, recoveryOf, type RaceDistance } from './workouts';
 
 /**
  * Hoeveel je loopt bij een tijdsdoel: weekomvang, lange duurloop en de zwaarte van interval en tempo.
@@ -89,7 +89,7 @@ export function qualityKm(p: Profile, week: number, type: QualityType, title: st
   const plan = parseStructure(title), easy = easyPace(trainingLevel(p, week).used).middle;
   if (!plan) return 8;
   const fast = plan.repeats * (plan.metres ? plan.metres / 1000 : plan.seconds! / (expectedPace(p, week, type, title) ?? easy));
-  return fast + ((25 + (plan.repeats - 1) * (workoutGuide(title)?.recovery ?? 2)) * 60) / (easy * 1.05);
+  return fast + ((25 + (plan.repeats - 1) * recoveryOf(title)) * 60) / (easy * 1.05);
 }
 
 const REP_METRES = [1200, 1000, 800, 600, 400], REP_MINUTES = [4, 3, 2, 1.5];

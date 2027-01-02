@@ -129,8 +129,8 @@ export function runItems(doc: UserDocument, type: RunType): RunItem[] {
   const add = (item: RunItem) => { if (!items.some((x) => sameTitle(x.title, item.title))) items.push(item); };
   for (const x of runningWorkouts) if (x.type === type) add({ id: x.id, title: x.title, own: false, enabled: !disabled.includes(x.id) });
   const profile = getProfile(doc);
-  if (type !== 'duurloop' && profile?.goalType === 'time' && isRaceDistance(profile.distanceKm)) {
-    // Wat er in het schema staat, of bij een ouder schema wat er in het programma van dit doel zit.
+  if (type !== 'duurloop' && profile) {
+    // Wat er in het schema staat, of bij een ouder schema met een tijdsdoel wat er in het programma zit.
     const category = type === 'interval' ? 'interval' : 'tempoloop', planned: string[] = [];
     for (let week = 1; week <= profile.weeks; week++) {
       const categories = storedCategories(doc, profile, week);
@@ -139,7 +139,8 @@ export function runItems(doc: UserDocument, type: RunType): RunItem[] {
         if (title && !testDistance(title)) planned.push(title);
       });
     }
-    for (const title of planned.length ? planned : RACE_PROGRAMS[profile.distanceKm][type]) {
+    const program = profile.goalType === 'time' && isRaceDistance(profile.distanceKm) ? RACE_PROGRAMS[profile.distanceKm][type] : [];
+    for (const title of planned.length ? planned : program) {
       const id = `program-${type}-${normalTitle(title)}`;
       add({ id, title, own: false, enabled: !disabled.includes(id) });
     }

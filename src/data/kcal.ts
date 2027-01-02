@@ -3,7 +3,7 @@ import { categoryInfo, isCategory, type Category } from '../domain/categories';
 import { DEFAULT_WEIGHT, distanceFromLabel, isRun, isWeight, kcalFor, kcalPerKg } from '../domain/kcal';
 import { isObject, readKey, type UserDocument } from './document';
 import { extraEntry, keys, plannedEntry, testEntry } from './keys';
-import { getExtras, getProfile, getResult, getTests, getWeek, isCompleted, getFeedback, plannedKm } from './read';
+import { getExtras, getProfile, getResult, getTests, getWeek, isCompleted, getFeedback, planStart, plannedKm } from './read';
 
 /**
  * Het kcal-logboek: één regel per afgeronde training. Het staat los van het schema, zodat de ladder doorloopt als er een
@@ -26,6 +26,10 @@ export interface KcalLog {
 }
 
 const ARCHIVED = 'oud-';
+/** Een bewaarde regel onthoudt zijn dag, zodat een testloop op die dag niet dubbel telt. */
+export const archivedEntry = (id: string, now: string, date: string) => `${ARCHIVED}${now}-${id}@${date}`;
+const archivedRunDates = (doc: UserDocument) =>
+  Object.entries(storedLog(doc)?.entries ?? {}).flatMap(([id, x]) => (id.startsWith(ARCHIVED) && isRun(x.category) ? id.match(/@(\d{4}-\d{2}-\d{2})$/)?.[1] ?? [] : []));
 
 function storedLog(doc: UserDocument): KcalLog | null {
   const raw = readKey(doc, keys.kcal);
@@ -45,8 +49,10 @@ export const hasKcalLog = (doc: UserDocument) => storedLog(doc) !== null;
 interface Done { category: Category; km: number | null; planned: number | null }
 
 /** Alles wat nu in het document als afgerond staat: geplande en extra trainingen, en losse testlopen. */
-function doneTrainings(doc: UserDocument): Map<string, Done> {
-  const done = new Map<string, Done>(), runDates = new Set<string>(), profile = getProfile(doc);
+function doneTrainings(original: UserDocument): Map<string, Done> {
+  const done = new Map<string, Done>(), runDates = new Set<string>(archivedRunDates(original));
+  // Na een nieuwe startdatum hoort wat gedaan is nog bij de dagen van het oude schema, tot dat is vernieuwd.
+  const doc: UserDocument = { ...original, profile: original.profile && { ...original.profile, startDate: planStart(original) } }, profile = getProfile(doc);
   if (!profile) return done;
   const add = (id: string, date: string, category: Category, km: number | null, estimate: () => number) => {
     if (isRun(category)) runDates.add(date);

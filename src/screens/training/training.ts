@@ -26,6 +26,7 @@ import { garminCard, type ReviewedTraining } from '../garmin/card';
 import { openResult } from './result';
 import { beltHint, resultSummary } from './summary';
 import { openStrengthLog } from './strength-log';
+import { stepsList } from './steps';
 import { openSwap } from './swap';
 
 /** Eén dag: de geplande training met alle acties, en extra trainingen. */
@@ -60,6 +61,7 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
   const guide = t.quality && workoutGuide(t.quality.title), maxHr = session.heartRate?.max;
 
   const profile = getProfile(store.document);
+  const steps = !done && profile && t.quality && (t.category === 'interval' || t.category === 'tempoloop') ? stepsList(profile, t.slot, t.category, t.quality) : false;
   const tool = (symbol: string, text: string, onclick: () => void) => h('button', { type: 'button', className: 'tool', onclick }, h('span', {}, symbol), text);
   const change = (action: () => void) => () => {
     try { action(); } catch (error) { toast(errorText(error)); }
@@ -70,11 +72,12 @@ function training(session: Session, t: PlannedTraining, today: string, date: str
   return h('article', { className: 'training' },
     h('div', { className: `training-box${done ? ' is-done' : ''}` },
       h('h3', {}, race ? '🏁 Wedstrijd' : `${icon} ${label}`),
-      !!detail && h('p', {}, race ? detail.replace(/^.*?: /, '') : detail),
+      !!detail && !steps && h('p', {}, race ? detail.replace(/^.*?: /, '') : detail),
       race && profile?.goalType === 'time' && h('p', {}, `Je doel: ${profile.targetTime}, ofwel ${formatTime(parseTime(profile.targetTime) / profile.distanceKm)}/km`),
       race && !done && h('small', {}, 'Loop 10 tot 15 minuten rustig in en begin beheerst. De eerste kilometers mogen makkelijk voelen.'),
-      !!t.quality && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
-      !!t.quality && !!repetitionTime(t.quality) && h('small', {}, `Tijd per herhaling: ${repetitionTime(t.quality)!.replace(' per ', ' over ')}`),
+      steps,
+      !!t.quality && !(steps && t.quality.target) && h('p', {}, t.quality.target ? `Jouw richttempo: ${paceText(t.quality)}` : effortText(t.quality)),
+      !!t.quality && !steps && !!repetitionTime(t.quality) && h('small', {}, `Tijd per herhaling: ${repetitionTime(t.quality)!.replace(' per ', ' over ')}`),
       !done && beltHint(t.quality),
       !!guide?.heart && !!maxHr && h('p', {}, `❤️ Hartslag in de snelle delen: ${guide.heart.map((x) => Math.round(x * maxHr)).join('–')}`),
       !!guide && !done && h('small', {}, guide.how),

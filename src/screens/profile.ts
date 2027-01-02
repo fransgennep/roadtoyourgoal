@@ -116,12 +116,12 @@ export function openProfile(session: Session) {
     try {
       const problem = heartChanged ? validateHeartRate(nextHeart) : null;
       if (problem) throw new Error(problem);
-      saveProfile(store.document, read()); // Controleert de invoer voordat er iets wordt bewaard.
+      saveProfile(store.document, read(), [], today()); // Controleert de invoer voordat er iets wordt bewaard.
       if (heartChanged) {
         await saveHeartRate(session.client, session.userId, nextHeart);
         session.heartRate = nextHeart;
       }
-      store.update((doc) => saveProfile(doc, read()));
+      store.update((doc) => saveProfile(doc, read(), [], today()));
       if (heartChanged) store.redraw();
       dialog.close();
       if (planIsOutdated(store.document) || !store.document.trainingPlan) openGenerate(session);

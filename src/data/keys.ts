@@ -37,6 +37,15 @@ export const plannedEntry = ({ week, day }: Slot) => `planned-${week}-${day}-0`;
 export const extraEntry = (date: string, index: number) => `extra-${date}-${index}`;
 export const testEntry = (date: string) => `test-${date}`;
 
+/** Alles wat bij één plek in het schema hoort: voorvoegsel, week en de rest. */
+const SLOT_KEY = /^(act-|rtyg\.skip\.|tempo-feedback-|rtyg\.general\.move\.|rtyg\.swap\.category\.|run-alt-|rtyg\.exercise\.alt\.[^.]+\.|str-|replan-|rtyg\.tempoMove\.v29\.)(\d+)([-.])(\d)(.*)$/;
+export function parseSlotKey(key: string): { slot: Slot; at: (week: number | string) => string } | null {
+  const [, prefix, week, mark, day, rest] = key.match(SLOT_KEY) ?? [];
+  return prefix ? { slot: { week: Number(week), day: Number(day) }, at: (to) => `${prefix}${to}${mark}${day}${rest}` } : null;
+}
+/** Wat de gebruiker deed, blijft bewaard als het schema waar het bij hoorde vervalt. */
+export const isWorthKeeping = (key: string) => /^(act-|tempo-feedback-|str-)/.test(key);
+
 const RESULT_KEYS = /^(act-|rtyg\.skip\.|result-|test-|tempo-feedback-)/;
 export const isResultKey = (key: string) => RESULT_KEYS.test(key);
 

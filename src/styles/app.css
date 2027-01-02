@@ -411,3 +411,10 @@ button.plain.danger-text { background: none; color: var(--red); }
 .race-card strong, .race-card small, .race-card em { display: block; }
 .race-card small { font-size: 0.9rem; }
 .race-card em { margin-top: 4px; font-style: normal; font-size: 0.9rem; }
+
+/* Interval en tempoloop stap voor stap */
+.workout-steps { margin-top: 10px; }
+.workout-steps ol { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 3px solid var(--line); display: grid; gap: 10px; }
+.workout-steps li { display: grid; gap: 1px; }
+.workout-steps li.is-fast { margin-left: -19px; padding: 2px 0 2px 16px; border-left: 3px solid #087f62; }
+.workout-steps li.is-fast strong { font-size: 1.1rem; }

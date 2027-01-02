@@ -1,3 +1,4 @@
+import qualityAlternatives from '../content/quality-alternatives.json';
 import runningWorkouts from '../content/running-workouts.json';
 import { parseStructure } from './garmin/blocks';
 import type { Profile, QualityType } from './types';
@@ -41,8 +42,44 @@ export const RACE_PROGRAMS: Record<RaceDistance, RaceProgram> = {
 
 export const isRaceDistance = (km: number): km is RaceDistance => Object.hasOwn(RACE_PROGRAMS, km);
 
-/** Trainingen zonder tijdsdoel. De lijst wordt over het aantal weken verdeeld. */
-const GENERAL_WORKOUTS = {
+type GeneralGoal = 'fiveK' | 'tenK' | 'half' | 'marathon' | 'trail' | 'fitness';
+
+/**
+ * Trainingen zonder tijdsdoel, per soort. De lijst wordt over het aantal weken verdeeld: opbouwen, af en toe een lichtere
+ * week en aan het eind rustiger. Intervallen staan in minuten of korte afstanden, zodat ze voor iedereen onder de 5 minuten blijven.
+ */
+const GENERAL_WORKOUTS: Record<GeneralGoal, Record<QualityType, string[]>> = {
+  fiveK: {
+    interval: ['8 × 1 min', '6 × 2 min', '8 × 400 m', '6 × 1 min', '5 × 3 min', '6 × 600 m', '10 × 400 m', '5 × 2 min', '4 × 4 min', '6 × 3 min', '5 × 2 min', '6 × 1 min'],
+    tempo: ['3 × 5 min', '3 × 6 min', '2 × 8 min', '15 min tempo', '3 × 8 min', '20 min tempo', '4 × 6 min', '3 × 5 min', '2 × 12 min', '25 min tempo', '3 × 5 min', '10 min licht tempo'],
+  },
+  tenK: {
+    interval: ['6 × 2 min', '5 × 3 min', '8 × 400 m', '6 × 1 min', '6 × 3 min', '4 × 4 min', '6 × 600 m', '6 × 2 min', '5 × 4 min', '7 × 3 min', '5 × 2 min', '6 × 1 min'],
+    tempo: ['3 × 6 min', '3 × 8 min', '20 min tempo', '3 × 5 min', '4 × 6 min', '25 min tempo', '3 × 10 min', '20 min tempo', '2 × 15 min', '30 min tempo', '3 × 6 min', '12 min licht tempo'],
+  },
+  half: {
+    interval: ['6 × 2 min', '5 × 3 min', '6 × 600 m', '8 × 1 min', '4 × 4 min', '6 × 3 min', '10 × 400 m', '6 × 2 min', '5 × 4 min', '6 × 4 min', '5 × 3 min', '6 × 1 min'],
+    tempo: ['3 × 8 min', '4 × 6 min', '25 min tempo', '3 × 6 min', '3 × 10 min', '4 × 8 min', '30 min tempo', '3 × 8 min', '2 × 20 min', '3 × 12 min', '3 × 8 min', '12 min licht tempo'],
+  },
+  marathon: {
+    interval: ['6 × 2 min', '5 × 3 min', '4 × 4 min', '6 × 600 m', '6 × 3 min', '5 × 4 min', '10 × 400 m', '6 × 2 min', '6 × 3 min', '5 × 4 min', '5 × 3 min', '6 × 1 min'],
+    tempo: ['3 × 8 min', '3 × 10 min', '30 min tempo', '3 × 6 min', '2 × 15 min', '3 × 12 min', '2 × 20 min', '3 × 8 min', '40 min tempo', '3 × 15 min', '3 × 8 min', '15 min licht tempo'],
+  },
+  trail: {
+    interval: ['6 × 2 min heuvelop', '8 × 90 sec heuvelop', '8 × 2 min heuvelop', '6 × 1 min heuvelop', '6 × 3 min heuvelop', '6 × 4 min heuvelop', '8 × 90 sec heuvelop', '6 × 2 min heuvelop', '5 × 4 min heuvelop', '6 × 4 min heuvelop', '6 × 2 min heuvelop', '6 × 1 min heuvelop'],
+    tempo: ['4 × 6 min heuvelop', '5 × 5 min heuvelop', '4 × 8 min heuvelop', '3 × 6 min heuvelop', '3 × 10 min heuvelop', '6 × 5 min heuvelop', '3 × 12 min heuvelop', '4 × 6 min heuvelop', '4 × 10 min heuvelop', '3 × 15 min heuvelop', '4 × 6 min heuvelop', '3 × 5 min heuvelop'],
+  },
+  fitness: {
+    interval: ['6 × 1 min', '8 × 1 min', '6 × 2 min', '6 × 1 min', '4 × 3 min', '5 × 3 min', '4 × 4 min', '6 × 2 min', '5 × 4 min', '6 × 3 min', '6 × 2 min', '6 × 1 min'],
+    tempo: ['2 × 5 min', '3 × 5 min', '2 × 8 min', '2 × 5 min', '3 × 6 min', '15 min tempo', '4 × 5 min', '2 × 8 min', '3 × 8 min', '20 min tempo', '3 × 6 min', '2 × 5 min'],
+  },
+};
+
+/**
+ * Schema's zonder tijdsdoel van vóór januari 2027 bewaren alleen een algemene omschrijving en gebruikten één lijst voor
+ * interval en tempoloop samen. Deze lijst blijft staan, zodat wat daarmee gelopen is niet verandert.
+ */
+const OLD_GENERAL_WORKOUTS: Record<GeneralGoal, string[]> = {
   fiveK: ['10 × 1 min', '8 × 400 m', '5 × 3 min', '3 × 6 min', '6 × 600 m', '5 × 1 km', '3 × 8 min', '12 × 400 m', '6 × 800 m', '5 × 1 km', '3 × 1 km', '6 × 400 m'],
   tenK: ['6 × 3 min', '5 × 1 km', '4 × 5 min', '6 × 600 m', '3 × 8 min', '6 × 1 km', '4 × 6 min', '12 × 400 m', '3 × 2 km', '5 × 1200 m', '6 × 1 km', '5 × 800 m'],
   half: ['4 × 5 min', '5 × 1 km', '3 × 8 min', '6 × 600 m', '4 × 8 min', '3 × 2 km', '5 × 6 min', '10 × 400 m', '3 × 10 min', '2 × 15 min', '4 × 1 km', '3 × 5 min'],
@@ -51,19 +88,17 @@ const GENERAL_WORKOUTS = {
   fitness: ['8 × 1 min', '6 × 2 min', '4 × 4 min', '6 × 1 min', '5 × 4 min', '4 × 5 min', '3 × 8 min', '8 × 1 min', '5 × 5 min', '4 × 6 min', '3 × 8 min', '6 × 2 min'],
 };
 
-export function generalWorkout(profile: Profile, week: number): string {
-  const { goalType, terrain, distanceKm: km } = profile;
-  const key =
-    goalType === 'fitness' ? 'fitness'
-    : terrain === 'trail' && km >= 42 ? 'trail'
-    : km >= 40 ? 'marathon'
-    : km >= 18 ? 'half'
-    : km >= 8 ? 'tenK'
-    : 'fiveK';
-  const list = GENERAL_WORKOUTS[key];
-  const index = Math.floor(((week - 1) * list.length) / profile.weeks);
-  return list[Math.max(0, Math.min(list.length - 1, index))]!;
+function generalGoal({ goalType, terrain, distanceKm: km }: Profile): GeneralGoal {
+  if (goalType === 'fitness') return 'fitness';
+  if (terrain === 'trail' && km >= 42) return 'trail';
+  return km >= 40 ? 'marathon' : km >= 18 ? 'half' : km >= 8 ? 'tenK' : 'fiveK';
 }
+
+const spread = (list: string[], week: number, weeks: number) =>
+  list[Math.max(0, Math.min(list.length - 1, Math.floor(((week - 1) * list.length) / weeks)))]!;
+
+export const generalWorkout = (profile: Profile, week: number, type: QualityType) => spread(GENERAL_WORKOUTS[generalGoal(profile)][type], week, profile.weeks);
+export const oldGeneralWorkout = (profile: Profile, week: number) => spread(OLD_GENERAL_WORKOUTS[generalGoal(profile)], week, profile.weeks);
 
 /** Uitvoering van een training die afwijkt van de standaard (ongeveer 2 minuten dribbelen tussen de snelle delen). */
 export interface WorkoutGuide {
@@ -84,7 +119,11 @@ export const normalTitle = (title: string) => title.toLowerCase().replace(/x/g, 
 const GUIDES = new Map(runningWorkouts.flatMap((x) => ('how' in x && x.how ? [[normalTitle(x.title), x as WorkoutGuide] as const] : [])));
 
 export const workoutGuide = (title: string): WorkoutGuide | undefined => GUIDES.get(normalTitle(title));
-export const recoveryText = (minutes: number) => (minutes < 1 ? `${Math.round(minutes * 60)} sec` : `${minutes} min`);
+
+const ALTERNATIVE_RECOVERY = new Map(qualityAlternatives.map((x) => [normalTitle(x.name), x.recovery]));
+/** Minuten rustig dribbelen tussen de snelle delen; standaard twee. */
+export const recoveryOf = (title: string): number => workoutGuide(title)?.recovery ?? ALTERNATIVE_RECOVERY.get(normalTitle(title)) ?? 2;
+export const recoveryText = (minutes: number) => (minutes < 1 ? `${Math.round(minutes * 60)} sec` : `${minutes.toLocaleString('nl-NL')} min`);
 
 /** Vanaf deze duur is een snel deel een tempoloop en geen interval meer. */
 export const TEMPO_FROM_MINUTES = 5;

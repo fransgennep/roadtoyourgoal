@@ -5,7 +5,7 @@ import { supabaseCloud } from '../data/cloud';
 import { Garmin } from '../data/garmin';
 import { loadHeartRate } from '../data/heart-rate-settings';
 import { EMPTY_LIBRARY, loadLibrary } from '../data/library';
-import { getCurrentWeek, getProfile, hasPlan, planIsOutdated } from '../data/read';
+import { getCurrentWeek, getProfile, hasOldWorkouts, hasPlan, planIsOutdated } from '../data/read';
 import { getKcal } from '../data/kcal';
 import { Store, withTimeout } from '../data/store';
 import { today } from '../domain/calendar';
@@ -233,7 +233,8 @@ function content(session: Session, profile: Profile | null, week: number, onDay:
   if (!profile) return [prompt('Vertel ons je doel, je niveau en je trainingsdagen.', 'Profiel invullen', () => openProfile(session))];
   if (!hasPlan(doc)) return [prompt('Je profiel is klaar. Nu nog je schema.', 'Schema maken', () => openGenerate(session))];
   return [
-    ...(planIsOutdated(doc) ? [prompt('Je profiel is gewijzigd sinds je schema is gemaakt.', 'Schema vernieuwen', () => openGenerate(session))] : []),
+    ...(planIsOutdated(doc) ? [prompt('Je profiel is gewijzigd sinds je schema is gemaakt.', 'Schema vernieuwen', () => openGenerate(session))]
+      : hasOldWorkouts(doc, today()) ? [prompt('Interval en tempoloop hebben nu elk hun eigen trainingen. Vernieuw je schema vanaf deze week; je voortgang blijft bewaard.', 'Schema vernieuwen', () => openGenerate(session))] : []),
     weekScreen(session, week, today(), onDay),
     installCard(),
   ];
